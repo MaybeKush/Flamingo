@@ -28,13 +28,14 @@ class ZoomController(
     context: Context,
     key: String,
     private val max: Int = ListZoom.MAX,
+    default: Int = ListZoom.DEFAULT,
     private val onZoom: (Int) -> Unit,
 ) {
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     // v2 because the levels were remapped when grids were added
     private val key: String = "${key}_v2"
 
-    var level: Int = ListZoom.clamp(prefs.getInt(this.key, ListZoom.DEFAULT)).coerceAtMost(max)
+    var level: Int = ListZoom.clamp(prefs.getInt(this.key, default)).coerceAtMost(max)
         private set
 
     fun step(delta: Int) {

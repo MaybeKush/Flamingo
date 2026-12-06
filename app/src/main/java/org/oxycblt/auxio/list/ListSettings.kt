@@ -29,6 +29,8 @@ import org.oxycblt.auxio.settings.Settings
 interface ListSettings : Settings<ListSettings.Listener> {
     /** The [Sort] mode used in Song lists. */
     var songSort: Sort
+    /** Order picked in the import prompt, applied once the import has finished. */
+    var pendingSongSort: Sort?
     /** The [Sort] mode used in Album lists. */
     var albumSort: Sort
     /** The [Sort] mode used in Artist lists. */
@@ -73,6 +75,24 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
         set(value) {
             sharedPreferences.edit {
                 putInt(getString(R.string.set_key_songs_sort), value.intCode)
+                apply()
+            }
+        }
+
+    override var pendingSongSort: Sort?
+        get() =
+            Sort.fromIntCode(
+                sharedPreferences.getInt(
+                    getString(R.string.set_key_songs_sort_pending),
+                    Int.MIN_VALUE,
+                ),
+            )
+        set(value) {
+            sharedPreferences.edit {
+                putInt(
+                    getString(R.string.set_key_songs_sort_pending),
+                    value?.intCode ?: Int.MIN_VALUE,
+                )
                 apply()
             }
         }

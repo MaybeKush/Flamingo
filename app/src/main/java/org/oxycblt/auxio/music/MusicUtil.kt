@@ -25,6 +25,7 @@ import kotlin.math.max
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.util.concatLocalized
 import org.oxycblt.musikr.Music
+import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.fs.Format
 import org.oxycblt.musikr.tag.Date
 import org.oxycblt.musikr.tag.Disc
@@ -171,3 +172,10 @@ fun Format.resolve(context: Context): String =
         is Format.Wav -> context.getString(R.string.cdc_wav)
         is Format.Unknown -> extension ?: context.getString(R.string.cdc_unknown)
     }
+
+/** "Artist - Album", the album part is left out when it is unknown. */
+fun Song.artistLine(context: Context): String {
+    val artists: String = artists.resolveNames(context)
+    if (album.name is Name.Unknown) return artists
+    return "$artists - ${album.name.resolve(context)}"
+}

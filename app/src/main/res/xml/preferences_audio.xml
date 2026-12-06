@@ -27,6 +27,19 @@
             app:summary="@string/set_remember_pause_desc"
             app:title="@string/set_remember_pause" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_seek_buttons"
+            app:summary="@string/set_seek_buttons_desc"
+            app:title="@string/set_seek_buttons" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/seek_step_default"
+            app:entries="@array/entries_seek_step"
+            app:entryValues="@array/values_seek_step"
+            app:key="@string/set_key_seek_step"
+            app:title="@string/set_seek_step" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/set_replay_gain">

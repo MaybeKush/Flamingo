@@ -38,6 +38,19 @@ data class Lyrics(val lines: List<LyricLine>, val synced: Boolean) {
         return found
     }
 
+    /** Back to text, the same thing [parse] reads. */
+    fun toRaw(): String =
+        lines.joinToString("\n") {
+            if (!synced) it.text
+            else {
+                val total: Long = it.timeMs.coerceAtLeast(0)
+                val min: Long = total / 60000
+                val sec: Long = (total / 1000) % 60
+                val cs: Long = (total % 1000) / 10
+                "[%02d:%02d.%02d]%s".format(min, sec, cs, it.text)
+            }
+        }
+
     companion object {
         private val STAMP = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
         private val OFFSET = Regex("""\[offset:\s*([+-]?\d+)]""", RegexOption.IGNORE_CASE)

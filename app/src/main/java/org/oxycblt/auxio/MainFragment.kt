@@ -21,10 +21,13 @@ package org.oxycblt.auxio
 import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewTreeObserver
@@ -32,6 +35,7 @@ import android.view.WindowInsets
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
@@ -60,9 +64,12 @@ import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.min
 import org.oxycblt.auxio.databinding.FragmentMainBinding
+import org.oxycblt.auxio.detail.CoverSearch
 import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.Show
 import org.oxycblt.auxio.detail.TagEditDialog
+import org.oxycblt.auxio.detail.coverSearchTerm
+import org.oxycblt.auxio.detail.saveSongCover
 import org.oxycblt.auxio.home.HomeCategory
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.Outer
@@ -130,8 +137,13 @@ class MainFragment :
     private var navigationListener: DialogAwareNavigationListener? = null
     private var lastInsets: WindowInsets? = null
     private var navContentHeight = 0
-    private var navDropPx = 0
     private var bluetoothPermissionLauncher: ActivityResultLauncher<String>? = null
+    private val deleteLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            if (it.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            listModel.dropSelection()
+            musicModel.refresh()
+        }
     private var locateLift = 0f
     // 0 = normal action row, 1 = selection row, animated so the swap fades
     private var __selectFade = 0f
@@ -170,6 +182,7 @@ class MainFragment :
     @Inject lateinit var launchMemory: LaunchMemory
     // Player is opened before the saved song is back, don't hide it until we know there is none
     private var __awaitingRestore = false
+    private var __lyricsLockedQueue = false
     private var rootBackCallback: RootBackPressedCallback? = null
     private var categoryBackCallback: CategoryBackPressedCallback? = null
 
@@ -229,14 +242,11 @@ class MainFragment :
         val context = requireActivity()
 
         navContentHeight = context.getDimenPixels(R.dimen.size_nav_bar)
-        navDropPx = (10 * resources.displayMetrics.density).toInt()
         // Report the nav bar as part of the system bars so the sheets and lists leave room for it.
         binding.root.setOnApplyWindowInsetsListener { _, insets ->
             lastInsets = insets
             val bars = insets.systemBarInsetsCompat
-            // Sits a bit lower than the system inset, the gesture pill is thinner than its reserved
-            // area
-            val bottomInset: Int = (bars.bottom - navDropPx).coerceAtLeast(0)
+            val bottomInset: Int = bars.bottom
             binding.mainNavBar.apply {
                 setPadding(paddingLeft, paddingTop, paddingRight, bottomInset)
             }
@@ -461,7 +471,11 @@ class MainFragment :
     private val __pos = IntArray(2)
 
     // Sits right above the nav bar, or above the mini player when something is playing
-    private fun actionRowShift(binding: FragmentMainBinding, row: View): Float {
+    private fun actionRowShift(
+        binding: FragmentMainBinding,
+        row: View,
+        gap: Int = ACTION_ROW_GAP,
+    ): Float {
         val pos: IntArray = __pos
         row.getLocationOnScreen(pos)
         val restBottom: Float = pos[1] + row.height - row.translationY
@@ -471,7 +485,7 @@ class MainFragment :
             binding.playbackSheet.getLocationOnScreen(pos)
             if (pos[1] > 0) ceiling = min(ceiling, pos[1] - binding.playbackSheet.translationY)
         }
-        return ceiling - restBottom - ACTION_ROW_GAP * resources.displayMetrics.density
+        return ceiling - restBottom - gap * resources.displayMetrics.density
     }
 
     override fun onPreDraw(): Boolean {
@@ -525,10 +539,10 @@ class MainFragment :
             actionRowShift(binding, binding.mainActionRow) - locateLift + hideDistance * hideRatio
         binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
-            actionRowShift(binding, binding.mainSelectScroller) + hideDistance * hideRatio
+            actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
         binding.mainNavBar.translationY =
             binding.mainNavBar.height * playbackRatio + binding.mainNavBar.height * hideRatio
-        val playbackInRatio = max(playbackRatio - 0.5f, 0f) * 2
+        val playbackInRatio = min(playbackRatio * 3f, 1f)
 
         val playbackMaxXScaleDelta = maxScaleXDistance / binding.playbackSheet.width
         val playbackEdgeRatio = max(playbackRatio - 0.9f, 0f) / 0.1f
@@ -556,7 +570,7 @@ class MainFragment :
 
         if (queueSheetBehavior != null) {
             val queueRatio = max(queueSheetBehavior.calculateSlideOffset(), 0f)
-            val queueInRatio = max(queueRatio - 0.5f, 0f) * 2
+            val queueInRatio = min(queueRatio * 3f, 1f)
 
             val queueMaxXScaleDelta = maxScaleXDistance / binding.queueSheet.width
             val queueBackRatio =
@@ -596,19 +610,29 @@ class MainFragment :
         // Prevent interactions when the playback panel fully fades out.
         binding.playbackPanelFragment.isInvisible = binding.playbackPanelFragment.alpha == 0f
 
+        // Full size lyrics have no queue, it fades away as they open
+        val lyricsRatio: Float = playbackModel.lyricsProgress
+        if (lyricsRatio > 0f) {
+            queueSheetBehavior?.isDraggable = false
+            __lyricsLockedQueue = true
+        } else if (__lyricsLockedQueue) {
+            queueSheetBehavior?.isDraggable = true
+            __lyricsLockedQueue = false
+        }
+
         // Player nav row follows the panel and gives way to the queue list
         binding.mainPlayerNav?.apply {
             val queueFade: Float =
                 if (queueSheetBehavior == null) 1f
-                else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 2, 1f)
-            alpha = min(playbackInRatio, queueFade)
+                else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 3, 1f)
+            alpha = min(playbackInRatio, queueFade) * (1f - lyricsRatio)
             isInvisible = alpha == 0f
             translationY = -(queueSheetBehavior?.bottomInset ?: 0).toFloat()
         }
 
         binding.queueSheet.apply {
             // Queue sheet (not queue content) should fade out with the playback panel.
-            alpha = playbackInRatio
+            alpha = playbackInRatio * (1f - lyricsRatio)
             // Prevent interactions when the queue sheet fully fades out.
             binding.queueSheet.isInvisible = alpha == 0f
         }
@@ -904,9 +928,36 @@ class MainFragment :
             TagEditDialog.newInstance(song)
                 .show(requireActivity().supportFragmentManager, "tag_edit")
         }
-        binding.selDetails.setOnClickListener {
+        binding.selMore.setOnClickListener {
+            val song: Song? = singleSelectedSong()
+            if (song != null) listModel.openMenu(R.menu.song, song, homeModel.playWith)
+            else listModel.openMenu(R.menu.selection, listModel.peekSelection())
+        }
+        binding.selAll.setOnClickListener { listModel.selectAllShown() }
+        binding.selClose.setOnClickListener { listModel.dropSelection() }
+        binding.selDelete.setOnClickListener { deleteSelection() }
+        binding.selAlbumArt.setOnClickListener {
             val song: Song = singleSelectedSong() ?: return@setOnClickListener
-            listModel.openMenu(R.menu.song, song, homeModel.playWith)
+            val activity = requireActivity()
+            CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
+                saveSongCover(activity.applicationContext, song, bytes).also {
+                    if (it) musicModel.refresh()
+                }
+            }
+        }
+    }
+
+    private fun deleteSelection() {
+        val uris: List<Uri> = listModel.selected.value.filterIsInstance<Song>().map { it.uri }
+        if (uris.isEmpty()) return
+        try {
+            // Implement this (below Android 11 there is no system delete request)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw UnsupportedOperationException()
+            val request = MediaStore.createDeleteRequest(requireContext().contentResolver, uris)
+            deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+        } catch (e: Exception) {
+            L.e("Couldn't request delete: $e")
+            requireContext().showToast(R.string.lng_delete_failed)
         }
     }
 
@@ -920,8 +971,11 @@ class MainFragment :
         val single: Boolean = selected.singleOrNull() is Song
         binding.selEditTags.isEnabled = single
         binding.selEditTags.alpha = if (single) 1f else 0.38f
-        binding.selDetails.isEnabled = single
-        binding.selDetails.alpha = if (single) 1f else 0.38f
+        binding.selAlbumArt.isEnabled = single
+        binding.selAlbumArt.alpha = if (single) 1f else 0.38f
+        val onlySongs: Boolean = selected.all { it is Song }
+        binding.selDelete.isEnabled = onlySongs
+        binding.selDelete.alpha = if (onlySongs) 1f else 0.38f
     }
 
     private fun updateFabVisibility(

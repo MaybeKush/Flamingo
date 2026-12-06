@@ -58,6 +58,9 @@ abstract class MenuDialogFragment<M : Menu> :
      */
     abstract fun getDisabledItemIds(menu: M): Set<Int>
 
+    /** The menu resource to show, songs ignore where they were opened from. */
+    protected open fun getMenuRes(menu: M): Int = menu.res
+
     /**
      * Update the displayed information about the currently shown [M].
      *
@@ -116,7 +119,7 @@ abstract class MenuDialogFragment<M : Menu> :
         // Since we don't have (and don't want) a dummy view to inflate this menu, just
         // depend on the AndroidX Toolbar internal API and hope for the best.
         @SuppressLint("RestrictedApi") val builder = MenuBuilder(requireContext())
-        SupportMenuInflater(requireContext()).inflate(casted.res, builder)
+        SupportMenuInflater(requireContext()).inflate(getMenuRes(casted), builder)
 
         // Disable any menu options as specified by the impl
         val disabledIds = getDisabledItemIds(casted)

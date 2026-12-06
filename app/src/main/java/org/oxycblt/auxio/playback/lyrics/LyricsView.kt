@@ -21,11 +21,11 @@ package org.oxycblt.auxio.playback.lyrics
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.icu.text.Transliterator
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -50,8 +50,19 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     private val accent: Int = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private val plain: Int = MaterialColors.getColor(this, MR.attr.colorOnSurface)
     private val colors = ArgbEvaluator()
-    var onPullDown: () -> Unit = {}
     private var lyrics: Lyrics? = null
+    private val romanizer: Transliterator? by lazy {
+        runCatching { Transliterator.getInstance("Any-Latin; Latin-ASCII") }.getOrNull()
+    }
+    private val romanCache = HashMap<String, String>()
+    /** Show the lines written in latin letters. */
+    var romanized = false
+        set(value) {
+            if (field == value) return
+            field = value
+            adapter.notifyDataSetChanged()
+        }
+
     private var current = -1
     private var __userScrolling = false
     private val __resumeAutoScroll = Runnable {
@@ -76,27 +87,6 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                         removeCallbacks(__resumeAutoScroll)
                         postDelayed(__resumeAutoScroll, 3500)
                     }
-                }
-            },
-        )
-        list.addOnItemTouchListener(
-            object : RecyclerView.SimpleOnItemTouchListener() {
-                private var downY = 0f
-                private var fired = false
-
-                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            downY = e.y
-                            fired = false
-                        }
-                        MotionEvent.ACTION_MOVE ->
-                            if (!fired && !rv.canScrollVertically(-1) && e.y - downY > 90 * dp) {
-                                fired = true
-                                onPullDown()
-                            }
-                    }
-                    return false
                 }
             },
         )
@@ -128,12 +118,16 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
 
     fun setLyrics(lyrics: Lyrics?) {
         this.lyrics = lyrics
+        romanCache.clear()
         current = -1
         __userScrolling = false
         removeCallbacks(__resumeAutoScroll)
         adapter.notifyDataSetChanged()
         list.scrollToPosition(0)
     }
+
+    /** Whether the list is scrolled away from its top. */
+    fun canScrollUp(): Boolean = list.canScrollVertically(-1)
 
     /** Jump straight to the current line, no animation. For when the panel is opened. */
     fun snapToCurrent() {
@@ -224,6 +218,12 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
         }
     }
 
+    private fun shown(text: String): String {
+        if (!romanized) return text
+        val converter: Transliterator = romanizer ?: return text
+        return romanCache.getOrPut(text) { converter.transliterate(text) }
+    }
+
     private inner class LineAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun getItemCount() = lyrics?.lines?.size ?: 0
 
@@ -248,7 +248,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val line = lyrics?.lines?.get(position) ?: return
             val view = holder.itemView as TextView
-            view.text = line.text.ifEmpty { "\u266A" }
+            view.text = shown(line.text).ifEmpty { "\u266A" }
             style(view, position, false)
             val synced = lyrics?.synced == true
             if (synced) {

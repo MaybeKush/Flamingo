@@ -65,7 +65,11 @@ class PlaylistListFragment :
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val playlistAdapter = PlaylistAdapter(this)
     private val playlistZoom by lazy {
-        ZoomController(requireContext(), "list_zoom_playlists") {
+        ZoomController(
+            requireContext(),
+            "list_zoom_playlists",
+            default = ListZoom.LIBRARY_DEFAULT,
+        ) {
             playlistAdapter.zoom = it
             binding?.homeRecycler?.applyZoomSpan(it)
         }

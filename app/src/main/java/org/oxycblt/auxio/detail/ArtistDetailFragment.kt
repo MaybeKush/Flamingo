@@ -271,14 +271,6 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
 
     private fun updateSelection(selected: List<Music>) {
         artistListAdapter.setSelected(selected.toSet())
-
-        val binding = requireBinding()
-        if (selected.isNotEmpty()) {
-            binding.detailSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
-            binding.detailToolbar.setVisible(R.id.detail_selection_toolbar)
-        } else {
-            binding.detailToolbar.setVisible(R.id.detail_normal_toolbar)
-        }
     }
 
     private fun handlePlaylistDecision(decision: PlaylistDecision?) {

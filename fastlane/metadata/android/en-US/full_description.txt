@@ -1,24 +1,15 @@
-Auxio is a local music player with a fast, reliable UI/UX without the many useless features present in other music players. Built off of modern media playback libraries, Auxio has superior library support and listening quality compared to other apps that use outdated Android functionality. In short, <b>It plays music.</b>
+Flamingo is a local music player for big libraries, black with hot pink accents. It is a fork of Auxio with a Poweramp-style interface: a big cover player, a waveform seekbar, a fully editable queue, ratings, lyrics and lots of ways to sort, filter and select your songs. Everything runs offline.
 
 <b>Features</b>
 
-- Playback based on Media3 ExoPlayer
-- Snappy UI derived from the latest Material Design guidelines
-- Opinionated UX that prioritizes ease of use over edge cases
-- Customizable behavior
-- Support for disc numbers, multiple artists, release types, precise/original dates, sort tags, and more
-- Advanced artist system that unifies artists and album artists
-- SD Card-aware folder management
-- Reliable playlisting functionality
-- Playback state persistence
-- Android Auto support
-- Automatic gapless playback
-- Full ReplayGain support (On MP3, FLAC, OGG, OPUS, and MP4 files)
-- External equalizer support (ex. Wavelet)
-- Edge-to-edge
-- Embedded covers support
-- Search functionality
-- Headset autoplay
-- Stylish widgets that automatically adapt to their size
+- Big cover player with a waveform seekbar and swipe gestures that follow your finger
+- Synced and plain lyrics (.lrc, tags or lrclib.net), lyrics finder and editor, search by lyrics
+- Editable queue with a stop marker, several queues, songs you add by hand tinted pink
+- Ratings and play counts, sorting, filters, fuzzy search and pinch to zoom lists
+- Long-press multi-select with a bottom action panel
+- Tag editor and album art search
+- Playlists with covers, duplicate finder, import and export
+- Sleep timer, equalizer, normalizer
+- Optional skip ahead / go back buttons
+- Works with scrobblers such as Pano Scrobbler
 - Completely private and offline
-- No rounded album covers (if you want them)

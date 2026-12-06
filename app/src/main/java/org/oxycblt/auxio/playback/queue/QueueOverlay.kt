@@ -25,8 +25,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.abs
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.util.getAttrColorCompat
 
 /**
@@ -51,6 +53,10 @@ class QueueOverlay(
             strokeWidth = 3f * dp
         }
     private val rect = RectF()
+    private val knobIcon =
+        AppCompatResources.getDrawable(context, R.drawable.ic_pause_24)?.mutate()?.apply {
+            setTint(Color.WHITE)
+        }
     private var selection: List<Int> = listOf()
     private var size = 0
     private var gap = -1
@@ -145,14 +151,27 @@ class QueueOverlay(
         val width = if (dragging) 5f * dp else 3f * dp
         line.strokeWidth = width
         c.drawLine(0f, y, parent.width.toFloat(), y, line)
-        c.drawCircle(18f * dp, y, if (dragging) 9f * dp else 7f * dp, line)
+        // Knob sits on the right with a pause icon in it, that's where it gets grabbed
+        val radius: Float = if (dragging) 16f * dp else 14f * dp
+        val cx: Float = parent.width - 28f * dp
+        c.drawCircle(cx, y, radius, line)
+        knobIcon?.let {
+            val half: Int = (8 * dp).toInt()
+            it.setBounds(
+                (cx - half).toInt(),
+                (y - half).toInt(),
+                (cx + half).toInt(),
+                (y + half).toInt(),
+            )
+            it.draw(c)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             val y = lineY(rv) ?: return false
-            if (abs(e.y - y) > 22 * dp || e.x > 72 * dp) return false
+            if (abs(e.y - y) > 22 * dp || e.x < rv.width - 80 * dp) return false
             dragging = true
             __y = e.y
             rv.parent?.requestDisallowInterceptTouchEvent(true)

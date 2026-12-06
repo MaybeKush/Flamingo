@@ -60,6 +60,10 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val rememberPause: Boolean
     /** Whether to always exit when task is removed, even if playing. */
     val exitOnTaskRemoval: Boolean
+    /** Whether the skip ahead / go back buttons show in the player. */
+    val showSeekButtons: Boolean
+    /** How far the skip ahead / go back buttons jump, in seconds. */
+    val seekStepSec: Int
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -136,6 +140,12 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
 
     override val exitOnTaskRemoval: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_task_exit), false)
+
+    override val showSeekButtons: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_seek_buttons), false)
+
+    override val seekStepSec: Int
+        get() = sharedPreferences.getInt(getString(R.string.set_key_seek_step), 10)
 
     override fun migrate() {
         // MusicMode was converted to PlaySong in 3.2.0

@@ -24,6 +24,7 @@ class ListZoom {
         const val MIN = 0
         const val MAX = 7
         const val DEFAULT = 2
+        const val LIBRARY_DEFAULT = 3
         const val DETAILED_FROM = 3
         const val GRID_FROM = 5
 

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.ListSettings
+import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.Album
@@ -101,8 +102,19 @@ constructor(
         L.d("Updated statistics: ${statistics.value}")
     }
 
+    private var __sawIndexing = false
+
     override fun onIndexingStateChanged() {
-        _indexingState.value = musicRepository.indexingState
+        val state: IndexingState? = musicRepository.indexingState
+        _indexingState.value = state
+        if (state is IndexingState.Indexing) __sawIndexing = true
+        if (state !is IndexingState.Completed || !__sawIndexing) return
+        __sawIndexing = false
+        if (state.error != null) return
+        // Import finished, switch to the order that was picked for it
+        val pending: Sort = listSettings.pendingSongSort ?: return
+        listSettings.songSort = pending
+        listSettings.pendingSongSort = null
     }
 
     /** Requests that the music library should be re-loaded while leveraging the cache. */

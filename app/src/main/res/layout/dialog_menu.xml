@@ -39,7 +39,7 @@
             android:textAppearance="?attr/textAppearanceLabelMediumEmphasized"
             android:textColor="?attr/colorSecondary"
             app:layout_constraintBottom_toTopOf="@+id/menu_name"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/menu_top_actions"
             app:layout_constraintStart_toEndOf="@+id/menu_cover"
             app:layout_constraintTop_toTopOf="@+id/menu_cover"
             app:layout_constraintVertical_chainStyle="packed"
@@ -68,6 +68,34 @@
             app:layout_constraintStart_toStartOf="@+id/menu_name"
             app:layout_constraintTop_toBottomOf="@+id/menu_name"
             tools:text="Info A" />
+
+        <LinearLayout
+            android:id="@+id/menu_top_actions"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/spacing_small"
+            android:orientation="horizontal"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/menu_cover">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/menu_share"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/lbl_share"
+                android:tooltipText="@string/lbl_share"
+                android:visibility="gone"
+                app:icon="@drawable/ic_share_24" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/menu_properties"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/lbl_song_detail"
+                android:tooltipText="@string/lbl_song_detail"
+                android:visibility="gone"
+                app:icon="@drawable/ic_details_24" />
+        </LinearLayout>
 
         <com.google.android.material.divider.MaterialDivider
             android:id="@+id/menu_mode_group"

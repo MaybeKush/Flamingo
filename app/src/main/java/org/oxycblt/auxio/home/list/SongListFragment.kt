@@ -70,7 +70,7 @@ class SongListFragment :
     private val songAdapter = SongAdapter(this)
     private var __lastLocate = 0L
     private val songZoom by lazy {
-        ZoomController(requireContext(), "list_zoom_songs") {
+        ZoomController(requireContext(), "list_zoom_songs", default = ListZoom.LIBRARY_DEFAULT) {
             songAdapter.zoom = it
             binding?.homeRecycler?.applyZoomSpan(it)
         }

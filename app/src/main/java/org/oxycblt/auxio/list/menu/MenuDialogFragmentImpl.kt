@@ -19,8 +19,10 @@
 package org.oxycblt.auxio.list.menu
 
 import android.view.MenuItem
+import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
@@ -67,18 +69,29 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
     // Nothing to disable in song menus.
     override fun getDisabledItemIds(menu: Menu.ForSong) = setOf<Int>()
 
+    // Same options wherever the menu was opened from
+    override fun getMenuRes(menu: Menu.ForSong) = R.menu.song
+
     override fun updateMenu(binding: DialogMenuBinding, menu: Menu.ForSong) {
         val context = requireContext()
         binding.menuCover.bind(menu.song)
         binding.menuType.text = getString(R.string.lbl_song)
         binding.menuName.text = menu.song.name.resolve(context)
         binding.menuInfo.text = menu.song.artists.resolveNames(context)
+        binding.menuShare.isVisible = true
+        binding.menuShare.setOnClickListener {
+            findNavController().navigateUp()
+            context.share(menu.song)
+        }
+        binding.menuProperties.isVisible = true
+        binding.menuProperties.setOnClickListener {
+            findNavController().navigateUp()
+            detailModel.showSong(menu.song)
+        }
     }
 
     override fun onClick(item: MenuItem, menu: Menu.ForSong) {
         when (item.itemId) {
-            R.id.action_play -> playbackModel.playExplicit(menu.song, menu.playWith)
-            R.id.action_shuffle -> playbackModel.shuffleExplicit(menu.song, menu.playWith)
             R.id.action_play_next -> {
                 playbackModel.playNext(menu.song)
                 requireContext().showToast(R.string.lng_play_next)
@@ -90,8 +103,6 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
             R.id.action_playlist_add -> musicModel.addToPlaylist(menu.song)
             R.id.action_artist_details -> detailModel.showArtist(menu.song)
             R.id.action_album_details -> detailModel.showAlbum(menu.song.album)
-            R.id.action_share -> requireContext().share(menu.song)
-            R.id.action_detail -> detailModel.showSong(menu.song)
             R.id.action_edit_tags ->
                 TagEditDialog.newInstance(menu.song)
                     .show(requireActivity().supportFragmentManager, "tag_edit")

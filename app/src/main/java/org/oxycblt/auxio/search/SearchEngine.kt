@@ -27,6 +27,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.playback.lyrics.LyricsIndex
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -49,7 +50,12 @@ interface SearchEngine {
      * @param query The query to search for.
      * @return A list of items filtered by the given query.
      */
-    suspend fun search(items: Items, query: String, fuzzy: Boolean = true): Items
+    suspend fun search(
+        items: Items,
+        query: String,
+        fuzzy: Boolean = true,
+        lyrics: Boolean = false,
+    ): Items
 
     /**
      * Input/output data to use with [SearchEngine].
@@ -69,8 +75,12 @@ interface SearchEngine {
     )
 }
 
-class SearchEngineImpl @Inject constructor(@ApplicationContext private val context: Context) :
-    SearchEngine {
+class SearchEngineImpl
+@Inject
+constructor(
+    @ApplicationContext private val context: Context,
+    private val lyricsIndex: LyricsIndex,
+) : SearchEngine {
     // Haystack -> normalized. NFKD + regex per item per keystroke was most of the search time
     private val __normalized = ConcurrentHashMap<String, String>()
 
@@ -78,16 +88,22 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
         items: SearchEngine.Items,
         query: String,
         fuzzy: Boolean,
+        lyrics: Boolean,
     ): SearchEngine.Items {
         L.d("Launching search for $query")
         val job: CoroutineContext = coroutineContext
         if (__normalized.size > MAX_NORMALIZED) __normalized.clear()
+        val songMatches: List<Song>? =
+            items.songs?.searchListImpl(query, job, fuzzy) { song ->
+                val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
+                "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
+            }
         return SearchEngine.Items(
             songs =
-                items.songs?.searchListImpl(query, job, fuzzy) { song ->
-                    val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
-                    "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
-                },
+                if (lyrics && items.songs != null) {
+                    val extra: List<Song> = lyricMatches(items.songs, query, songMatches, job)
+                    if (extra.isEmpty()) songMatches else (songMatches ?: emptyList()) + extra
+                } else songMatches,
             albums = items.albums?.searchListImpl(query, job, fuzzy),
             artists = items.artists?.searchListImpl(query, job, fuzzy),
             genres = items.genres?.searchListImpl(query, job, fuzzy),
@@ -126,6 +142,26 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
             if (score > 0) matches.add(item to score)
         }
         return matches.sortedByDescending { it.second }.map { it.first }.ifEmpty { null }
+    }
+
+    // Songs whose lyrics have every word of the query, only knows what has been indexed so far
+    private fun lyricMatches(
+        songs: Collection<Song>,
+        query: String,
+        already: List<Song>?,
+        job: CoroutineContext,
+    ): List<Song> {
+        val tokens: List<String> = query.lowercase().split(' ').filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return emptyList()
+        val skip: Set<Song> = already?.toSet() ?: emptySet()
+        val found = mutableListOf<Song>()
+        for ((i, song) in songs.withIndex()) {
+            if (i % CANCEL_CHECK_EVERY == 0) job.ensureActive()
+            if (song in skip) continue
+            val text: String = lyricsIndex.textOf(song) ?: continue
+            if (tokens.all { text.contains(it) }) found.add(song)
+        }
+        return found
     }
 
     private fun normalize(text: String) =

@@ -20,6 +20,7 @@ package org.oxycblt.auxio.image.coil
 
 import android.content.Context
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.transitionFactory
 import dagger.Module
@@ -58,6 +59,8 @@ class CoilModule {
             }
             // Use our own crossfade with error drawable support
             .transitionFactory(ErrorCrossfadeTransitionFactory())
+            // A 3000 song list never fits in the default 25%, evicted covers get decoded again
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.4).build() }
             // Not downloading anything, so no disk-caching
             .diskCachePolicy(CachePolicy.DISABLED)
             .build()

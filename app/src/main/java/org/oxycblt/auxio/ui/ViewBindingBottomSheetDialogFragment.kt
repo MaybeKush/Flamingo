@@ -152,6 +152,10 @@ abstract class ViewBindingBottomSheetDialogFragment<VB : ViewBinding> :
         L.d("Fragment destroyed")
     }
 
+    private companion object {
+        const val HIDE_FRICTION = 0.5f
+    }
+
     private class TweakedBottomSheetDialog
     @JvmOverloads
     constructor(context: Context, @StyleRes theme: Int = 0) :
@@ -169,7 +173,9 @@ abstract class ViewBindingBottomSheetDialogFragment<VB : ViewBinding> :
                     context.getDimenPixels(
                         com.google.android.material.R.dimen.design_bottom_sheet_peek_height_min,
                     )
-            behavior.skipCollapsed = avoidUnusableCollapsedState
+            // One swipe down closes it, no stopping at the half way state
+            behavior.skipCollapsed = true
+            behavior.setHideFriction(HIDE_FRICTION)
         }
 
         override fun onStart() {

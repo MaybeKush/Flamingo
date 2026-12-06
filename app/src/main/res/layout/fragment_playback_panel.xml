@@ -53,19 +53,6 @@
             app:layout_constraintBottom_toBottomOf="@+id/playback_rate"
             android:layout_marginEnd="8dp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/playback_lyrics"
-            style="@style/Widget.Flamingo.PlayerButton"
-            android:layout_width="35dp"
-            android:layout_height="36dp"
-            android:contentDescription="@string/lbl_lyrics"
-            app:icon="@drawable/ic_lyrics_24"
-            android:checkable="true"
-            app:layout_constraintEnd_toStartOf="@+id/playback_more"
-            app:layout_constraintTop_toTopOf="@+id/playback_rate"
-            app:layout_constraintBottom_toBottomOf="@+id/playback_rate"
-            android:layout_marginEnd="2dp" />
-
         <TextView
             android:id="@+id/playback_song"
             style="@style/Widget.Flamingo.Pill"
@@ -173,7 +160,7 @@
             app:icon="@drawable/sel_shuffle_state_24"
             android:checkable="true"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintBottom_toTopOf="@+id/playback_queue_button"
+            app:layout_constraintBottom_toTopOf="@+id/playback_lyrics"
             android:layout_marginEnd="12dp"
             android:layout_marginBottom="4dp" />
 
@@ -186,17 +173,18 @@
             app:icon="@drawable/ic_repeat_off_24"
             android:checkable="true"
             app:layout_constraintEnd_toStartOf="@+id/playback_shuffle"
-            app:layout_constraintBottom_toTopOf="@+id/playback_queue_button"
+            app:layout_constraintBottom_toTopOf="@+id/playback_lyrics"
             android:layout_marginEnd="4dp"
             android:layout_marginBottom="4dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/playback_queue_button"
+            android:id="@+id/playback_lyrics"
             style="@style/Widget.Flamingo.PlayerButton"
             android:layout_width="68dp"
             android:layout_height="36dp"
-            android:contentDescription="@string/lbl_queue"
-            app:icon="@drawable/ic_queue_24"
+            android:checkable="true"
+            android:contentDescription="@string/lbl_lyrics"
+            app:icon="@drawable/ic_lyrics_24"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintBottom_toTopOf="@+id/playback_seek_bar"
             android:layout_marginEnd="12dp"

@@ -598,7 +598,8 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
             ImportOrderPrompt(requireActivity())
                 .show(
                     onChosen = {
-                        settings.songSort = it
+                        // Applied when the import is done, not before
+                        settings.pendingSongSort = it
                         finish()
                     },
                     onSkipped = finish,

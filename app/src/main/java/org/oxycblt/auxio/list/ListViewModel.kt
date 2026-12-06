@@ -128,9 +128,18 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
         selected.value = next
     }
 
+    /** What the visible list can select all of, set by the list fragment that is on screen. */
+    var selectableItems: (() -> List<Music>)? = null
+
     /** Select everything in [items], or clear the selection if it's already full. */
     fun selectAll(items: List<Music>) {
         selected.value = if (selected.value.size == items.size) listOf() else items.toList()
+    }
+
+    /** Select everything on the visible list, or clear if it's already all selected. */
+    fun selectAllShown() {
+        val items: List<Music> = selectableItems?.invoke() ?: return
+        selectAll(items.filter { it !is MusicParent || it.songs.isNotEmpty() })
     }
 
     /**

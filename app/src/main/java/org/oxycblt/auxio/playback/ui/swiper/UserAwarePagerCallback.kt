@@ -38,7 +38,8 @@ class UserAwarePagerCallback(
     override fun onPageScrollStateChanged(state: Int) {
         when (state) {
             ViewPager2.SCROLL_STATE_DRAGGING -> {
-                user = !viewPager.isFakeDragging
+                // Swipes drive the pager with fake drags, those count as the user too
+                user = true
             }
 
             ViewPager2.SCROLL_STATE_IDLE -> {

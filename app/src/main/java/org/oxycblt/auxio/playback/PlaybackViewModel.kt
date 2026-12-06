@@ -66,6 +66,9 @@ constructor(
 ) : ViewModel(), PlaybackStateManager.Listener, PlaybackSettings.Listener {
     private var lastPositionJob: Job? = null
 
+    /** How open the lyrics panel is, 0..1. Read per frame by the main sheets, so not a flow. */
+    @Volatile var lyricsProgress = 0f
+
     /** The currently playing song. */
     val song: StateFlow<Song?>
         field = MutableStateFlow<Song?>(null)
@@ -449,22 +452,25 @@ constructor(
         playbackManager.seekTo(positionDs.dsToMs())
     }
 
-    /** Step back by 10 seconds in the current song. */
+    /** Step back by the configured amount in the current song. */
     fun stepBackwards() {
-        L.d("Stepping back 10 seconds")
+        L.d("Stepping back")
         val currentPositionMs = playbackManager.progression.calculateElapsedPositionMs()
-        val newPositionMs = (currentPositionMs - 10000).coerceAtLeast(0)
+        val newPositionMs =
+            (currentPositionMs - playbackSettings.seekStepSec * 1000).coerceAtLeast(0)
         playbackManager.seekTo(newPositionMs)
     }
 
-    /** Step forward by 10 seconds in the current song. */
+    /** Step forward by the configured amount in the current song. */
     fun stepForward() {
-        L.d("Stepping forward 10 seconds")
+        L.d("Stepping forward")
         val currentPositionMs = playbackManager.progression.calculateElapsedPositionMs()
         val currentSong = playbackManager.currentSong
         if (currentSong != null) {
             val newPositionMs =
-                (currentPositionMs + STEP_INCREMENT).coerceAtMost(currentSong.durationMs)
+                (currentPositionMs + playbackSettings.seekStepSec * 1000).coerceAtMost(
+                    currentSong.durationMs,
+                )
             playbackManager.seekTo(newPositionMs)
         }
     }
@@ -650,9 +656,7 @@ constructor(
         openPanel.put(panel)
     }
 
-    private companion object {
-        private const val STEP_INCREMENT = 10000 // ms
-    }
+    private companion object {}
 }
 
 data class PagerQueue(val queue: List<Song>, val index: Int)

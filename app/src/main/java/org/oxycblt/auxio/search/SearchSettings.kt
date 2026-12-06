@@ -37,6 +37,9 @@ interface SearchSettings : Settings<Nothing> {
 
     /** Whether typos and near matches count as results. */
     var fuzzy: Boolean
+
+    /** Whether songs also match on their lyrics. */
+    var lyrics: Boolean
 }
 
 class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Context) :
@@ -64,6 +67,12 @@ class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Contex
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_search_fuzzy), true)
         set(value) {
             sharedPreferences.edit { putBoolean(getString(R.string.set_key_search_fuzzy), value) }
+        }
+
+    override var lyrics: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_search_lyrics), false)
+        set(value) {
+            sharedPreferences.edit { putBoolean(getString(R.string.set_key_search_lyrics), value) }
         }
 
     override fun migrate() {

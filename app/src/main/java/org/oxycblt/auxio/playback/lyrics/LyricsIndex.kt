@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026 Auxio Project
+ * LyricsIndex.kt is part of Auxio.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+package org.oxycblt.auxio.playback.lyrics
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import org.oxycblt.musikr.Song
+
+/**
+ * Lyrics text of the library, filled in the background and kept on disk. Lyric search only knows
+ * about the songs indexed so far, and files are never re-read once they're in here.
+ */
+@Singleton
+class LyricsIndex
+@Inject
+constructor(
+    @ApplicationContext private val context: Context,
+    private val lyricsRepository: LyricsRepository,
+) {
+    private val texts = ConcurrentHashMap<String, String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val file = File(context.cacheDir, "lyrics_index.tsv")
+    private var __job: Job? = null
+    private var __loaded = false
+
+    /** How many songs have been looked at so far. */
+    val indexed: Int
+        get() = texts.size
+
+    fun textOf(song: Song): String? = texts[key(song)]
+
+    /** Starts (or continues) indexing [songs]. Safe to call whenever. */
+    fun start(songs: Collection<Song>) {
+        if (__job?.isActive == true) return
+        __job = scope.launch {
+            loadFromDisk()
+            var sinceSave = 0
+            for (song in songs) {
+                ensureActive()
+                val k: String = key(song)
+                if (texts.containsKey(k)) continue
+                // Empty means checked and nothing there, so it isn't read again
+                texts[k] = runCatching { lyricsRepository.textOf(song) }.getOrNull() ?: ""
+                if (++sinceSave >= SAVE_EVERY) {
+                    sinceSave = 0
+                    save()
+                }
+            }
+            save()
+        }
+    }
+
+    private fun key(song: Song): String = song.uid.toString()
+
+    private fun loadFromDisk() {
+        if (__loaded) return
+        __loaded = true
+        runCatching {
+            if (!file.isFile) return
+            file.forEachLine {
+                val tab: Int = it.indexOf('\t')
+                if (tab > 0) texts[it.substring(0, tab)] = it.substring(tab + 1)
+            }
+        }
+    }
+
+    private fun save() {
+        runCatching {
+            file.bufferedWriter().use { out ->
+                for ((k, v) in texts) {
+                    out.write(k)
+                    out.write("\t")
+                    out.write(v.replace('\t', ' ').replace('\n', ' '))
+                    out.newLine()
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val SAVE_EVERY = 300
+    }
+}

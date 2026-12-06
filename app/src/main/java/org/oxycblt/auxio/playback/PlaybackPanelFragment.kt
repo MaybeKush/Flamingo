@@ -28,6 +28,7 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
@@ -49,12 +50,15 @@ import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.music.artistLine
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.eq.EqualizerDialog
 import org.oxycblt.auxio.playback.gesture.GestureAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.gesture.SwipeDirection
+import org.oxycblt.auxio.playback.lyrics.Lyrics
+import org.oxycblt.auxio.playback.lyrics.LyricsActions
 import org.oxycblt.auxio.playback.lyrics.LyricsPanel
 import org.oxycblt.auxio.playback.lyrics.LyricsRepository
 import org.oxycblt.auxio.playback.queue.QueueViewModel
@@ -98,6 +102,7 @@ class PlaybackPanelFragment :
     StyledSeekBar.Listener,
     StepperOverlay.Listener {
     @Inject lateinit var gestureSettings: GestureSettings
+    @Inject lateinit var playbackSettings: PlaybackSettings
     private val coverPagerAdapter = CoverPagerAdapter(this)
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
@@ -110,10 +115,128 @@ class PlaybackPanelFragment :
     private var lyricsPanel: LyricsPanel? = null
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
+    private var __waveformToken = 0
     private val listModel: ListViewModel by activityViewModels()
     private val queueModel: QueueViewModel by viewModels()
     private var equalizerLauncher: ActivityResultLauncher<Intent>? = null
     private var userAwarePagerCallback: UserAwarePagerCallback? = null
+
+    private enum class Follow {
+        PAGER,
+        LYRICS,
+        FIRE,
+    }
+
+    private var __follow = Follow.FIRE
+    private var __appliedDx = 0f
+    private val coverSwipeListener: SwipeTouchListener by lazy {
+        SwipeTouchListener(requireContext(), false, swipeHandler)
+    }
+    private val swipeHandler =
+        object : SwipeTouchListener.Handler {
+            override val claimsDownDrag: Boolean
+                get() = gestureSettings.actionFor(SwipeDirection.DOWN) != GestureAction.CLOSE_PLAYER
+
+            override fun onStart(direction: SwipeDirection): Boolean {
+                val binding: FragmentPlaybackPanelBinding = binding ?: return false
+                val action: GestureAction = gestureSettings.actionFor(direction)
+                if (action == GestureAction.NONE) return false
+                // Sheet follows the finger on its own for this one
+                if (direction == SwipeDirection.DOWN && action == GestureAction.CLOSE_PLAYER)
+                    return false
+                val pager = binding.playbackPager
+                val step: Int =
+                    when {
+                        direction == SwipeDirection.LEFT && action == GestureAction.NEXT -> 1
+                        direction == SwipeDirection.RIGHT && action == GestureAction.PREVIOUS -> -1
+                        else -> 0
+                    }
+                __follow =
+                    when {
+                        step != 0 &&
+                            pager != null &&
+                            pager.currentItem + step in 0 until (pager.adapter?.itemCount ?: 0) &&
+                            pager.beginFakeDrag() -> Follow.PAGER
+                        direction == SwipeDirection.UP && action == GestureAction.OPEN_LYRICS ->
+                            Follow.LYRICS
+                        else -> Follow.FIRE
+                    }
+                __appliedDx = 0f
+                if (__follow == Follow.LYRICS) {
+                    loadLyrics(playbackModel.song.value, true)
+                    lyricsPanel?.beginOpenDrag()
+                }
+                return true
+            }
+
+            override fun onDrag(direction: SwipeDirection, dx: Float, dy: Float) {
+                val binding: FragmentPlaybackPanelBinding = binding ?: return
+                when (__follow) {
+                    Follow.PAGER -> {
+                        binding.playbackPager?.fakeDragBy(dx - __appliedDx)
+                        __appliedDx = dx
+                        followTexts(binding, dx)
+                    }
+                    Follow.LYRICS ->
+                        lyricsPanel?.setProgress(-dy / (binding.playbackContent.height * 0.4f))
+                    Follow.FIRE -> {}
+                }
+            }
+
+            override fun onEnd(
+                direction: SwipeDirection,
+                dx: Float,
+                dy: Float,
+                vx: Float,
+                vy: Float,
+                cancelled: Boolean,
+            ) {
+                val binding: FragmentPlaybackPanelBinding? = binding
+                when (__follow) {
+                    Follow.PAGER -> {
+                        val pager = binding?.playbackPager
+                        if (pager?.isFakeDragging == true) pager.endFakeDrag()
+                        val committed: Boolean =
+                            !cancelled && (abs(dx) > (pager?.width ?: 0) * 0.3f || abs(vx) > 900f)
+                        if (binding != null) {
+                            // Titles stay faded until the new song swaps in
+                            if (committed) binding.playbackSong.postDelayed({ resetTexts() }, 700)
+                            else resetTexts()
+                        }
+                    }
+                    Follow.LYRICS -> {
+                        val panel: LyricsPanel? = lyricsPanel
+                        panel?.settle(!cancelled && (panel.progress > 0.35f || -vy > 1000f))
+                    }
+                    Follow.FIRE -> {
+                        val far: Float =
+                            ViewConfiguration.get(requireContext()).scaledTouchSlop * 6f
+                        if (!cancelled && maxOf(abs(dx), abs(dy)) > far) fire(direction)
+                    }
+                }
+            }
+        }
+
+    override fun swipeFollower(): SwipeTouchListener = coverSwipeListener
+
+    private fun followTexts(binding: FragmentPlaybackPanelBinding, dx: Float) {
+        val fade: Float = (abs(dx) / (binding.playbackContent.width * 0.5f)).coerceAtMost(1f)
+        for (view in listOf(binding.playbackSong, binding.playbackArtist)) {
+            view.animate().cancel()
+            view.translationX = dx * 0.35f
+            view.alpha = 1f - fade
+        }
+    }
+
+    private fun resetTexts() {
+        val binding: FragmentPlaybackPanelBinding = binding ?: return
+        for (view in listOf(binding.playbackSong, binding.playbackArtist)) view
+            .animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(180)
+            .start()
+    }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentPlaybackPanelBinding.inflate(inflater)
@@ -201,9 +324,9 @@ class PlaybackPanelFragment :
 
         // Swipes work anywhere on the player, not just the cover
         val ctx = requireContext()
-        binding.playbackSong.setOnTouchListener(SwipeTouchListener(ctx) { swipe(it) })
-        binding.playbackArtist.setOnTouchListener(SwipeTouchListener(ctx) { swipe(it) })
-        binding.playbackContent.setOnTouchListener(SwipeTouchListener(ctx, true) { swipe(it) })
+        binding.playbackSong.setOnTouchListener(coverSwipeListener)
+        binding.playbackArtist.setOnTouchListener(coverSwipeListener)
+        binding.playbackContent.setOnTouchListener(SwipeTouchListener(ctx, true, swipeHandler))
 
         // Set up actions
         // TODO: Add better playback button accessibility
@@ -234,7 +357,7 @@ class PlaybackPanelFragment :
         binding.playbackSlotPlaylist.setOnClickListener {
             playbackModel.song.value?.let { musicModel.addToPlaylist(it) }
         }
-        binding.playbackQueueButton.setOnClickListener { playbackModel.openQueue() }
+        updateSeekButtons(binding)
 
         // --- VIEWMODEL SETUP --
         collectImmediately(playbackModel.song, ::updateSong)
@@ -287,8 +410,19 @@ class PlaybackPanelFragment :
         val panel = LyricsPanel(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
         panel.onClose = { toggleLyrics(false) }
         panel.onPlayPause = { playbackModel.togglePlaying() }
-        // Dragging down from the top of the lyrics hides the panel, same as the close button
-        panel.lyricsView.onPullDown = { toggleLyrics(false) }
+        panel.onProgress = { playbackModel.lyricsProgress = it }
+        panel.onOpenChanged = { binding.playbackLyrics.isChecked = it }
+        val actions =
+            LyricsActions(requireContext(), lyricsRepository, viewLifecycleOwner.lifecycleScope)
+        panel.onFind = {
+            playbackModel.song.value?.let { song -> actions.find(song) { loadLyrics(song, true) } }
+        }
+        panel.onEdit = {
+            playbackModel.song.value?.let { song -> actions.edit(song) { loadLyrics(song, true) } }
+        }
+        panel.onBrowser = { romanized ->
+            playbackModel.song.value?.let { searchLyricsOnBrowser(it, romanized) }
+        }
         val params = ConstraintLayout.LayoutParams(0, 0)
         params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
         params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
@@ -350,26 +484,51 @@ class PlaybackPanelFragment :
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateSeekButtons(requireBinding())
+    }
+
+    private fun updateSeekButtons(binding: FragmentPlaybackPanelBinding) {
+        val visibility: Int = if (playbackSettings.showSeekButtons) View.VISIBLE else View.GONE
+        binding.playbackSeekBack.visibility = visibility
+        binding.playbackSeekForward.visibility = visibility
+    }
+
     private fun toggleLyrics(open: Boolean = lyricsPanel?.isOpen != true) {
         val panel = lyricsPanel ?: return
         if (open) {
             loadLyrics(playbackModel.song.value, true)
             panel.open()
         } else panel.close()
-        requireBinding().playbackLyrics.isChecked = open
     }
 
     private fun loadWaveform(song: Song) {
         val seekBar = requireBinding().playbackSeekBar ?: return
         __waveformJob?.cancel()
         seekBar.setWaveform(null)
+        val token: Int = ++__waveformToken
         __waveformJob =
             viewLifecycleOwner.lifecycleScope.launch {
-                seekBar.setWaveform(waveformRepository.get(song))
+                val peaks: FloatArray? =
+                    waveformRepository.get(song) { part ->
+                        // Partial result while it's still decoding
+                        seekBar.post { if (token == __waveformToken) seekBar.setWaveform(part) }
+                    }
+                if (token == __waveformToken) seekBar.setWaveform(peaks)
                 // Next one is decoded now so skipping to it shows the waveform right away
                 val pager: PagerQueue = playbackModel.pagerQueue.value
                 pager.queue.getOrNull(pager.index + 1)?.let { waveformRepository.prefetch(it) }
             }
+    }
+
+    private fun searchLyricsOnBrowser(song: Song, romanized: Boolean) {
+        val query: String =
+            listOf(lyricsRepository.searchTitle(song), lyricsRepository.searchArtist(song))
+                .filter { it.isNotBlank() }
+                .joinToString(" - ") + " lyrics" + if (romanized) " romanized" else ""
+        val uri: Uri = Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 
     private fun loadLyrics(song: Song?, force: Boolean = false) {
@@ -378,14 +537,21 @@ class PlaybackPanelFragment :
         __lyricsJob?.cancel()
         if (song == null || (!force && !panel.isOpen)) return
         view.setLyrics(null)
-        view.showMessage("…")
+        view.showMessage(getString(R.string.lbl_lyrics_loading))
+        panel.showEmptyActions(false)
         __lyricsJob =
             viewLifecycleOwner.lifecycleScope.launch {
-                val lyrics = lyricsRepository.load(song)
+                var lyrics: Lyrics? = lyricsRepository.load(song)
+                // Nothing local, try online once for this song
+                if (lyrics == null && lyricsRepository.canAutoFetch(song))
+                    lyrics = lyricsRepository.fetchOnline(song)
                 if (lyrics != null) {
                     view.showMessage(null)
                     view.setLyrics(lyrics)
-                } else if (lyricsRepository.hasAllFilesAccess) {
+                    return@launch
+                }
+                panel.showEmptyActions(true)
+                if (lyricsRepository.hasAllFilesAccess) {
                     view.showMessage(getString(R.string.lbl_no_lyrics))
                 } else {
                     view.showMessage(getString(R.string.lbl_no_lyrics_access)) {
@@ -401,6 +567,7 @@ class PlaybackPanelFragment :
     }
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
+        playbackModel.lyricsProgress = 0f
         lyricsPanel = null
         __lyricsJob?.cancel()
         equalizerLauncher = null
@@ -424,11 +591,12 @@ class PlaybackPanelFragment :
         val context = requireContext()
         L.d("Updating song display: $song")
         val songName: String = song.name.resolve(context)
-        val artistLine =
-            "${song.artists.resolveNames(context)} - ${song.album.name.resolve(context)}"
+        val artistLine: String = song.artistLine(context)
         launchMemory.rememberSong(songName, artistLine)
         // Fade the titles in when the track actually changed
         if (binding.playbackSong.text.toString() != songName) {
+            binding.playbackSong.translationX = 0f
+            binding.playbackArtist.translationX = 0f
             binding.playbackSong.fadeIn()
             binding.playbackArtist.fadeIn(60L)
         }
@@ -603,7 +771,7 @@ class PlaybackPanelFragment :
 
     override fun tap() = playbackModel.togglePlaying()
 
-    override fun swipe(direction: SwipeDirection) {
+    private fun fire(direction: SwipeDirection) {
         when (gestureSettings.actionFor(direction)) {
             GestureAction.NONE -> {}
             GestureAction.NEXT -> playbackModel.next()

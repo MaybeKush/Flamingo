@@ -54,6 +54,7 @@ import org.oxycblt.auxio.util.newBroadcastPendingIntent
 import org.oxycblt.auxio.util.newMainPendingIntent
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
+import org.oxycblt.musikr.tag.Name
 import timber.log.Timber as L
 
 /**
@@ -223,17 +224,18 @@ private constructor(
         val title = song.name.resolve(context)
         val artist = song.artists.resolveNames(context)
         val album = song.album.name.resolve(context)
+        // Scrobblers read these two, "Unknown album" would end up as a real album on their side
+        val scrobbleAlbum = if (song.album.name is Name.Unknown) "" else album
+        val scrobbleAlbumArtist =
+            if (song.album.name is Name.Unknown) "" else song.album.artists.resolveNames(context)
         val builder =
             MediaMetadataCompat.Builder()
                 .putText(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                .putText(MediaMetadataCompat.METADATA_KEY_ALBUM, album)
+                .putText(MediaMetadataCompat.METADATA_KEY_ALBUM, scrobbleAlbum)
                 // Note: We would leave the artist field null if it didn't exist and let downstream
                 // consumers handle it, but that would break the notification display.
                 .putText(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
-                .putText(
-                    MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST,
-                    song.album.artists.resolveNames(context),
-                )
+                .putText(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, scrobbleAlbumArtist)
                 .putText(MediaMetadataCompat.METADATA_KEY_AUTHOR, artist)
                 .putText(MediaMetadataCompat.METADATA_KEY_COMPOSER, artist)
                 .putText(MediaMetadataCompat.METADATA_KEY_WRITER, artist)
@@ -268,6 +270,11 @@ private constructor(
             builder.putString(MediaMetadataCompat.METADATA_KEY_DATE, it.toString())
             builder.putLong(MediaMetadataCompat.METADATA_KEY_YEAR, it.year.toLong())
         }
+
+        // Publish the text right away. The cover loads async and can take a while, and until then
+        // the new song's play state would sit next to the previous song's metadata, which is what
+        // scrobblers like Pano read.
+        mediaSession.setMetadata(builder.build())
 
         // We are normally supposed to use URIs for album art, but that removes some of the
         // nice things we can do like square cropping (we crop at runtime since it lets us avoid

@@ -178,6 +178,10 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         binding.searchOptionFuzzy.setOnCheckedChangeListener { _, checked ->
             searchModel.updateFuzzy(checked)
         }
+        binding.searchOptionLyrics.isChecked = searchModel.lyrics
+        binding.searchOptionLyrics.setOnCheckedChangeListener { _, checked ->
+            searchModel.updateLyrics(checked)
+        }
 
         searchAdapter.zoom = searchZoom.level
         binding.searchRecycler.apply {
@@ -330,19 +334,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
 
     private fun updateSelection(selected: List<Music>) {
         searchAdapter.setSelected(selected.toSet())
-        val binding = requireBinding()
-        if (selected.isNotEmpty()) {
-            binding.searchSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
-            if (binding.searchToolbar.setVisible(R.id.search_selection_toolbar)) {
-                // New selection started, show the keyboard to make selection easier and
-                // restore the appbar as well
-                L.d("Significant selection occurred, hiding keyboard & expanding AppBar")
-                hideKeyboard()
-                binding.searchAppbar.expandWithScrollingRecycler()
-            }
-        } else {
-            binding.searchToolbar.setVisible(R.id.search_normal_toolbar)
-        }
+        if (selected.isNotEmpty()) hideKeyboard()
     }
 
     private fun handlePlaylistDecision(decision: PlaylistDecision?) {

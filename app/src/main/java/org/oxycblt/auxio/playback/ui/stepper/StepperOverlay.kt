@@ -25,7 +25,6 @@ import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.withStyledAttributes
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -33,10 +32,8 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlin.math.abs
-import kotlin.math.max
 import org.oxycblt.auxio.R
-import org.oxycblt.auxio.playback.gesture.SwipeDirection
+import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.UISettings
 
@@ -67,8 +64,6 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
     private val gestureDetector: GestureDetector
 
     var listener: Listener? = null
-    private var __downX = 0f
-    private var __downY = 0f
 
     private val alphaSpring = Effect.FAST
 
@@ -80,7 +75,7 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
 
         fun tap() {}
 
-        fun swipe(direction: SwipeDirection) {}
+        fun swipeFollower(): SwipeTouchListener? = null
     }
 
     init {
@@ -144,27 +139,19 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                __downX = event.x
-                __downY = event.y
-                // Coz the sheet and pager would steal every drag started on the cover
-                parent?.requestDisallowInterceptTouchEvent(true)
-            }
-            MotionEvent.ACTION_UP -> {
-                val dx = event.x - __downX
-                val dy = event.y - __downY
-                if (max(abs(dx), abs(dy)) > ViewConfiguration.get(context).scaledTouchSlop * 6) {
-                    gestureDetector.onTouchEvent(event)
-                    listener?.swipe(
-                        if (abs(dx) > abs(dy)) {
-                            if (dx < 0) SwipeDirection.LEFT else SwipeDirection.RIGHT
-                        } else {
-                            if (dy < 0) SwipeDirection.UP else SwipeDirection.DOWN
-                        },
-                    )
-                    return true
+        val follower: SwipeTouchListener? = listener?.swipeFollower()
+        if (follower != null) {
+            val wasSwiping: Boolean = follower.isSwiping
+            follower.onTouch(this, event)
+            if (follower.isSwiping || wasSwiping) {
+                // The detector shouldn't see a tap or double tap out of a drag
+                if (!wasSwiping) {
+                    val cancel: MotionEvent = MotionEvent.obtain(event)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    gestureDetector.onTouchEvent(cancel)
+                    cancel.recycle()
                 }
+                return true
             }
         }
         return gestureDetector.onTouchEvent(event) || super.onTouchEvent(event)

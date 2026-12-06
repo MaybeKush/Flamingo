@@ -38,6 +38,7 @@ import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.lyrics.LyricsIndex
 import org.oxycblt.musikr.Library
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -55,6 +56,7 @@ constructor(
     private val searchEngine: SearchEngine,
     private val searchSettings: SearchSettings,
     private val playbackSettings: PlaybackSettings,
+    private val lyricsIndex: LyricsIndex,
 ) : ViewModel(), MusicRepository.UpdateListener {
     private var lastQuery: String? = null
     private var currentSearchJob: Job? = null
@@ -132,7 +134,9 @@ constructor(
                 )
             }
 
-        val results = searchEngine.search(items, query, searchSettings.fuzzy)
+        val lyrics: Boolean = searchSettings.lyrics
+        if (lyrics) lyricsIndex.start(library.songs)
+        val results = searchEngine.search(items, query, searchSettings.fuzzy, lyrics)
 
         return buildList {
             results.artists?.let {
@@ -190,6 +194,15 @@ constructor(
 
     fun updateFuzzy(fuzzy: Boolean) {
         searchSettings.fuzzy = fuzzy
+        search(lastQuery)
+    }
+
+    /** Whether songs also match on their lyrics. */
+    val lyrics: Boolean
+        get() = searchSettings.lyrics
+
+    fun updateLyrics(lyrics: Boolean) {
+        searchSettings.lyrics = lyrics
         search(lastQuery)
     }
 

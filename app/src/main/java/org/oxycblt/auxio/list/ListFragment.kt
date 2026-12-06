@@ -50,6 +50,18 @@ abstract class ListFragment<in T : Music, VB : ViewBinding> :
     /** The items currently shown in this list, in order, for range selection. */
     protected open fun displayedItems(): List<Music> = emptyList()
 
+    private val selectableProvider: () -> List<Music> = { displayedItems() }
+
+    override fun onResume() {
+        super.onResume()
+        listModel.selectableItems = selectableProvider
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (listModel.selectableItems === selectableProvider) listModel.selectableItems = null
+    }
+
     final override fun onSelect(item: T) {
         val items: List<Music> = displayedItems()
         if (items.isEmpty()) listModel.select(item) else listModel.selectRange(items, item)

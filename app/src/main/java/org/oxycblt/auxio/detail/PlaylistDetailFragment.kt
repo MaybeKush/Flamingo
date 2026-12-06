@@ -363,10 +363,6 @@ class PlaylistDetailFragment :
     private fun updateSelection(selected: List<Music>) {
         playlistListAdapter.setSelected(selected.toSet())
 
-        val binding = requireBinding()
-        if (selected.isNotEmpty()) {
-            binding.detailSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
-        }
         updateMultiToolbar()
     }
 
@@ -451,10 +447,6 @@ class PlaylistDetailFragment :
                 detailModel.editedPlaylist.value != null -> {
                     L.d("Currently editing playlist, showing edit toolbar")
                     R.id.detail_edit_toolbar
-                }
-                listModel.selected.value.isNotEmpty() -> {
-                    L.d("Currently selecting, showing selection toolbar")
-                    R.id.detail_selection_toolbar
                 }
                 else -> {
                     L.d("Using normal toolbar")

@@ -68,6 +68,17 @@
         <item name="iconTint">?attr/colorOnSecondaryContainer</item>
     </style>
 
+    <style name="Widget.Flamingo.LyricsTool" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:background">@drawable/bg_lyrics_tool</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:padding">6dp</item>
+        <item name="tint">?attr/colorOnSurface</item>
+    </style>
+
+    <color name="flamingo_select_panel">#FF121214</color>
     <color name="flamingo_button">#FF232325</color>
     <color name="flamingo_button_dim">#B3232325</color>
     <color name="flamingo_pill">#D9161618</color>

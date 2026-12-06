@@ -34,6 +34,7 @@
     <string name="lbl_queue_playing">playing</string>
     <string name="lbl_queue_selection">Selection</string>
     <string name="lbl_fuzzy_search">Fuzzy search</string>
+    <string name="lbl_lyrics_search">Lyrics</string>
     <string name="lbl_stop_marker">Stop marker</string>
     <string name="lbl_new_queue">New queue</string>
     <string name="lbl_existing_queue">Existing queue</string>
@@ -92,4 +93,38 @@
     <string name="set_edge_dead_space_desc">Ignores touches that start this close to the left, right and bottom edges, so back swipes stop hitting buttons and the scrollbar. Only active with gesture navigation. 0 turns it off.</string>
     <string name="lbl_dead_space_off">Off</string>
     <string name="fmt_dead_space_dp">%d dp</string>
+    <string name="lbl_set_cover">Album art</string>
+    <string name="lng_delete_failed">Can\'t delete these songs</string>
+    <string name="lbl_lyrics_loading">Loading lyrics…</string>
+    <string name="lbl_lyrics_find">Find lyrics</string>
+    <string name="lbl_lyrics_romanize">Romanize</string>
+    <string name="lbl_lyrics_edit">Edit lyrics</string>
+    <string name="lbl_lyrics_browser">Search on browser</string>
+    <string name="lbl_lyrics_manual">Manual search</string>
+    <string name="lbl_lyrics_add_romanized">Add \"romanized\" to the search</string>
+    <string name="lbl_lyrics_save">Save</string>
+    <string name="lbl_lyrics_clear">Clear lyrics</string>
+    <string name="lbl_lyrics_edit_hint">Timed lyrics start each line with [mm:ss.xx]. Anything else is plain text.</string>
+    <string name="lbl_lyrics_title">Title</string>
+    <string name="lbl_lyrics_artist">Artist</string>
+    <string name="lbl_lyrics_searching">Searching…</string>
+    <string name="lbl_lyrics_no_results">Nothing found</string>
+    <string name="lbl_lyrics_synced">synced</string>
+    <string name="lbl_lyrics_plain">plain</string>
+    <string name="set_seek_buttons">Skip buttons</string>
+    <string name="set_seek_buttons_desc">Show skip ahead and go back buttons next to the player controls</string>
+    <string name="set_seek_step">Skip length</string>
+    <integer name="seek_step_default">10</integer>
+    <string-array name="entries_seek_step">
+        <item>5 seconds</item>
+        <item>10 seconds</item>
+        <item>15 seconds</item>
+        <item>30 seconds</item>
+    </string-array>
+    <integer-array name="values_seek_step">
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+    </integer-array>
 </resources>

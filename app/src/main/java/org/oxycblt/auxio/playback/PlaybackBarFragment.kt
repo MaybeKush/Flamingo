@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.preference.PreferenceManager
 import dagger.hilt.android.AndroidEntryPoint
+import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentPlaybackBarBinding
 import org.oxycblt.auxio.detail.DetailViewModel
@@ -34,7 +35,9 @@ import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.playback.gesture.SwipeDirection
 import org.oxycblt.auxio.playback.state.RepeatMode
+import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Song
@@ -81,6 +84,78 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         }
     }
 
+    // Only left/right, vertical drags stay with the sheet so swipe up still opens the player
+    private val swipeHandler =
+        object : SwipeTouchListener.Handler {
+            override val claimsDownDrag: Boolean = false
+
+            override fun onStart(direction: SwipeDirection): Boolean =
+                direction == SwipeDirection.LEFT || direction == SwipeDirection.RIGHT
+
+            override fun onDrag(direction: SwipeDirection, dx: Float, dy: Float) {
+                val content: View = binding?.root ?: return
+                val fade: Float = (abs(dx) / (content.width * 0.6f)).coerceAtMost(1f)
+                for (view in swipedViews()) {
+                    view.translationX = dx
+                    view.alpha = 1f - fade
+                }
+            }
+
+            override fun onEnd(
+                direction: SwipeDirection,
+                dx: Float,
+                dy: Float,
+                vx: Float,
+                vy: Float,
+                cancelled: Boolean,
+            ) {
+                val root: View = binding?.root ?: return
+                val committed: Boolean =
+                    !cancelled && (abs(dx) > root.width * 0.3f || abs(vx) > 900f)
+                if (!committed) {
+                    for (view in swipedViews()) view
+                        .animate()
+                        .translationX(0f)
+                        .alpha(1f)
+                        .setDuration(180)
+                        .start()
+                    return
+                }
+                // Slide out the way it was going, the new song slides in from the other side
+                val sign: Float = if (dx < 0) -1f else 1f
+                for (view in swipedViews()) view
+                    .animate()
+                    .translationX(sign * root.width * 0.5f)
+                    .alpha(0f)
+                    .setDuration(
+                        110,
+                    )
+                    .start()
+                __enterFrom = -sign
+                root.postDelayed({ if (__enterFrom != 0f) resetSwiped() }, 700)
+                if (direction == SwipeDirection.LEFT) playbackModel.next() else playbackModel.prev()
+            }
+        }
+    private var __enterFrom = 0f
+    private val swipeListener: SwipeTouchListener by lazy {
+        SwipeTouchListener(requireContext(), false, swipeHandler)
+    }
+
+    private fun swipedViews(): List<View> {
+        val binding = binding ?: return emptyList()
+        return listOf(binding.playbackCover, binding.playbackSong, binding.playbackInfo)
+    }
+
+    private fun resetSwiped() {
+        __enterFrom = 0f
+        for (view in swipedViews()) view
+            .animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(180)
+            .start()
+    }
+
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentPlaybackBarBinding.inflate(inflater)
 
@@ -92,6 +167,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
 
         // --- UI SETUP ---
         binding.root.apply {
+            setOnTouchListener(swipeListener)
             setOnClickListener { playbackModel.openPlayback() }
             setOnLongClickListener {
                 homeModel.requestSource(SourceTarget.PLAYING_SOURCE)
@@ -146,6 +222,17 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         binding.playbackSong.text = song.name.resolve(context)
         binding.playbackInfo.text = song.artists.resolveNames(context)
         binding.playbackProgressBar.max = song.durationMs.msToDs().toInt()
+        if (__enterFrom != 0f) {
+            // Came from a swipe, slide the new song in from the opposite side
+            val from: Float = __enterFrom * binding.root.width * 0.5f
+            __enterFrom = 0f
+            for (view in swipedViews()) {
+                view.animate().cancel()
+                view.translationX = from
+                view.alpha = 0f
+                view.animate().translationX(0f).alpha(1f).setDuration(200).start()
+            }
+        }
     }
 
     private fun updatePlaying(isPlaying: Boolean) {

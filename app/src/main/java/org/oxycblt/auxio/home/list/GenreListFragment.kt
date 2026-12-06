@@ -67,7 +67,7 @@ class GenreListFragment :
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val genreAdapter = GenreAdapter(this)
     private val genreZoom by lazy {
-        ZoomController(requireContext(), "list_zoom_genres") {
+        ZoomController(requireContext(), "list_zoom_genres", default = ListZoom.LIBRARY_DEFAULT) {
             genreAdapter.zoom = it
             binding?.homeRecycler?.applyZoomSpan(it)
         }
