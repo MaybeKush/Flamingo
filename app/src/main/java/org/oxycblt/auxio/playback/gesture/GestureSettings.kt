@@ -41,7 +41,8 @@ enum class GestureAction(val intCode: Int) {
     SHUFFLE(6),
     REPEAT(7),
     OPEN_QUEUE(8),
-    CLOSE_PLAYER(9);
+    CLOSE_PLAYER(9),
+    OPEN_LYRICS(10);
 
     companion object {
         fun fromIntCode(code: Int) = entries.firstOrNull { it.intCode == code } ?: NONE
@@ -59,7 +60,7 @@ class GestureSettings @Inject constructor(@ApplicationContext private val contex
             when (direction) {
                 SwipeDirection.LEFT -> R.string.set_key_gesture_left to GestureAction.NEXT
                 SwipeDirection.RIGHT -> R.string.set_key_gesture_right to GestureAction.PREVIOUS
-                SwipeDirection.UP -> R.string.set_key_gesture_up to GestureAction.OPEN_QUEUE
+                SwipeDirection.UP -> R.string.set_key_gesture_up to GestureAction.OPEN_LYRICS
                 SwipeDirection.DOWN -> R.string.set_key_gesture_down to GestureAction.CLOSE_PLAYER
             }
         return GestureAction.fromIntCode(prefs.getInt(context.getString(key), default.intCode))

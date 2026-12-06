@@ -105,6 +105,13 @@ interface PlaybackStateHolder {
     fun addToQueue(songs: List<Song>, ack: StateAck.AddToQueue)
 
     /**
+     * Pause at the end of the current song, used by the queue stop marker.
+     *
+     * @param gate Whether playback should pause once the current song is over.
+     */
+    fun stopGate(gate: Boolean)
+
+    /**
      * Move a song in the queue to a new position.
      *
      * @param from The index of the song to move.

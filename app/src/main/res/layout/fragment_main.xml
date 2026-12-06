@@ -89,102 +89,84 @@
                 android:contentDescription="@string/desc_action_more"
                 app:icon="@drawable/ic_more_vert_24" />
         </LinearLayout>
-        <HorizontalScrollView
+        <LinearLayout
             android:id="@+id/main_select_scroller"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
             android:elevation="2dp"
-            android:overScrollMode="never"
-            android:scrollbars="none"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
             android:visibility="gone">
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_close"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_selection_close"
-                app:icon="@drawable/ic_close_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_play"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_play"
-                app:icon="@drawable/ic_play_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_shuffle"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_shuffle"
-                app:icon="@drawable/ic_shuffle_on_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_play_next"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_play_next"
-                app:icon="@drawable/ic_play_next_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_queue_add"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_queue_add"
-                app:icon="@drawable/ic_queue_add_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_playlist_add"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_playlist_add"
-                app:icon="@drawable/ic_playlist_add_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_rate"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_rate_selection"
-                app:icon="@drawable/ic_star_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_share"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_share"
-                app:icon="@drawable/ic_share_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_edit_tags"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_edit_tags"
-                app:icon="@drawable/ic_edit_24" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sel_details"
-                style="@style/Widget.Flamingo.ActionButton"
-                android:layout_width="44dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="2dp"
-                android:contentDescription="@string/lbl_song_detail"
-                app:icon="@drawable/ic_details_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_playlist_add"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_playlist_add"
+                    app:icon="@drawable/ic_playlist_add_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_rate"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_rate_selection"
+                    app:icon="@drawable/ic_star_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_share"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_share"
+                    app:icon="@drawable/ic_share_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_edit_tags"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_edit_tags"
+                    app:icon="@drawable/ic_edit_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_details"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_song_detail"
+                    app:icon="@drawable/ic_details_24" />
             </LinearLayout>
-        </HorizontalScrollView>
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_play_next"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_play_next"
+                    app:icon="@drawable/ic_play_next_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sel_queue_add"
+                    style="@style/Widget.Flamingo.ActionButton"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:contentDescription="@string/lbl_queue_add"
+                    app:icon="@drawable/ic_queue_add_24" />
+            </LinearLayout>
+        </LinearLayout>
         <org.oxycblt.auxio.ui.EdgeFrameLayout
             android:id="@+id/main_fab_container"
             android:layout_width="match_parent"

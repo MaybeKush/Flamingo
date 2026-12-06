@@ -132,7 +132,7 @@ constructor(
                 )
             }
 
-        val results = searchEngine.search(items, query)
+        val results = searchEngine.search(items, query, searchSettings.fuzzy)
 
         return buildList {
             results.artists?.let {
@@ -182,6 +182,15 @@ constructor(
                 addAll(SORT.songs(it))
             }
         }
+    }
+
+    /** Whether search tolerates typos. */
+    val fuzzy: Boolean
+        get() = searchSettings.fuzzy
+
+    fun updateFuzzy(fuzzy: Boolean) {
+        searchSettings.fuzzy = fuzzy
+        search(lastQuery)
     }
 
     /** The current filters used for search. */

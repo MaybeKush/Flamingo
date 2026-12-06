@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_flamingo_gradient">
+
+    <FrameLayout
+        android:id="@+id/lyrics_host"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@+id/lyrics_strip"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <ImageButton
+        android:id="@+id/lyrics_close"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_margin="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/lbl_lyrics"
+        android:src="@drawable/ic_down_24"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="?attr/colorOnSurface" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/lyrics_strip"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:clickable="true"
+        android:focusable="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <org.oxycblt.auxio.image.CoverView
+            android:id="@+id/lyrics_strip_cover"
+            style="@style/Widget.Auxio.Image.Small"
+            android:layout_margin="@dimen/spacing_small"
+            app:enablePlaybackIndicator="false"
+            app:enableSelectionBadge="false"
+            app:layout_constraintBottom_toTopOf="@+id/lyrics_strip_progress"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/lyrics_strip_song"
+            style="@style/Widget.Auxio.TextView.Primary.Compact"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_small"
+            android:layout_marginEnd="@dimen/spacing_tiny"
+            app:layout_constraintBottom_toTopOf="@+id/lyrics_strip_info"
+            app:layout_constraintEnd_toStartOf="@+id/lyrics_strip_play_pause"
+            app:layout_constraintStart_toEndOf="@+id/lyrics_strip_cover"
+            app:layout_constraintTop_toTopOf="@+id/lyrics_strip_cover"
+            app:layout_constraintVertical_chainStyle="packed" />
+
+        <TextView
+            android:id="@+id/lyrics_strip_info"
+            style="@style/Widget.Auxio.TextView.Secondary.Compact"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_small"
+            android:layout_marginEnd="@dimen/spacing_tiny"
+            app:layout_constraintBottom_toBottomOf="@+id/lyrics_strip_cover"
+            app:layout_constraintEnd_toStartOf="@+id/lyrics_strip_play_pause"
+            app:layout_constraintStart_toEndOf="@+id/lyrics_strip_cover"
+            app:layout_constraintTop_toBottomOf="@+id/lyrics_strip_song" />
+
+        <org.oxycblt.auxio.ui.RippleFixMaterialButton
+            android:id="@+id/lyrics_strip_play_pause"
+            style="@style/Widget.Auxio.Button.Playback.PlayPause"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/spacing_small"
+            android:checkable="true"
+            android:contentDescription="@string/desc_play_pause"
+            app:icon="@drawable/sel_playing_state_24"
+            app:layout_constraintBottom_toTopOf="@+id/lyrics_strip_progress"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Small" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/lyrics_strip_progress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/spacing_small"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

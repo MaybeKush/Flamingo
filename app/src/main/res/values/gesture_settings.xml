@@ -23,6 +23,7 @@
     <string name="gesture_repeat">Change repeat mode</string>
     <string name="gesture_open_queue">Open queue</string>
     <string name="gesture_close_player">Close player</string>
+    <string name="gesture_open_lyrics">Open lyrics</string>
 
     <string name="back_default">Leave the app</string>
     <string name="back_open_player">Open the player</string>
@@ -40,6 +41,7 @@
         <item>@string/gesture_repeat</item>
         <item>@string/gesture_open_queue</item>
         <item>@string/gesture_close_player</item>
+        <item>@string/gesture_open_lyrics</item>
     </string-array>
     <integer-array name="values_gesture">
         <item>0</item>
@@ -52,6 +54,7 @@
         <item>7</item>
         <item>8</item>
         <item>9</item>
+        <item>10</item>
     </integer-array>
 
     <string-array name="entries_back_action">
@@ -68,7 +71,7 @@
     </integer-array>
     <integer name="gesture_default_left">1</integer>
     <integer name="gesture_default_right">2</integer>
-    <integer name="gesture_default_up">8</integer>
+    <integer name="gesture_default_up">10</integer>
     <integer name="gesture_default_down">9</integer>
     <integer name="back_default_value">0</integer>
 </resources>

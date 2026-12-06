@@ -32,7 +32,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
@@ -56,8 +55,8 @@ import org.oxycblt.auxio.playback.eq.EqualizerDialog
 import org.oxycblt.auxio.playback.gesture.GestureAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.gesture.SwipeDirection
+import org.oxycblt.auxio.playback.lyrics.LyricsPanel
 import org.oxycblt.auxio.playback.lyrics.LyricsRepository
-import org.oxycblt.auxio.playback.lyrics.LyricsView
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.RatingSliderView
@@ -108,7 +107,7 @@ class PlaybackPanelFragment :
     @Inject lateinit var sleepTimer: SleepTimer
     @Inject lateinit var lyricsRepository: LyricsRepository
     @Inject lateinit var waveformRepository: WaveformRepository
-    private var lyricsView: LyricsView? = null
+    private var lyricsPanel: LyricsPanel? = null
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
     private val listModel: ListViewModel by activityViewModels()
@@ -283,21 +282,20 @@ class PlaybackPanelFragment :
     //        }
     //    }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupLyrics(binding: FragmentPlaybackPanelBinding) {
-        val view = LyricsView(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
-        view.visibility = View.GONE
+        val panel = LyricsPanel(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
+        panel.onClose = { toggleLyrics(false) }
+        panel.onPlayPause = { playbackModel.togglePlaying() }
+        // Dragging down from the top of the lyrics hides the panel, same as the close button
+        panel.lyricsView.onPullDown = { toggleLyrics(false) }
         val params = ConstraintLayout.LayoutParams(0, 0)
-        val pagerId = binding.playbackPager.id
-        params.startToStart = pagerId
-        params.endToEnd = pagerId
-        params.topToTop = pagerId
-        params.bottomToBottom = pagerId
-        binding.playbackContent.addView(view, params)
-        // Lyrics cover the cover area, keep its buttons on top so the toggle stays reachable
-        binding.playbackRate.bringToFront()
-        binding.playbackLyrics.bringToFront()
-        binding.playbackMore.bringToFront()
-        lyricsView = view
+        params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+        params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+        params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+        params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+        binding.playbackContent.addView(panel, params)
+        lyricsPanel = panel
     }
 
     // Hold the star, drag right for more stars, the rating is whatever you let go on
@@ -352,11 +350,13 @@ class PlaybackPanelFragment :
         }
     }
 
-    private fun toggleLyrics() {
-        val view = lyricsView ?: return
-        view.visibility = if (view.isVisible) View.GONE else View.VISIBLE
-        requireBinding().playbackLyrics.isChecked = view.isVisible
-        if (view.isVisible) loadLyrics(playbackModel.song.value)
+    private fun toggleLyrics(open: Boolean = lyricsPanel?.isOpen != true) {
+        val panel = lyricsPanel ?: return
+        if (open) {
+            loadLyrics(playbackModel.song.value, true)
+            panel.open()
+        } else panel.close()
+        requireBinding().playbackLyrics.isChecked = open
     }
 
     private fun loadWaveform(song: Song) {
@@ -372,10 +372,11 @@ class PlaybackPanelFragment :
             }
     }
 
-    private fun loadLyrics(song: Song?) {
-        val view = lyricsView ?: return
+    private fun loadLyrics(song: Song?, force: Boolean = false) {
+        val panel = lyricsPanel ?: return
+        val view = panel.lyricsView
         __lyricsJob?.cancel()
-        if (song == null || !view.isVisible) return
+        if (song == null || (!force && !panel.isOpen)) return
         view.setLyrics(null)
         view.showMessage("…")
         __lyricsJob =
@@ -400,7 +401,7 @@ class PlaybackPanelFragment :
     }
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
-        lyricsView = null
+        lyricsPanel = null
         __lyricsJob?.cancel()
         equalizerLauncher = null
         binding.playbackSong.isSelected = false
@@ -434,6 +435,7 @@ class PlaybackPanelFragment :
         binding.playbackSong.text = songName
         binding.playbackArtist.text = artistLine
         binding.playbackSeekBar?.durationDs = song.durationMs.msToDs()
+        lyricsPanel?.setSong(song, songName, song.artists.resolveNames(context))
         loadLyrics(song)
         loadWaveform(song)
     }
@@ -473,7 +475,7 @@ class PlaybackPanelFragment :
 
     private fun updatePosition(positionDs: Long) {
         requireBinding().playbackSeekBar?.positionDs = positionDs
-        lyricsView?.setPosition(positionDs * 100)
+        lyricsPanel?.setPositionDs(positionDs)
     }
 
     private fun updateRepeat(repeatMode: RepeatMode) {
@@ -484,6 +486,7 @@ class PlaybackPanelFragment :
 
     private fun updatePlaying(isPlaying: Boolean) {
         requireBinding().playbackPlayPause.isChecked = isPlaying
+        lyricsPanel?.setPlaying(isPlaying)
         requireBinding().playbackSeekBar?.setWaveEnabled(isPlaying)
     }
 
@@ -611,6 +614,7 @@ class PlaybackPanelFragment :
             GestureAction.SHUFFLE -> playbackModel.toggleShuffled()
             GestureAction.REPEAT -> playbackModel.toggleRepeatMode()
             GestureAction.OPEN_QUEUE -> playbackModel.openQueue()
+            GestureAction.OPEN_LYRICS -> toggleLyrics(true)
             GestureAction.CLOSE_PLAYER -> playbackModel.openMain()
         }
     }

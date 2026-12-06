@@ -52,6 +52,14 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     val scrollTo: Event<Int>
         field = MutableEvent<Int>()
 
+    /** For each queue position, whether it was added by hand. */
+    val added: StateFlow<List<Boolean>>
+        field = MutableStateFlow(playbackManager.addedMarks)
+
+    /** Gap where playback stops, -1 for none. */
+    val stopMarker: StateFlow<Int>
+        field = MutableStateFlow(playbackManager.stopMarker)
+
     /** The index of the currently playing song in the queue. */
     val index: StateFlow<Int>
         field = MutableStateFlow(playbackManager.index)
@@ -66,7 +74,12 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         this.index.value = index
     }
 
+    override fun onStopMarkerChanged(gap: Int) {
+        stopMarker.value = gap
+    }
+
     override fun onQueueChanged(queue: List<Song>, index: Int, change: QueueChange) {
+        added.value = playbackManager.addedMarks
         // Queue changed trivially due to item mo -> Diff queue, stay at current index.
         L.d("Updating queue display")
         _queueInstructions.put(change.instructions)
@@ -81,6 +94,7 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     override fun onQueueReordered(queue: List<Song>, index: Int, isShuffled: Boolean) {
         // Queue changed completely -> Replace queue, update index
         L.d("Queue changed completely, replacing queue and position")
+        added.value = playbackManager.addedMarks
         _queueInstructions.put(UpdateInstructions.Replace(0))
         scrollTo.put(index)
         _queue.value = queue
@@ -95,6 +109,7 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     ) {
         // Entirely new queue -> Replace queue, update index
         L.d("New playback, replacing queue and position")
+        added.value = playbackManager.addedMarks
         _queueInstructions.put(UpdateInstructions.Replace(0))
         scrollTo.put(index)
         _queue.value = queue
@@ -118,6 +133,8 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         L.d("Going to position $adapterIndex in queue")
         playbackManager.goto(adapterIndex)
     }
+
+    fun setStopMarker(gap: Int) = playbackManager.setStopMarker(gap)
 
     /**
      * Remove a queue item at the given index.

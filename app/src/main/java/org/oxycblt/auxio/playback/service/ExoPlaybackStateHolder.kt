@@ -357,6 +357,11 @@ class ExoPlaybackStateHolder(
         deferSave()
     }
 
+    override fun stopGate(gate: Boolean) {
+        __stopGate = gate
+        updatePauseOnRepeat()
+    }
+
     override fun addToQueue(songs: List<Song>, ack: StateAck.AddToQueue) {
         player.addMediaItems(songs.map { it.buildMediaItem(parent) })
         playbackManager.ack(this, ack)
@@ -472,6 +477,13 @@ class ExoPlaybackStateHolder(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         super.onPlayWhenReadyChanged(playWhenReady, reason)
 
+        if (
+            !playWhenReady &&
+                __stopGate &&
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+        )
+            playbackManager.stopMarkerReached()
+
         if (player.playWhenReady) {
             // Mark that we have started playing so that the notification can now be posted.
             L.d("Player has started playing")
@@ -581,9 +593,12 @@ class ExoPlaybackStateHolder(
         updatePauseOnRepeat()
     }
 
+    private var __stopGate = false
+
     private fun updatePauseOnRepeat() {
         player.pauseAtEndOfMediaItems =
-            player.repeatMode == Player.REPEAT_MODE_ONE && playbackSettings.pauseOnRepeat
+            __stopGate ||
+                (player.repeatMode == Player.REPEAT_MODE_ONE && playbackSettings.pauseOnRepeat)
     }
 
     private fun save(cb: () -> Unit) {

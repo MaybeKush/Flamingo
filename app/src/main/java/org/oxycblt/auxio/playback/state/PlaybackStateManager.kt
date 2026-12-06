@@ -66,6 +66,18 @@ interface PlaybackStateManager {
     /** Whether the queue is shuffled or not. */
     val isShuffled: Boolean
 
+    /** For each queue position, whether it was added by hand (play next / add to queue). */
+    val addedMarks: List<Boolean>
+
+    /** The gap in the queue (0..size) where playback stops, -1 when there is none. */
+    val stopMarker: Int
+
+    /** Put the stop marker in the gap before [gap], or remove it with -1. */
+    fun setStopMarker(gap: Int)
+
+    /** The player paused because of the stop marker, so it's done. */
+    fun stopMarkerReached()
+
     /** The audio session ID of the internal player. Null if no internal player exists. */
     val currentAudioSessionId: Int?
 
@@ -317,6 +329,9 @@ interface PlaybackStateManager {
         fun onRepeatModeChanged(repeatMode: RepeatMode) {}
 
         fun onSessionEnded() {}
+
+        /** Called when the stop marker moved, was added or went away. */
+        fun onStopMarkerChanged(gap: Int) {}
     }
 
     /**
@@ -361,6 +376,8 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
             isShuffled = false,
             rawQueue = RawQueue.nil(),
         )
+    private var marks = mutableListOf<Boolean>()
+    private var stopGap = -1
     @Volatile private var stateHolder: PlaybackStateHolder? = null
     @Volatile private var pendingDeferredPlayback: DeferredPlayback? = null
     @Volatile private var isInitialized = false
@@ -385,6 +402,12 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
 
     override val isShuffled
         get() = stateMirror.isShuffled
+
+    override val addedMarks: List<Boolean>
+        get() = List(stateMirror.queue.size) { marks.getOrElse(it) { false } }
+
+    override val stopMarker: Int
+        get() = stopGap
 
     override var beforePlay: ((PlaybackCommand) -> Unit)? = null
 
@@ -496,6 +519,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         }
     }
 
+    // Goes after the songs that were added by hand, or right next if there are none
     @Synchronized
     override fun addToQueue(songs: List<Song>) {
         if (currentSong == null) {
@@ -503,9 +527,97 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
             play(QueueCommand(songs))
         } else {
             val stateHolder = stateHolder ?: return
-            L.d("Adding ${songs.size} songs to end of queue")
-            stateHolder.addToQueue(songs, StateAck.AddToQueue(queue.size, songs.size))
+            val current = stateMirror.index
+            val lastAdded = marks.lastIndexOf(true)
+            val at = if (lastAdded > current) lastAdded + 1 else current + 1
+            val size = stateMirror.queue.size
+            L.d("Adding ${songs.size} songs to queue at $at")
+            if (at == current + 1) {
+                stateHolder.playNext(songs, StateAck.PlayNext(at, songs.size))
+            } else {
+                stateHolder.addToQueue(songs, StateAck.AddToQueue(size, songs.size))
+                // Appended, now walk them up behind the other added songs
+                if (at < size) {
+                    for (i in songs.indices) {
+                        stateHolder.move(size + i, at + i, StateAck.Move(size + i, at + i))
+                    }
+                }
+            }
         }
+    }
+
+    @Synchronized
+    override fun setStopMarker(gap: Int) {
+        val next = if (gap < 0) -1 else gap.coerceIn(0, stateMirror.queue.size)
+        if (next == stopGap) return
+        stopGap = next
+        syncStopGate()
+        listeners.forEach { it.onStopMarkerChanged(stopGap) }
+    }
+
+    private fun syncStopGate() {
+        val size = stateMirror.queue.size
+        // The line above the first song is only ever reached by wrapping around from the end
+        val gate =
+            size > 0 &&
+                stopGap in 0..size &&
+                stateMirror.index == (if (stopGap == 0) size - 1 else stopGap - 1)
+        stateHolder?.stopGate(gate)
+    }
+
+    private fun fitMarks() {
+        val size = stateMirror.queue.size
+        while (marks.size < size) marks.add(false)
+        while (marks.size > size) marks.removeAt(marks.lastIndex)
+    }
+
+    private fun resetMarks() {
+        marks = MutableList(stateMirror.queue.size) { false }
+        if (stopGap != -1) {
+            stopGap = -1
+            listeners.forEach { it.onStopMarkerChanged(-1) }
+        }
+    }
+
+    private fun fitMarksAfterInsert(at: Int, size: Int) {
+        val pos = at.coerceIn(0, marks.size)
+        repeat(size) { marks.add(pos, true) }
+        fitMarks()
+        if (stopGap >= 0 && at < stopGap) moveStopGap(stopGap + size)
+        syncStopGate()
+    }
+
+    private fun fitMarksAfterMove(from: Int, to: Int) {
+        if (from in marks.indices) {
+            val flag = marks.removeAt(from)
+            marks.add(to.coerceIn(0, marks.size), flag)
+        }
+        fitMarks()
+        if (stopGap >= 0) {
+            var gap = stopGap
+            if (from < gap) gap--
+            if (to < gap) gap++
+            moveStopGap(gap)
+        }
+        syncStopGate()
+    }
+
+    private fun fitMarksAfterRemove(index: Int) {
+        if (index in marks.indices) marks.removeAt(index)
+        fitMarks()
+        if (stopGap >= 0 && index < stopGap) moveStopGap(stopGap - 1)
+        syncStopGate()
+    }
+
+    override fun stopMarkerReached() {
+        moveStopGap(-1)
+        syncStopGate()
+    }
+
+    private fun moveStopGap(newGap: Int) {
+        if (newGap == stopGap) return
+        stopGap = newGap
+        listeners.forEach { it.onStopMarkerChanged(stopGap) }
     }
 
     private class QueueCommand(override val queue: List<Song>) : PlaybackCommand {
@@ -597,7 +709,20 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         when (ack) {
             is StateAck.IndexMoved -> {
                 val rawQueue = stateHolder.resolveQueue()
+                val oldIndex = stateMirror.index
                 stateMirror = stateMirror.copy(index = rawQueue.resolveIndex(), rawQueue = rawQueue)
+                // Walked over the stop marker (or the queue ended on it), it has done its job
+                val newIndex = stateMirror.index
+                val size = stateMirror.queue.size
+                val wrapped = oldIndex == size - 1 && newIndex == 0 && size > 1
+                if (
+                    stopGap >= 0 &&
+                        ((stopGap in 1 until size && oldIndex < stopGap && newIndex >= stopGap) ||
+                            ((stopGap == 0 || stopGap == size) && wrapped))
+                ) {
+                    moveStopGap(-1)
+                }
+                syncStopGate()
                 listeners.forEach { it.onIndexMoved(stateMirror.index) }
             }
             is StateAck.PlayNext -> {
@@ -605,6 +730,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                 val change =
                     QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Add(ack.at, ack.size))
                 stateMirror = stateMirror.copy(queue = rawQueue.resolveSongs(), rawQueue = rawQueue)
+                fitMarksAfterInsert(ack.at, ack.size)
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
                 }
@@ -614,6 +740,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                 val change =
                     QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Add(ack.at, ack.size))
                 stateMirror = stateMirror.copy(queue = rawQueue.resolveSongs(), rawQueue = rawQueue)
+                fitMarksAfterInsert(ack.at, ack.size)
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
                 }
@@ -634,6 +761,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                         index = newIndex,
                         rawQueue = rawQueue,
                     )
+                fitMarksAfterMove(ack.from, ack.to)
 
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
@@ -658,6 +786,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                         index = newIndex,
                         rawQueue = rawQueue,
                     )
+                fitMarksAfterRemove(ack.index)
 
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
@@ -672,6 +801,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                         isShuffled = rawQueue.isShuffled,
                         rawQueue = rawQueue,
                     )
+                resetMarks()
                 listeners.forEach {
                     it.onQueueReordered(
                         stateMirror.queue,
@@ -690,6 +820,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                         isShuffled = rawQueue.isShuffled,
                         rawQueue = rawQueue,
                     )
+                resetMarks()
                 listeners.forEach {
                     it.onNewPlayback(
                         stateMirror.parent,

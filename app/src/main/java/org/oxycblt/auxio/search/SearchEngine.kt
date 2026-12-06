@@ -49,7 +49,7 @@ interface SearchEngine {
      * @param query The query to search for.
      * @return A list of items filtered by the given query.
      */
-    suspend fun search(items: Items, query: String): Items
+    suspend fun search(items: Items, query: String, fuzzy: Boolean = true): Items
 
     /**
      * Input/output data to use with [SearchEngine].
@@ -74,20 +74,24 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
     // Haystack -> normalized. NFKD + regex per item per keystroke was most of the search time
     private val __normalized = ConcurrentHashMap<String, String>()
 
-    override suspend fun search(items: SearchEngine.Items, query: String): SearchEngine.Items {
+    override suspend fun search(
+        items: SearchEngine.Items,
+        query: String,
+        fuzzy: Boolean,
+    ): SearchEngine.Items {
         L.d("Launching search for $query")
         val job: CoroutineContext = coroutineContext
         if (__normalized.size > MAX_NORMALIZED) __normalized.clear()
         return SearchEngine.Items(
             songs =
-                items.songs?.searchListImpl(query, job) { song ->
+                items.songs?.searchListImpl(query, job, fuzzy) { song ->
                     val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
                     "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
                 },
-            albums = items.albums?.searchListImpl(query, job),
-            artists = items.artists?.searchListImpl(query, job),
-            genres = items.genres?.searchListImpl(query, job),
-            playlists = items.playlists?.searchListImpl(query, job),
+            albums = items.albums?.searchListImpl(query, job, fuzzy),
+            artists = items.artists?.searchListImpl(query, job, fuzzy),
+            genres = items.genres?.searchListImpl(query, job, fuzzy),
+            playlists = items.playlists?.searchListImpl(query, job, fuzzy),
         )
     }
 
@@ -103,6 +107,7 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
     private inline fun <T : Music> Collection<T>.searchListImpl(
         query: String,
         job: CoroutineContext,
+        fuzzy: Boolean,
         extraText: (T) -> String = { "" },
     ): List<T>? {
         val tokens = query.lowercase().split(' ').filter { it.isNotBlank() }
@@ -117,7 +122,7 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
             val sort = (name as? Name.Known)?.sort ?: ""
             val haystack = "$resolved $sort ${extraText(item)}"
             val normalized: String = __normalized.getOrPut(haystack) { normalize(haystack) }
-            val score = fuzzyScore(query, normalizedTokens, resolved, normalized)
+            val score = fuzzyScore(query, normalizedTokens, resolved, normalized, fuzzy)
             if (score > 0) matches.add(item to score)
         }
         return matches.sortedByDescending { it.second }.map { it.first }.ifEmpty { null }
@@ -136,6 +141,7 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
         tokens: List<String>,
         name: String,
         haystack: String,
+        fuzzy: Boolean,
     ): Int {
         if (name.contains(query, ignoreCase = true)) {
             return if (name.startsWith(query, ignoreCase = true)) 100 else 90
@@ -144,7 +150,7 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
         var score = 80
         for (t in tokens) {
             if (haystack.contains(t)) continue
-            val maxEdits = if (t.length >= 7) 2 else if (t.length >= 4) 1 else 0
+            val maxEdits = if (!fuzzy) 0 else if (t.length >= 7) 2 else if (t.length >= 4) 1 else 0
             if (maxEdits == 0) return 0
             // Only split when a token needs the typo check
             val split: List<String> =

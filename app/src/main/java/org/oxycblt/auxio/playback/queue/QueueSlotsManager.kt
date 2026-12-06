@@ -135,6 +135,44 @@ constructor(
         publish()
     }
 
+    // Makes a queue out of the songs without touching what's playing
+    fun addNewQueue(songs: List<org.oxycblt.musikr.Song>) {
+        if (songs.isEmpty()) return
+        ensureActive()
+        val id: Long = __nextId++
+        val stored =
+            Stored(
+                0L,
+                RepeatMode.NONE.ordinal,
+                null,
+                songs.map { it.uid.toString() },
+                listOf(),
+                0,
+                songs.first().uid.toString(),
+            )
+        __slots = __slots + Slot(id, context.getString(R.string.lbl_queue_selection), null, stored)
+        trim()
+        publish()
+    }
+
+    fun addToQueueSlot(id: Long, songs: List<org.oxycblt.musikr.Song>) {
+        if (songs.isEmpty()) return
+        if (id == __activeId) {
+            playbackManager.addToQueue(songs)
+            return
+        }
+        val slot: Slot = slot(id) ?: return
+        val stored: Stored = slot.stored ?: return
+        val start: Int = stored.heap.size
+        val mapping: List<Int> =
+            if (stored.mapping.isEmpty()) stored.mapping
+            else stored.mapping + List(songs.size) { start + it }
+        val grown: Stored =
+            stored.copy(heap = stored.heap + songs.map { it.uid.toString() }, mapping = mapping)
+        __slots = __slots.map { if (it.id == id) it.copy(stored = grown) else it }
+        publish()
+    }
+
     fun rename(id: Long, name: String) {
         __slots = __slots.map { if (it.id == id) it.copy(name = name) else it }
         publish()

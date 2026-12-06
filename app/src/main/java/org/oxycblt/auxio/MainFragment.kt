@@ -875,9 +875,6 @@ class MainFragment :
     }
 
     private fun setupSelectionRow(binding: FragmentMainBinding) {
-        binding.selClose.setOnClickListener { listModel.dropSelection() }
-        binding.selPlay.setOnClickListener { playbackModel.play(listModel.takeSelection()) }
-        binding.selShuffle.setOnClickListener { playbackModel.shuffle(listModel.takeSelection()) }
         binding.selPlayNext.setOnClickListener {
             playbackModel.playNext(listModel.takeSelection())
             requireContext().showToast(R.string.lng_play_next)

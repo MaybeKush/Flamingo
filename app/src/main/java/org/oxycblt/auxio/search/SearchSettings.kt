@@ -34,6 +34,9 @@ import org.oxycblt.auxio.settings.Settings
 interface SearchSettings : Settings<Nothing> {
     /** The type of Music the search view should filter to. */
     var filters: Set<MusicType>
+
+    /** Whether typos and near matches count as results. */
+    var fuzzy: Boolean
 }
 
 class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Context) :
@@ -55,6 +58,12 @@ class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Contex
             if (MusicType.GENRES in value) intCode = intCode or BIT_GENRES
             if (MusicType.PLAYLISTS in value) intCode = intCode or BIT_PLAYLISTS
             sharedPreferences.edit { putInt(getString(R.string.set_key_search_filters), intCode) }
+        }
+
+    override var fuzzy: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_search_fuzzy), true)
+        set(value) {
+            sharedPreferences.edit { putBoolean(getString(R.string.set_key_search_fuzzy), value) }
         }
 
     override fun migrate() {

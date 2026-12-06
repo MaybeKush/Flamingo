@@ -19,18 +19,22 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.graphics.drawable.LayerDrawable
 import android.view.ViewGroup
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isInvisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemEditableSongBinding
 import org.oxycblt.auxio.list.EditClickListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.adapter.PlayingIndicatorAdapter
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.list.recycler.beginDragSelect
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.util.context
@@ -48,6 +52,7 @@ import timber.log.Timber as L
 class QueueAdapter(
     private val listener: EditClickListListener<Song>,
     private val onLongClick: (Int) -> Unit,
+    private val onDragSelect: (Int) -> Unit,
 ) : FlexibleListAdapter<Song, QueueSongViewHolder>(QueueSongViewHolder.DIFF_CALLBACK) {
     // Since PlayingIndicator adapter relies on an item value, we cannot use it for this
     // adapter, as one item can appear at several points in the UI. Use a similar implementation
@@ -55,6 +60,7 @@ class QueueAdapter(
     private var currentIndex = 0
     private var isPlaying = false
     private var selection: Set<Int> = setOf()
+    private var added: List<Boolean> = listOf()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         QueueSongViewHolder.from(parent)
@@ -68,10 +74,10 @@ class QueueAdapter(
         payload: List<Any>,
     ) {
         if (payload.isEmpty()) {
-            viewHolder.bind(getItem(position), listener, onLongClick)
+            viewHolder.bind(getItem(position), listener, onLongClick, onDragSelect)
         }
 
-        viewHolder.setSelected(position in selection)
+        viewHolder.setSelected(position in selection, added.getOrElse(position) { false })
 
         viewHolder.isFuture = position > currentIndex
         viewHolder.updatePlayingIndicator(position == currentIndex, isPlaying)
@@ -121,6 +127,11 @@ class QueueAdapter(
             L.d("Changed play state")
             notifyItemChanged(currentIndex, PAYLOAD_UPDATE_POSITION)
         }
+    }
+
+    fun setAdded(marks: List<Boolean>) {
+        added = marks
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_UPDATE_POSITION)
     }
 
     fun setSelection(positions: Set<Int>) {
@@ -179,10 +190,17 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
      * @param listener A [EditClickListListener] to bind interactions to.
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun bind(song: Song, listener: EditClickListListener<Song>, onLongClick: (Int) -> Unit) {
+    fun bind(
+        song: Song,
+        listener: EditClickListListener<Song>,
+        onLongClick: (Int) -> Unit,
+        onDragSelect: (Int) -> Unit,
+    ) {
         listener.bind(song, this, body, binding.songDragHandle)
+        binding.root.setTag(R.id.tag_drag_select, Runnable { onDragSelect(bindingAdapterPosition) })
         body.setOnLongClickListener {
             onLongClick(bindingAdapterPosition)
+            (binding.root.parent as? RecyclerView)?.beginDragSelect(bindingAdapterPosition)
             true
         }
         binding.songAlbumCover.bind(song)
@@ -193,12 +211,25 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
         binding.background.isInvisible = true
     }
 
-    fun setSelected(selected: Boolean) {
-        roundableBackground.fillColor =
-            binding.context.getAttrColorCompat(
-                if (selected) MR.attr.colorSecondaryContainer
-                else MR.attr.colorSurfaceContainerHigh,
-            )
+    fun setSelected(selected: Boolean, added: Boolean) {
+        val normal: Int =
+            binding.context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh).defaultColor
+        val color: Int =
+            when {
+                selected ->
+                    binding.context.getAttrColorCompat(MR.attr.colorSecondaryContainer).defaultColor
+                // Songs added by hand get a little pink
+                added ->
+                    ColorUtils.blendARGB(
+                        normal,
+                        binding.context
+                            .getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
+                            .defaultColor,
+                        0.22f,
+                    )
+                else -> normal
+            }
+        roundableBackground.fillColor = ColorStateList.valueOf(color)
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {

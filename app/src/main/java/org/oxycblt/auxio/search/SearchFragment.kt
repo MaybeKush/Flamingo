@@ -174,6 +174,11 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             }
         }
 
+        binding.searchOptionFuzzy.isChecked = searchModel.fuzzy
+        binding.searchOptionFuzzy.setOnCheckedChangeListener { _, checked ->
+            searchModel.updateFuzzy(checked)
+        }
+
         searchAdapter.zoom = searchZoom.level
         binding.searchRecycler.apply {
             adapter = searchAdapter
@@ -220,6 +225,9 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             is Playlist -> detailModel.showPlaylist(item)
         }
     }
+
+    override fun displayedItems(): List<Music> =
+        searchModel.searchResults.value.filterIsInstance<Music>()
 
     override fun onOpenMenu(item: Music) {
         when (item) {

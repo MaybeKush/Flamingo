@@ -21,6 +21,8 @@ package org.oxycblt.auxio.list
 import android.view.MotionEvent
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.list.recycler.beginDragSelect
 
 /**
  * A basic listener for list interactions.
@@ -125,6 +127,9 @@ interface SelectableListListener<in T> : ClickableListListener<T> {
      */
     fun onSelect(item: T)
 
+    /** Called when a long press selection is dragged over [item], it should become selected. */
+    fun onDragSelect(item: T) {}
+
     /**
      * Binds this instance to a list item.
      *
@@ -142,8 +147,12 @@ interface SelectableListListener<in T> : ClickableListListener<T> {
     ) {
         bind(item, viewHolder, bodyView)
         // Map long clicks to the selection listener.
+        viewHolder.itemView.setTag(R.id.tag_drag_select, Runnable { onDragSelect(item) })
         bodyView.setOnLongClickListener {
             onSelect(item)
+            (viewHolder.itemView.parent as? RecyclerView)?.beginDragSelect(
+                viewHolder.bindingAdapterPosition,
+            )
             true
         }
         // Map the menu button to the menu opening listener.
