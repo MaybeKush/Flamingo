@@ -557,11 +557,8 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
 
     private fun syncStopGate() {
         val size = stateMirror.queue.size
-        // The line above the first song is only ever reached by wrapping around from the end
-        val gate =
-            size > 0 &&
-                stopGap in 0..size &&
-                stateMirror.index == (if (stopGap == 0) size - 1 else stopGap - 1)
+        // A line at or behind the playing song stops it once it ends
+        val gate = size > 0 && stopGap in 0..size && stateMirror.index >= stopGap - 1
         stateHolder?.stopGate(gate)
     }
 
@@ -709,19 +706,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         when (ack) {
             is StateAck.IndexMoved -> {
                 val rawQueue = stateHolder.resolveQueue()
-                val oldIndex = stateMirror.index
                 stateMirror = stateMirror.copy(index = rawQueue.resolveIndex(), rawQueue = rawQueue)
-                // Walked over the stop marker (or the queue ended on it), it has done its job
-                val newIndex = stateMirror.index
-                val size = stateMirror.queue.size
-                val wrapped = oldIndex == size - 1 && newIndex == 0 && size > 1
-                if (
-                    stopGap >= 0 &&
-                        ((stopGap in 1 until size && oldIndex < stopGap && newIndex >= stopGap) ||
-                            ((stopGap == 0 || stopGap == size) && wrapped))
-                ) {
-                    moveStopGap(-1)
-                }
                 syncStopGate()
                 listeners.forEach { it.onIndexMoved(stateMirror.index) }
             }

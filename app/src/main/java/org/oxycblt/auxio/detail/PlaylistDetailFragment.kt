@@ -74,6 +74,9 @@ class PlaylistDetailFragment :
 
     override fun getDetailListAdapter() = playlistListAdapter
 
+    override fun displayedItems(): List<Music> =
+        detailModel.playlistSongList.value.filterIsInstance<Music>()
+
     override fun getLocateItems(): List<Item> = detailModel.playlistSongList.value
 
     override fun getToolbarParent() = detailModel.currentPlaylist.value

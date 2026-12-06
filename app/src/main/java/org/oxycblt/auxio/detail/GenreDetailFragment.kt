@@ -59,6 +59,9 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
 
     override fun getDetailListAdapter() = genreListAdapter
 
+    override fun displayedItems(): List<Music> =
+        detailModel.genreSongList.value.filterIsInstance<Music>()
+
     override fun getLocateItems(): List<Item> = detailModel.genreSongList.value
 
     override fun getToolbarParent() = detailModel.currentGenre.value

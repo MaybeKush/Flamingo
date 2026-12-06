@@ -27,14 +27,12 @@ import androidx.core.view.isInvisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
-import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemEditableSongBinding
 import org.oxycblt.auxio.list.EditClickListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.adapter.PlayingIndicatorAdapter
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 import org.oxycblt.auxio.list.recycler.SongViewHolder
-import org.oxycblt.auxio.list.recycler.beginDragSelect
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.util.context
@@ -52,7 +50,6 @@ import timber.log.Timber as L
 class QueueAdapter(
     private val listener: EditClickListListener<Song>,
     private val onLongClick: (Int) -> Unit,
-    private val onDragSelect: (Int) -> Unit,
 ) : FlexibleListAdapter<Song, QueueSongViewHolder>(QueueSongViewHolder.DIFF_CALLBACK) {
     // Since PlayingIndicator adapter relies on an item value, we cannot use it for this
     // adapter, as one item can appear at several points in the UI. Use a similar implementation
@@ -74,7 +71,7 @@ class QueueAdapter(
         payload: List<Any>,
     ) {
         if (payload.isEmpty()) {
-            viewHolder.bind(getItem(position), listener, onLongClick, onDragSelect)
+            viewHolder.bind(getItem(position), listener, onLongClick)
         }
 
         viewHolder.setSelected(position in selection, added.getOrElse(position) { false })
@@ -190,17 +187,10 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
      * @param listener A [EditClickListListener] to bind interactions to.
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun bind(
-        song: Song,
-        listener: EditClickListListener<Song>,
-        onLongClick: (Int) -> Unit,
-        onDragSelect: (Int) -> Unit,
-    ) {
+    fun bind(song: Song, listener: EditClickListListener<Song>, onLongClick: (Int) -> Unit) {
         listener.bind(song, this, body, binding.songDragHandle)
-        binding.root.setTag(R.id.tag_drag_select, Runnable { onDragSelect(bindingAdapterPosition) })
         body.setOnLongClickListener {
             onLongClick(bindingAdapterPosition)
-            (binding.root.parent as? RecyclerView)?.beginDragSelect(bindingAdapterPosition)
             true
         }
         binding.songAlbumCover.bind(song)

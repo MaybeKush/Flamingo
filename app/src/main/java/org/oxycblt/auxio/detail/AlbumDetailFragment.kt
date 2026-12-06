@@ -61,6 +61,9 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
 
     override fun getDetailListAdapter() = albumListAdapter
 
+    override fun displayedItems(): List<Music> =
+        detailModel.albumSongList.value.filterIsInstance<Music>()
+
     override fun getLocateItems(): List<Item> = detailModel.albumSongList.value
 
     override fun getToolbarParent() = detailModel.currentAlbum.value

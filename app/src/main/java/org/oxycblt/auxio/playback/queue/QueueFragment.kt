@@ -38,7 +38,6 @@ import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentQueueBinding
 import org.oxycblt.auxio.list.EditClickListListener
-import org.oxycblt.auxio.list.recycler.prepareDragSelect
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.ViewBindingFragment
@@ -61,8 +60,9 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private val queueModel: QueueViewModel by viewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val musicModel: MusicViewModel by activityViewModels()
-    private val queueAdapter = QueueAdapter(this, ::toggleSelect, ::dragSelect)
+    private val queueAdapter = QueueAdapter(this, ::longSelect)
     private var __selected: Set<Int> = setOf()
+    private var __anchor = RecyclerView.NO_POSITION
     private var touchHelper: ItemTouchHelper? = null
     private var overlay: QueueOverlay? = null
 
@@ -85,7 +85,6 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 binding.queueRecycler.addItemDecoration(it)
                 binding.queueRecycler.addOnItemTouchListener(it)
             }
-        binding.queueRecycler.prepareDragSelect()
 
         // Sometimes the scroll can change without the listener being updated, so we also
         // check for relayout events.
@@ -187,13 +186,23 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         requireNotNull(touchHelper) { "ItemTouchHelper was not available" }.startDrag(viewHolder)
     }
 
-    private fun dragSelect(position: Int) {
-        if (position == RecyclerView.NO_POSITION || position in __selected) return
-        setSelection(__selected + position)
+    // Holding another song while selecting grabs everything between it and the last pick
+    private fun longSelect(position: Int) {
+        if (position == RecyclerView.NO_POSITION) return
+        if (__selected.isEmpty() || __anchor == RecyclerView.NO_POSITION) {
+            toggleSelect(position)
+            return
+        }
+        val range: IntRange = minOf(__anchor, position)..maxOf(__anchor, position)
+        val next: Set<Int> =
+            if (position in __selected) __selected - range.toSet() else __selected + range
+        __anchor = position
+        setSelection(next)
     }
 
     private fun toggleSelect(position: Int) {
         if (position == RecyclerView.NO_POSITION) return
+        __anchor = position
         setSelection(if (position in __selected) __selected - position else __selected + position)
     }
 
