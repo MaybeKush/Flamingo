@@ -217,6 +217,7 @@ class SongListFragment :
             pos,
             recycler.height / 3,
         )
+        homeModel.reportLocated()
     }
 
     /**

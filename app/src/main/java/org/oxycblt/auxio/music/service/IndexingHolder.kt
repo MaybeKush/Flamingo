@@ -153,8 +153,9 @@ private constructor(
     override fun onMusicChanges(changes: MusicRepository.Changes) {
         val library = musicRepository.library ?: return
         L.d("Music changed, updating shared objects")
-        // Wipe possibly-invalidated outdated covers
-        imageLoader.memoryCache?.clear()
+        // Wipe possibly-invalidated outdated covers. Playlist edits can't change a cover
+        // (custom playlist covers are files, keyed by modified time), keep the cache then
+        if (changes.deviceLibrary) imageLoader.memoryCache?.clear()
         // Clear invalid models from PlaybackStateManager. This is not connected
         // to a listener as it is bad practice for a shared object to attach to
         // the listener system of another.

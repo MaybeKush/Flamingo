@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView
 class PinchZoomListener(context: Context, private val onStep: (Int) -> Unit) :
     RecyclerView.OnItemTouchListener {
     private var __factor = 1f
+    private var __recycler: RecyclerView? = null
     private val detector =
         ScaleGestureDetector(
             context,
@@ -41,22 +42,36 @@ class PinchZoomListener(context: Context, private val onStep: (Int) -> Unit) :
                     if (__factor > STEP_IN) {
                         __factor = 1f
                         onStep(1)
+                        pulse()
                     } else if (__factor < STEP_OUT) {
                         __factor = 1f
                         onStep(-1)
+                        pulse()
                     }
                     return true
                 }
             },
         )
 
+    // New size settles in instead of snapping
+    private fun pulse() {
+        val rv: RecyclerView = __recycler ?: return
+        rv.animate().cancel()
+        rv.alpha = 0.3f
+        rv.scaleX = 0.94f
+        rv.scaleY = 0.94f
+        rv.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start()
+    }
+
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+        __recycler = rv
         detector.onTouchEvent(e)
         if (e.pointerCount > 1) rv.parent?.requestDisallowInterceptTouchEvent(true)
         return detector.isInProgress
     }
 
     override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+        __recycler = rv
         detector.onTouchEvent(e)
     }
 

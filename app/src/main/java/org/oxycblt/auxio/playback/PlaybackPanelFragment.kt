@@ -18,12 +18,15 @@
  
 package org.oxycblt.auxio.playback
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +60,9 @@ import org.oxycblt.auxio.playback.lyrics.LyricsRepository
 import org.oxycblt.auxio.playback.lyrics.LyricsView
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
+import org.oxycblt.auxio.playback.ui.RatingSliderView
 import org.oxycblt.auxio.playback.ui.StyledSeekBar
+import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.playback.ui.stepper.Direction
 import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
 import org.oxycblt.auxio.playback.ui.swiper.CarouselTransformer
@@ -69,6 +74,7 @@ import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.fadeIn
+import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.dampen
 import org.oxycblt.auxio.util.realBottomGestureInset
@@ -179,7 +185,7 @@ class PlaybackPanelFragment :
             isSelected = true
             setOnClickListener { homeModel.requestSource(SourceTarget.PLAYING_SOURCE) }
             setOnLongClickListener {
-                homeModel.requestSource(SourceTarget.LIBRARY)
+                locateInOpenPage()
                 true
             }
         }
@@ -193,6 +199,12 @@ class PlaybackPanelFragment :
         }
 
         binding.playbackSeekBar?.listener = this
+
+        // Swipes work anywhere on the player, not just the cover
+        val ctx = requireContext()
+        binding.playbackSong.setOnTouchListener(SwipeTouchListener(ctx) { swipe(it) })
+        binding.playbackArtist.setOnTouchListener(SwipeTouchListener(ctx) { swipe(it) })
+        binding.playbackContent.setOnTouchListener(SwipeTouchListener(ctx, true) { swipe(it) })
 
         // Set up actions
         // TODO: Add better playback button accessibility
@@ -208,7 +220,7 @@ class PlaybackPanelFragment :
                 listModel.openMenu(R.menu.playback_song, it, PlaySong.ByItself)
             }
         }
-        binding.playbackRate.setOnClickListener { showRatingMenu() }
+        setupRating(binding)
         binding.playbackLyrics.setOnClickListener { toggleLyrics() }
         binding.playbackSlotEq.setOnClickListener {
             EqualizerDialog().show(childFragmentManager, "equalizer")
@@ -281,7 +293,63 @@ class PlaybackPanelFragment :
         params.topToTop = pagerId
         params.bottomToBottom = pagerId
         binding.playbackContent.addView(view, params)
+        // Lyrics cover the cover area, keep its buttons on top so the toggle stays reachable
+        binding.playbackRate.bringToFront()
+        binding.playbackLyrics.bringToFront()
+        binding.playbackMore.bringToFront()
         lyricsView = view
+    }
+
+    // Hold the star, drag right for more stars, the rating is whatever you let go on
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupRating(binding: FragmentPlaybackPanelBinding) {
+        val slider = RatingSliderView(requireContext())
+        slider.visibility = View.INVISIBLE
+        val params =
+            ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.WRAP_CONTENT,
+                ConstraintLayout.LayoutParams.WRAP_CONTENT,
+            )
+        params.startToStart = binding.playbackRate.id
+        params.bottomToBottom = binding.playbackRate.id
+        // Added last so it draws over the cover, lyrics and the other buttons
+        binding.playbackContent.addView(slider, params)
+        var moved = false
+        binding.playbackRate.setOnTouchListener { view, event ->
+            val song: Song = playbackModel.song.value ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                    moved = false
+                    slider.show()
+                    slider.setRating(maxOf(1, slider.ratingAt(event.x)))
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val before: Int = slider.rating
+                    slider.setRating(slider.ratingAt(event.x))
+                    if (slider.rating != before) {
+                        moved = true
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val current: Int = homeModel.stats.value[song.statsKey()]?.rating ?: 0
+                    // Plain tap on the one star it already has takes it off
+                    val result: Int = if (!moved && current == slider.rating) 0 else slider.rating
+                    homeModel.rate(song, result)
+                    slider.hide()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    slider.hide()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun toggleLyrics() {
@@ -298,6 +366,9 @@ class PlaybackPanelFragment :
         __waveformJob =
             viewLifecycleOwner.lifecycleScope.launch {
                 seekBar.setWaveform(waveformRepository.get(song))
+                // Next one is decoded now so skipping to it shows the waveform right away
+                val pager: PagerQueue = playbackModel.pagerQueue.value
+                pager.queue.getOrNull(pager.index + 1)?.let { waveformRepository.prefetch(it) }
             }
     }
 
@@ -388,20 +459,6 @@ class PlaybackPanelFragment :
         button.contentDescription =
             if (remainingMs == null) getString(R.string.lbl_sleep_timer)
             else getString(R.string.fmt_sleep_left, (remainingMs / 60_000) + 1)
-    }
-
-    private fun showRatingMenu() {
-        val song = playbackModel.song.value ?: return
-        val anchor: View = requireBinding().playbackRate
-        PopupMenu(requireContext(), anchor).apply {
-            menu.add(0, 0, 0, R.string.lbl_no_rating)
-            for (stars in 1..5) menu.add(0, stars, stars, "★".repeat(stars))
-            setOnMenuItemClickListener {
-                homeModel.rate(song, it.itemId)
-                true
-            }
-            show()
-        }
     }
 
     private fun updateRating(song: Song?, stats: Map<String, SongStats>) {
@@ -514,6 +571,19 @@ class PlaybackPanelFragment :
                 binding.playbackPager.setCurrentItem(command.scroll, false)
             }
         }
+    }
+
+    // Jumps to the song in whatever page is open, wobbles the title if it isn't in there
+    private fun locateInOpenPage() {
+        homeModel.requestLocate()
+        view?.postDelayed(
+            {
+                if (view == null) return@postDelayed
+                if (homeModel.locateFound) playbackModel.openMain()
+                else requireBinding().playbackSong.shake()
+            },
+            120,
+        )
     }
 
     private fun navigateToCurrentSong() {

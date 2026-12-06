@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.TextView
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
@@ -49,7 +50,7 @@ class ImportOrderPrompt(private val context: Context) {
             Sort.Mode.ByShuffle,
         )
 
-    fun show(onChosen: (Sort) -> Unit) {
+    fun show(onChosen: (Sort) -> Unit, onSkipped: () -> Unit) {
         val density: Float = context.resources.displayMetrics.density
         val pad: Int = (20 * density).toInt()
 
@@ -70,9 +71,16 @@ class ImportOrderPrompt(private val context: Context) {
         val reverse =
             MaterialCheckBox(context).apply { text = context.getString(R.string.lbl_order_reverse) }
 
+        val hint =
+            TextView(context).apply {
+                setText(R.string.lbl_order_hint)
+                textSize = 14f
+            }
+
         val content = LinearLayout(context)
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(pad, pad / 2, pad, 0)
+        content.addView(hint)
         content.addView(group)
         content.addView(
             reverse,
@@ -81,13 +89,23 @@ class ImportOrderPrompt(private val context: Context) {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        val scroll = ScrollView(context)
+        // Capped so the buttons below can never get pushed off screen
+        val maxHeight: Int = (context.resources.displayMetrics.heightPixels * 0.5f).toInt()
+        val scroll =
+            object : ScrollView(context) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    super.onMeasure(
+                        widthMeasureSpec,
+                        MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST),
+                    )
+                }
+            }
         scroll.addView(content)
 
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.lbl_order_title)
-            .setMessage(R.string.lbl_order_hint)
             .setView(scroll)
+            .setCancelable(false)
             .setPositiveButton(R.string.lbl_ok) { _, _ ->
                 val mode: Sort.Mode = modes[modeIds.indexOf(group.checkedRadioButtonId)]
                 val direction: Sort.Direction =
@@ -95,7 +113,7 @@ class ImportOrderPrompt(private val context: Context) {
                 if (mode == Sort.Mode.ByShuffle) ShuffleSeed.reroll()
                 onChosen(Sort(mode, direction))
             }
-            .setNegativeButton(R.string.lbl_cancel, null)
+            .setNegativeButton(R.string.lbl_order_skip) { _, _ -> onSkipped() }
             .show()
     }
 }

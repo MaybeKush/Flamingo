@@ -19,10 +19,9 @@
 package org.oxycblt.auxio.detail
 
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
-import androidx.recyclerview.widget.LinearSmoothScroller
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
@@ -55,7 +54,6 @@ import timber.log.Timber as L
  */
 @AndroidEntryPoint
 class AlbumDetailFragment : DetailFragment<Album, Song>() {
-    private var __lastLocate = 0L
     // Information about what album to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an album.
     private val args: AlbumDetailFragmentArgs by navArgs()
@@ -73,7 +71,6 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         // -- VIEWMODEL SETUP ---
         // DetailViewModel handles most initialization from the navigation argument.
         detailModel.setAlbum(args.albumUid)
-        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(detailModel.currentAlbum, ::updateAlbum)
         collectImmediately(detailModel.albumSongList, ::updateList)
         collect(detailModel.toShow.flow, ::handleShow)
@@ -120,6 +117,17 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
 
     override fun onOpenSortMenu() {
         findNavController().navigateSafe(AlbumDetailFragmentDirections.sort())
+    }
+
+    private fun scrollToAlbumSong(song: Song) {
+        val pos: Int = detailModel.albumSongList.value.indexOf(song)
+        if (pos == -1) return
+        val binding = requireBinding()
+        binding.detailAppbar?.setExpanded(false, false)
+        (binding.detailRecycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+            pos,
+            binding.detailRecycler.height / 3,
+        )
     }
 
     private fun updateAlbum(album: Album?) {
@@ -304,54 +312,6 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                 }
             }
         findNavController().navigateSafe(directions)
-    }
-
-    private fun handleLocate(request: Long) {
-        if (request == 0L || request == __lastLocate) return
-        __lastLocate = request
-        if (SystemClock.elapsedRealtime() - request > 1500) return
-        playbackModel.song.value?.let(::scrollToAlbumSong)
-    }
-
-    private fun scrollToAlbumSong(song: Song) {
-        // Calculate where the item for the currently played song is
-        val pos = detailModel.albumSongList.value.indexOf(song)
-
-        if (pos != -1) {
-            // Only scroll if the song is within this album.
-            val binding = requireBinding()
-            // RecyclerView will scroll assuming it has the total height of the screen (i.e a
-            // collapsed appbar), so we need to collapse the appbar if that's the case.
-            binding.detailAppbar?.setExpanded(false)
-            if (!binding.detailRecycler.canScroll()) {
-                // Don't scroll if the RecyclerView goes off screen. If we go anyway, overscroll
-                // kicks in and creates a weird bounce effect.
-                return
-            }
-            binding.detailRecycler.post {
-                // Use a custom smooth scroller that will settle the item in the middle of
-                // the screen rather than the end.
-                val centerSmoothScroller =
-                    object : LinearSmoothScroller(context) {
-                        init {
-                            targetPosition = pos
-                        }
-
-                        override fun calculateDtToFit(
-                            viewStart: Int,
-                            viewEnd: Int,
-                            boxStart: Int,
-                            boxEnd: Int,
-                            snapPreference: Int,
-                        ) =
-                            (boxStart + (boxEnd - boxStart) / 2) -
-                                (viewStart + (viewEnd - viewStart) / 2)
-                    }
-
-                // Make sure to increment the position to make up for the detail header
-                binding.detailRecycler.layoutManager?.startSmoothScroll(centerSmoothScroller)
-            }
-        }
     }
 
     private fun RecyclerView.canScroll() = computeVerticalScrollRange() > height

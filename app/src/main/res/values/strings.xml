@@ -259,6 +259,8 @@
     <string name="set_play_song_by_itself">Play song by itself</string>
     <string name="set_keep_shuffle">Remember shuffle</string>
     <string name="set_keep_shuffle_desc">Keep shuffle on when playing a new song</string>
+    <string name="set_mini_seekbar">Mini player seekbar</string>
+    <string name="set_mini_seekbar_desc">Touch the progress line under the mini player to jump to that part of the song</string>
     <string name="set_task_exit">Always exit on close</string>
     <string name="set_task_exit_desc">Stop playback when removed from recents, even if playing</string>
 

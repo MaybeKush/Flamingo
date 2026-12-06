@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.ArtistViewHolder
+import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.SongViewHolder
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -55,8 +56,18 @@ class GenreDetailListAdapter(private val listener: Listener<Music>) :
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         super.onBindViewHolder(holder, position)
         when (val item = getItem(position)) {
-            is Artist -> (holder as ArtistViewHolder).bind(item, listener)
-            is Song -> (holder as SongViewHolder).bind(item, listener)
+            is Artist ->
+                (holder as ArtistViewHolder).bind(
+                    item,
+                    listener,
+                    zoom.coerceAtMost(ListZoom.GRID_FROM - 1),
+                )
+            is Song ->
+                (holder as SongViewHolder).bind(
+                    item,
+                    listener,
+                    zoom.coerceAtMost(ListZoom.GRID_FROM - 1),
+                )
         }
     }
 

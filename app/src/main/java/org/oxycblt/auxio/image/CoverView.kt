@@ -54,6 +54,7 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.RelativeCornerSize
 import com.google.android.material.shape.ShapeAppearanceModel
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
 import javax.inject.Inject
 import kotlin.math.min
 import org.oxycblt.auxio.R
@@ -62,6 +63,7 @@ import org.oxycblt.auxio.image.coil.RoundedRectTransformation
 import org.oxycblt.auxio.image.coil.SmatteringCoverComposition
 import org.oxycblt.auxio.image.coil.SquareCropTransformation
 import org.oxycblt.auxio.image.coil.StackCoverComposition
+import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.Spatial
 import org.oxycblt.auxio.ui.UISettings
@@ -74,6 +76,7 @@ import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
+import org.oxycblt.musikr.covers.Cover
 import org.oxycblt.musikr.covers.CoverCollection
 
 /**
@@ -451,12 +454,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // "orderly" pile of covers.
         bindImpl(
             { size ->
-                StackCoverComposition(
-                    playlist.covers,
-                    responsiveCornerRatio(size),
-                    playlist.uid.toString().hashCode(),
-                    backgroundColor(),
-                )
+                val custom = context.playlistCoverFile(playlist.uid.toString())
+                if (custom.exists()) custom
+                else
+                    StackCoverComposition(
+                        playlist.covers,
+                        responsiveCornerRatio(size),
+                        playlist.uid.toString().hashCode(),
+                        backgroundColor(),
+                    )
             },
             context.getString(R.string.desc_playlist_image, playlist.name),
             R.drawable.ic_playlist_24,
@@ -526,16 +532,26 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         size: Size,
         shapeAppearanceModel: ShapeAppearanceModel,
     ) {
+        val data: Any? = img(size)
         val request =
-            ImageRequest.Builder(context).data(img(size)).error(errorImage(errorRes)).target(image)
+            ImageRequest.Builder(context).data(data).error(errorImage(errorRes)).target(image)
 
         val bounds = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
         val cornerRadius = shapeAppearanceModel.topLeftCornerSize.getCornerSize(bounds)
         val cornersTransformation = RoundedRectTransformation(cornerRadius)
         val circular = shapeAppearanceModel.topLeftCornerSize is RelativeCornerSize
+        // Coil's file keys ignore edits by default, so a replaced playlist cover would stay stale
+        if (data is File) request.memoryCacheKeyExtra("mtime", data.lastModified().toString())
+        // Square single covers just clip to the view outline, no bitmap copy per decode
+        val clipped: Boolean =
+            (data is Cover || data is File) &&
+                size.width == size.height &&
+                !circular &&
+                !imageSettings.forceSquareCovers
+        image.clipToOutline = clipped
         if (circular || imageSettings.forceSquareCovers) {
             request.transformations(SquareCropTransformation.INSTANCE, cornersTransformation)
-        } else {
+        } else if (!clipped) {
             request.transformations(cornersTransformation)
         }
 

@@ -34,6 +34,7 @@ import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.BasicHeaderViewHolder
 import org.oxycblt.auxio.list.recycler.DividerViewHolder
+import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Music
@@ -50,6 +51,13 @@ abstract class DetailListAdapter(
     private val listener: Listener<*>,
     private val diffCallback: DiffUtil.ItemCallback<Item>,
 ) : SelectionIndicatorAdapter<Item, RecyclerView.ViewHolder>(diffCallback) {
+
+    /** Row size level, set by pinching the list. Detail lists have no grid form. */
+    var zoom: Int = ListZoom.DEFAULT
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
 
     override fun getItemViewType(position: Int) =
         when (getItem(position)) {

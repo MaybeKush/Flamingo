@@ -23,8 +23,10 @@ import android.os.Looper
 import androidx.recyclerview.widget.AdapterListUpdateCallback
 import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executor
+import kotlin.math.min
 import timber.log.Timber as L
 
 /**
@@ -193,23 +195,47 @@ private class FlexibleListDiffer<T>(
         }
 
         config.backgroundThreadExecutor.execute {
+            // Skip rows that didn't change at either end, most updates only touch a few rows
+            var start = 0
+            val minSize: Int = min(oldList.size, newList.size)
+            while (start < minSize && isSame(oldList[start], newList[start])) start++
+            var oldEnd: Int = oldList.size
+            var newEnd: Int = newList.size
+            while (
+                oldEnd > start && newEnd > start && isSame(oldList[oldEnd - 1], newList[newEnd - 1])
+            ) {
+                oldEnd--
+                newEnd--
+            }
+            if (oldEnd - start > MAX_DIFF_SPAN || newEnd - start > MAX_DIFF_SPAN) {
+                // Myers diff gets quadratic on big reorders, just rebind the changed span instead
+                mainThreadExecutor.execute {
+                    if (maxScheduledGeneration != runGeneration) return@execute
+                    currentList = newList
+                    dispatchSpan(start, oldEnd - start, newEnd - start)
+                    callback?.invoke()
+                }
+                return@execute
+            }
+            val oldSub: List<T> = oldList.subList(start, oldEnd)
+            val newSub: List<T> = newList.subList(start, newEnd)
             val result =
                 DiffUtil.calculateDiff(
                     object : DiffUtil.Callback() {
                         override fun getOldListSize(): Int {
-                            return oldList.size
+                            return oldSub.size
                         }
 
                         override fun getNewListSize(): Int {
-                            return newList.size
+                            return newSub.size
                         }
 
                         override fun areItemsTheSame(
                             oldItemPosition: Int,
                             newItemPosition: Int,
                         ): Boolean {
-                            val oldItem: T? = oldList[oldItemPosition]
-                            val newItem: T? = newList[newItemPosition]
+                            val oldItem: T? = oldSub[oldItemPosition]
+                            val newItem: T? = newSub[newItemPosition]
                             return if (oldItem != null && newItem != null) {
                                 config.diffCallback.areItemsTheSame(oldItem, newItem)
                             } else oldItem == null && newItem == null
@@ -220,8 +246,8 @@ private class FlexibleListDiffer<T>(
                             oldItemPosition: Int,
                             newItemPosition: Int,
                         ): Boolean {
-                            val oldItem: T? = oldList[oldItemPosition]
-                            val newItem: T? = newList[newItemPosition]
+                            val oldItem: T? = oldSub[oldItemPosition]
+                            val newItem: T? = newSub[newItemPosition]
                             if (oldItem != null && newItem != null) {
                                 return config.diffCallback.areContentsTheSame(oldItem, newItem)
                             }
@@ -235,8 +261,8 @@ private class FlexibleListDiffer<T>(
                             oldItemPosition: Int,
                             newItemPosition: Int,
                         ): Any? {
-                            val oldItem: T? = oldList[oldItemPosition]
-                            val newItem: T? = newList[newItemPosition]
+                            val oldItem: T? = oldSub[oldItemPosition]
+                            val newItem: T? = newSub[newItemPosition]
                             if (oldItem != null && newItem != null) {
                                 return config.diffCallback.getChangePayload(oldItem, newItem)
                             }
@@ -249,14 +275,42 @@ private class FlexibleListDiffer<T>(
                 if (maxScheduledGeneration == runGeneration) {
                     L.d("Applying calculated diff")
                     currentList = newList
-                    result.dispatchUpdatesTo(updateCallback)
+                    result.dispatchUpdatesTo(OffsetUpdateCallback(updateCallback, start))
                     callback?.invoke()
                 }
             }
         }
     }
 
+    private fun isSame(oldItem: T?, newItem: T?): Boolean {
+        if (oldItem === newItem) return true
+        if (oldItem == null || newItem == null) return false
+        return config.diffCallback.areItemsTheSame(oldItem, newItem) &&
+            config.diffCallback.areContentsTheSame(oldItem, newItem)
+    }
+
+    private fun dispatchSpan(start: Int, oldSpan: Int, newSpan: Int) {
+        val common: Int = min(oldSpan, newSpan)
+        if (common > 0) updateCallback.onChanged(start, common, null)
+        if (oldSpan > common) updateCallback.onRemoved(start + common, oldSpan - common)
+        if (newSpan > common) updateCallback.onInserted(start + common, newSpan - common)
+    }
+
     companion object {
         private val sMainThreadExecutor: Executor = MainThreadExecutor()
+        private const val MAX_DIFF_SPAN = 2000
     }
+}
+
+private class OffsetUpdateCallback(private val inner: ListUpdateCallback, private val offset: Int) :
+    ListUpdateCallback {
+    override fun onInserted(position: Int, count: Int) = inner.onInserted(position + offset, count)
+
+    override fun onRemoved(position: Int, count: Int) = inner.onRemoved(position + offset, count)
+
+    override fun onMoved(fromPosition: Int, toPosition: Int) =
+        inner.onMoved(fromPosition + offset, toPosition + offset)
+
+    override fun onChanged(position: Int, count: Int, payload: Any?) =
+        inner.onChanged(position + offset, count, payload)
 }

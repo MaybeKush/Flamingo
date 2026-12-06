@@ -86,3 +86,7 @@ fun Context.selectedCoversDir() = filesDir.resolve("override_covers/selected").a
 fun Context.fetchedCoversDir() = filesDir.resolve("override_covers/fetched").apply { mkdirs() }
 
 fun Context.playlistCoversDir() = filesDir.resolve("playlist_covers").apply { mkdirs() }
+
+/** The user-picked cover of a playlist, if one was saved. Might not exist. */
+fun Context.playlistCoverFile(uid: String) =
+    playlistCoversDir().resolve("${uid.replace(Regex("[^A-Za-z0-9-]"), "_")}.jpg")

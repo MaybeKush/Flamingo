@@ -536,6 +536,8 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
             currentMode != (if (isFilePickerMode) LocationMode.SAF else LocationMode.MEDIA_STORE)
 
         var configChanged = modeChanged
+        // Writing settings kicks off the import, so it waits until the order prompt is answered
+        var writeQuery: () -> Unit = {}
 
         if (isFilePickerMode) {
             // Check if SAF query changed
@@ -552,8 +554,7 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
                 configChanged = currentSafQuery != newSafQuery
             }
 
-            // Save the new SAF query
-            musicSettings.safQuery = newSafQuery
+            writeQuery = { musicSettings.safQuery = newSafQuery }
         } else {
             // Check if MediaStore query changed
             val currentMediaStoreQuery = musicSettings.mediaStoreQuery
@@ -574,26 +575,35 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
                 configChanged = currentMediaStoreQuery != newMediaStoreQuery
             }
 
-            // Save the new MediaStore query
-            musicSettings.mediaStoreQuery = newMediaStoreQuery
+            writeQuery = { musicSettings.mediaStoreQuery = newMediaStoreQuery }
         }
 
-        // Save the mode setting
-        musicSettings.locationMode =
+        val newMode: LocationMode =
             if (isFilePickerMode) LocationMode.SAF else LocationMode.MEDIA_STORE
-
-        // If no configuration changed but permission was granted in this session,
-        // force a location update
-        if (!configChanged && permissionGrantedInSession) {
-            L.d("No config changes detected, but permission was granted - forcing location update")
-            musicSettings.forceLocationUpdate()
+        val grantedNow: Boolean = permissionGrantedInSession
+        val finish: () -> Unit = {
+            writeQuery()
+            musicSettings.locationMode = newMode
+            // If no configuration changed but permission was granted in this session,
+            // force a location update
+            if (!configChanged && grantedNow) {
+                L.d("No config changes, but permission was granted - forcing location update")
+                musicSettings.forceLocationUpdate()
+            }
         }
 
-        // Songs are about to be (re)imported, so ask how they should be ordered
-        if (configChanged || permissionGrantedInSession) {
+        // Songs are about to be (re)imported, so ask how they should be ordered first
+        if (configChanged || grantedNow) {
             val settings: ListSettings = listSettings
-            ImportOrderPrompt(requireActivity()).show { settings.songSort = it }
-        }
+            ImportOrderPrompt(requireActivity())
+                .show(
+                    onChosen = {
+                        settings.songSort = it
+                        finish()
+                    },
+                    onSkipped = finish,
+                )
+        } else finish()
     }
 
     private fun checkStoragePermission(): Boolean {

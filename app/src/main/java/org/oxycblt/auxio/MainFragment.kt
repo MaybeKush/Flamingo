@@ -19,6 +19,7 @@
 package org.oxycblt.auxio
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -33,6 +34,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -128,8 +130,14 @@ class MainFragment :
     private var navigationListener: DialogAwareNavigationListener? = null
     private var lastInsets: WindowInsets? = null
     private var navContentHeight = 0
+    private var navDropPx = 0
     private var bluetoothPermissionLauncher: ActivityResultLauncher<String>? = null
     private var locateLift = 0f
+    // 0 = normal action row, 1 = selection row, animated so the swap fades
+    private var __selectFade = 0f
+    private var __selectFadeTarget = 0f
+    private var __selectFading = false
+    private var __selectFadeAnim: ValueAnimator? = null
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
     private val scrollHook = ScrollHook { dy ->
@@ -221,18 +229,22 @@ class MainFragment :
         val context = requireActivity()
 
         navContentHeight = context.getDimenPixels(R.dimen.size_nav_bar)
+        navDropPx = (10 * resources.displayMetrics.density).toInt()
         // Report the nav bar as part of the system bars so the sheets and lists leave room for it.
         binding.root.setOnApplyWindowInsetsListener { _, insets ->
             lastInsets = insets
             val bars = insets.systemBarInsetsCompat
+            // Sits a bit lower than the system inset, the gesture pill is thinner than its reserved
+            // area
+            val bottomInset: Int = (bars.bottom - navDropPx).coerceAtLeast(0)
             binding.mainNavBar.apply {
-                setPadding(paddingLeft, paddingTop, paddingRight, bars.bottom)
+                setPadding(paddingLeft, paddingTop, paddingRight, bottomInset)
             }
             insets.replaceSystemBarInsetsCompat(
                 bars.left,
                 bars.top,
                 bars.right,
-                bars.bottom + navContentHeight,
+                bottomInset + navContentHeight,
             )
         }
 
@@ -445,9 +457,12 @@ class MainFragment :
         binding.homeNewPlaylistFab.setOnActionSelectedListener(null)
     }
 
+    // Runs every frame, so no new array each time
+    private val __pos = IntArray(2)
+
     // Sits right above the nav bar, or above the mini player when something is playing
     private fun actionRowShift(binding: FragmentMainBinding, row: View): Float {
-        val pos = IntArray(2)
+        val pos: IntArray = __pos
         row.getLocationOnScreen(pos)
         val restBottom: Float = pos[1] + row.height - row.translationY
         binding.mainNavBar.getLocationOnScreen(pos)
@@ -505,10 +520,10 @@ class MainFragment :
         binding.playbackSheet.translationY = playbackSheetBehavior.peekHeight * hideRatio
 
         binding.mainNavBar.alpha = playbackOutRatio
-        binding.mainActionRow.alpha = playbackOutRatio
+        binding.mainActionRow.alpha = playbackOutRatio * (1f - __selectFade)
         binding.mainActionRow.translationY =
             actionRowShift(binding, binding.mainActionRow) - locateLift + hideDistance * hideRatio
-        binding.mainSelectScroller.alpha = playbackOutRatio
+        binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
             actionRowShift(binding, binding.mainSelectScroller) + hideDistance * hideRatio
         binding.mainNavBar.translationY =
@@ -675,6 +690,8 @@ class MainFragment :
                 homeModel.requestTab(MusicType.SONGS)
             }
         }
+        // Page it opens scrolls straight to the song
+        homeModel.requestLocate()
     }
 
     /** Back from a Home category shows the category overview. */
@@ -827,9 +844,34 @@ class MainFragment :
         val selecting: Boolean = listModel.selected.value.isNotEmpty()
         val onPage: Boolean = __destId == R.id.home_fragment || __destId == R.id.playlists_fragment
         val overview: Boolean = __destId == R.id.home_fragment && homeModel.category.value == null
-        binding.mainActionRow.isVisible =
-            onPage && !overview && !homeModel.empty.value && !selecting
-        binding.mainSelectScroller.isVisible = selecting
+        val rowAllowed: Boolean = onPage && !overview && !homeModel.empty.value
+        // Both rows stay up while they cross-fade
+        binding.mainActionRow.isVisible = rowAllowed && (!selecting || __selectFading)
+        binding.mainSelectScroller.isVisible = selecting || __selectFading
+        val target: Float = if (selecting) 1f else 0f
+        if (target == __selectFadeTarget) return
+        __selectFadeTarget = target
+        __selectFadeAnim?.cancel()
+        __selectFading = true
+        binding.mainActionRow.isVisible = rowAllowed
+        binding.mainSelectScroller.isVisible = true
+        __selectFadeAnim =
+            ValueAnimator.ofFloat(__selectFade, target).apply {
+                duration = 220
+                addUpdateListener {
+                    __selectFade = it.animatedValue as Float
+                    // Pre-draw applies the alphas, make sure a frame happens
+                    binding.mainSelectScroller.invalidate()
+                }
+                doOnEnd {
+                    // A newer fade took over (this one got cancelled)
+                    if (__selectFadeTarget != target) return@doOnEnd
+                    __selectFade = target
+                    __selectFading = false
+                    updateActionRow()
+                }
+                start()
+            }
     }
 
     private fun setupSelectionRow(binding: FragmentMainBinding) {

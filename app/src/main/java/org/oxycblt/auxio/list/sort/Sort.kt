@@ -24,6 +24,7 @@ import androidx.core.content.edit
 import kotlin.random.Random
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.SortStats
 import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.musikr.Album
@@ -404,15 +405,8 @@ data class Sort(val mode: Mode, val direction: Direction) {
             override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
                 playlists.sortByStat(direction, { it.songs }, Collection<Song>::averageRating)
 
-            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
-                songs.sortBy { it.name }
-                when (direction) {
-                    Direction.ASCENDING ->
-                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.rating ?: 0 }
-                    Direction.DESCENDING ->
-                        songs.sortByDescending { SortStats.snapshot[it.statsKey()]?.rating ?: 0 }
-                }
-            }
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) =
+                songs.sortSongsByStat(direction) { it?.rating ?: 0 }
         }
 
         data object ByPlayCount : Mode {
@@ -431,15 +425,8 @@ data class Sort(val mode: Mode, val direction: Direction) {
             override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
                 playlists.sortByStat(direction, { it.songs }, Collection<Song>::totalPlays)
 
-            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
-                songs.sortBy { it.name }
-                when (direction) {
-                    Direction.ASCENDING ->
-                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.playCount ?: 0 }
-                    Direction.DESCENDING ->
-                        songs.sortByDescending { SortStats.snapshot[it.statsKey()]?.playCount ?: 0 }
-                }
-            }
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) =
+                songs.sortSongsByStat(direction) { it?.playCount ?: 0 }
         }
 
         data object ByLastPlayed : Mode {
@@ -458,17 +445,8 @@ data class Sort(val mode: Mode, val direction: Direction) {
             override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
                 playlists.sortByStat(direction, { it.songs }, Collection<Song>::latestPlay)
 
-            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
-                songs.sortBy { it.name }
-                when (direction) {
-                    Direction.ASCENDING ->
-                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L }
-                    Direction.DESCENDING ->
-                        songs.sortByDescending {
-                            SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L
-                        }
-                }
-            }
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) =
+                songs.sortSongsByStat(direction) { it?.lastPlayedMs ?: 0L }
         }
 
         data object ByDateModified : Mode {
@@ -566,6 +544,23 @@ private fun Collection<Song>.latestPlay(): Double =
     (maxOfOrNull { SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L } ?: 0L).toDouble()
 
 private fun Collection<Song>.latestAdded(): Double = (maxOfOrNull { it.addedMs } ?: 0L).toDouble()
+
+// Key string is built once per song, not twice per comparison
+private fun <R : Comparable<R>> MutableList<Song>.sortSongsByStat(
+    direction: Sort.Direction,
+    stat: (SongStats?) -> R,
+) {
+    val snapshot: Map<String, SongStats> = SortStats.snapshot
+    sortBy { it.name }
+    val keyed: List<Pair<Song, R>> = map { it to stat(snapshot[it.statsKey()]) }
+    val sorted: List<Pair<Song, R>> =
+        when (direction) {
+            Sort.Direction.ASCENDING -> keyed.sortedBy { it.second }
+            Sort.Direction.DESCENDING -> keyed.sortedByDescending { it.second }
+        }
+    clear()
+    sorted.mapTo(this) { it.first }
+}
 
 // Stat is computed once per item, not once per comparison
 private fun <T : Music> MutableList<T>.sortByStat(

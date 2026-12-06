@@ -80,7 +80,7 @@ class UISettingsImpl @Inject constructor(@ApplicationContext context: Context) :
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_round_mode), true)
 
     override var edgeDeadSpaceDp: Int
-        get() = sharedPreferences.getInt(getString(R.string.set_key_edge_dead_space), 28)
+        get() = sharedPreferences.getInt(getString(R.string.set_key_edge_dead_space), 10)
         set(value) {
             sharedPreferences.edit {
                 putInt(getString(R.string.set_key_edge_dead_space), value)

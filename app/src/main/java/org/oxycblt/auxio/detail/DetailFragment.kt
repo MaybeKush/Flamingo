@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.detail
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
@@ -28,6 +29,7 @@ import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import kotlin.math.abs
@@ -41,10 +43,14 @@ import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.ListViewModel
+import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.list.recycler.PinchZoomListener
+import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.ui.popIn
+import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Music
@@ -88,16 +94,41 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     /** The rows of this screen in display order, used to find the playing song. */
     protected abstract fun getLocateItems(): List<Item>
 
-    private fun locatePlaying() {
-        val song: Song = playbackModel.song.value ?: return
+    private var __lastLocate = 0L
+    private var __pendingLocateAt = 0L
+
+    private fun locatePlaying(): Boolean {
+        val song: Song = playbackModel.song.value ?: return false
         val pos: Int = getLocateItems().indexOf(song)
-        if (pos == -1) return
+        if (pos == -1) return false
         val binding = requireBinding()
-        binding.detailAppbar?.setExpanded(false)
-        binding.detailRecycler.post {
-            (binding.detailRecycler.layoutManager as? LinearLayoutManager)
-                ?.scrollToPositionWithOffset(pos, binding.detailRecycler.height / 3)
+        binding.detailAppbar?.setExpanded(false, false)
+        // No smooth scrolling, jumps straight there
+        (binding.detailRecycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+            pos,
+            binding.detailRecycler.height / 3,
+        )
+        return true
+    }
+
+    private fun handleLocateRequest(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        __pendingLocateAt = request
+        tryPendingLocate()
+    }
+
+    // The list can still be loading when the request arrives, so retry as it fills
+    private fun tryPendingLocate() {
+        if (__pendingLocateAt == 0L) return
+        if (SystemClock.elapsedRealtime() - __pendingLocateAt > 1500) {
+            __pendingLocateAt = 0L
+            return
         }
+        if (!locatePlaying()) return
+        __pendingLocateAt = 0L
+        homeModel.reportLocated()
     }
 
     override fun getSelectionToolbar(binding: FragmentDetailBinding) =
@@ -176,6 +207,24 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         }
 
         binding.detailRecycler.apply { adapter = getDetailListAdapter() }
+        val detailZoom =
+            ZoomController(requireContext(), "list_zoom_detail", ListZoom.GRID_FROM - 1) {
+                getDetailListAdapter().zoom = it
+            }
+        getDetailListAdapter().zoom = detailZoom.level
+        binding.detailRecycler.addOnItemTouchListener(
+            PinchZoomListener(requireContext()) { detailZoom.step(it) },
+        )
+        getDetailListAdapter()
+            .registerAdapterDataObserver(
+                object : RecyclerView.AdapterDataObserver() {
+                    override fun onChanged() = tryPendingLocate()
+
+                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) =
+                        tryPendingLocate()
+                },
+            )
+        collectImmediately(homeModel.locateRequest, ::handleLocateRequest)
 
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
         spacingTop = (8 * resources.displayMetrics.density).toInt()

@@ -26,8 +26,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMenuBinding
+import org.oxycblt.auxio.detail.CoverSearch
 import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.TagEditDialog
+import org.oxycblt.auxio.detail.coverSearchTerm
+import org.oxycblt.auxio.detail.savePlaylistCover
+import org.oxycblt.auxio.detail.saveSongCover
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
@@ -91,6 +95,16 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
             R.id.action_edit_tags ->
                 TagEditDialog.newInstance(menu.song)
                     .show(requireActivity().supportFragmentManager, "tag_edit")
+            R.id.action_album_art -> {
+                val activity = requireActivity()
+                val song = menu.song
+                val model = musicModel
+                CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
+                    saveSongCover(activity.applicationContext, song, bytes).also {
+                        if (it) model.refresh()
+                    }
+                }
+            }
             else -> error("Unexpected menu item selected $item")
         }
     }
@@ -335,6 +349,16 @@ class PlaylistMenuDialogFragment : MenuDialogFragment<Menu.ForPlaylist>() {
             R.id.action_import -> musicModel.importPlaylist(target = menu.playlist)
             R.id.action_export -> musicModel.exportPlaylist(menu.playlist)
             R.id.action_delete -> musicModel.deletePlaylist(menu.playlist)
+            R.id.action_album_art -> {
+                val activity = requireActivity()
+                val playlist = menu.playlist
+                val model = musicModel
+                CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
+                    savePlaylistCover(activity.applicationContext, playlist, bytes).also {
+                        if (it) model.refresh()
+                    }
+                }
+            }
             R.id.action_share -> requireContext().share(menu.playlist)
             else -> error("Unexpected menu item $item")
         }

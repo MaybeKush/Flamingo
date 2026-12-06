@@ -19,17 +19,23 @@
 package org.oxycblt.auxio.ui
 
 import android.content.Context
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StyleRes
+import androidx.core.view.doOnLayout
 import androidx.fragment.app.DialogFragment
 import androidx.viewbinding.ViewBinding
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import com.google.android.material.bottomsheet.BackportBottomSheetDialog
 import com.google.android.material.bottomsheet.BackportBottomSheetDialogFragment
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.shape.MaterialShapeDrawable
 import javax.inject.Inject
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.unlikelyToBeNull
@@ -102,8 +108,40 @@ abstract class ViewBindingBottomSheetDialogFragment<VB : ViewBinding> :
         if (!uiSettings.roundMode) {
             (dialog as BackportBottomSheetDialog).behavior.killCorners()
         }
+        addSheetSheen()
         onBindingCreated(requireBinding(), savedInstanceState)
         L.d("Fragment created")
+    }
+
+    // Faint light fade at the top of every sheet so menus aren't flat black
+    private fun addSheetSheen() {
+        val sheet: View =
+            (dialog as? BackportBottomSheetDialog)?.findViewById(
+                com.google.android.material.R.id.design_bottom_sheet,
+            ) ?: return
+        // The behavior swaps in its own background on first layout, layer on top of that
+        sheet.doOnLayout {
+            val base: Drawable = sheet.background ?: return@doOnLayout
+            if (
+                base is LayerDrawable &&
+                    base.numberOfLayers == 2 &&
+                    base.getDrawable(1) is GradientDrawable
+            )
+                return@doOnLayout
+            val radius: Float =
+                (base as? MaterialShapeDrawable)
+                    ?.shapeAppearanceModel
+                    ?.topLeftCornerSize
+                    ?.getCornerSize(RectF(0f, 0f, sheet.width.toFloat(), sheet.height.toFloat()))
+                    ?: 0f
+            val sheen =
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x1CFFFFFF, 0x08FFFFFF, 0x00FFFFFF),
+                )
+            sheen.cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+            sheet.background = LayerDrawable(arrayOf(base, sheen))
+        }
     }
 
     final override fun onDestroyView() {

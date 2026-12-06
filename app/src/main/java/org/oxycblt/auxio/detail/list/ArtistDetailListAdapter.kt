@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.detail.list
 
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
@@ -28,6 +29,7 @@ import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
+import org.oxycblt.auxio.list.recycler.applyRowZoom
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
@@ -63,8 +65,8 @@ class ArtistDetailListAdapter(private val listener: Listener<Music>) :
         super.onBindViewHolder(holder, position)
         // Re-binding an item with new data and not just a changed selection/playing state.
         when (val item = getItem(position)) {
-            is Album -> (holder as ArtistAlbumViewHolder).bind(item, listener)
-            is Song -> (holder as ArtistSongViewHolder).bind(item, listener)
+            is Album -> (holder as ArtistAlbumViewHolder).bind(item, listener, zoom)
+            is Song -> (holder as ArtistSongViewHolder).bind(item, listener, zoom)
         }
     }
 
@@ -100,8 +102,10 @@ private class ArtistAlbumViewHolder private constructor(private val binding: Ite
      * @param album The new [Album] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(album: Album, listener: SelectableListListener<Album>) {
+    fun bind(album: Album, listener: SelectableListListener<Album>, zoom: Int) {
         listener.bind(album, this, menuButton = binding.parentMenu)
+        binding.parentMenu.isVisible = false
+        applyRowZoom(zoom, binding.parentImage, binding.parentName, binding.parentInfo)
         binding.parentImage.bind(album)
         binding.parentName.text = album.name.resolve(binding.context)
         binding.parentInfo.text =
@@ -154,11 +158,13 @@ private class ArtistSongViewHolder private constructor(private val binding: Item
      * @param song The new [Song] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(song: Song, listener: SelectableListListener<Song>) {
+    fun bind(song: Song, listener: SelectableListListener<Song>, zoom: Int) {
         listener.bind(song, this, menuButton = binding.songMenu)
+        binding.songMenu.isVisible = false
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
         binding.songInfo.text = song.album.name.resolve(binding.context)
+        applyRowZoom(zoom, binding.songAlbumCover, binding.songName, binding.songInfo)
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {

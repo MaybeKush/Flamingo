@@ -22,6 +22,8 @@ import android.content.Context
 import android.os.Parcelable
 import android.util.AttributeSet
 import android.view.WindowInsets
+import android.view.animation.AnimationUtils
+import android.view.animation.LayoutAnimationController
 import androidx.annotation.AttrRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
@@ -53,6 +55,40 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         setItemViewCacheSize(ITEM_CACHE_SIZE)
         // Change animations cross-fade the whole row on every rebind, which only costs frames
         (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        // Rows settle in one after another the first time a list fills
+        layoutAnimation =
+            LayoutAnimationController(
+                AnimationUtils.loadAnimation(context, R.anim.list_item_enter),
+                0.05f,
+            )
+    }
+
+    private var __enterObserver: AdapterDataObserver? = null
+
+    override fun setAdapter(adapter: Adapter<*>?) {
+        __enterObserver?.let { this.adapter?.unregisterAdapterDataObserver(it) }
+        __enterObserver = null
+        super.setAdapter(adapter)
+        if (adapter == null) return
+        if (adapter.itemCount > 0) {
+            scheduleLayoutAnimation()
+            return
+        }
+        val observer =
+            object : AdapterDataObserver() {
+                override fun onChanged() = fire()
+
+                override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = fire()
+
+                private fun fire() {
+                    if (adapter.itemCount == 0) return
+                    scheduleLayoutAnimation()
+                    adapter.unregisterAdapterDataObserver(this)
+                    __enterObserver = null
+                }
+            }
+        __enterObserver = observer
+        adapter.registerAdapterDataObserver(observer)
     }
 
     final override fun setHasFixedSize(hasFixedSize: Boolean) {

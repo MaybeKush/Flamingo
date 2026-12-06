@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.ui
 
+import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
@@ -231,4 +232,26 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
                 MR.style.Motion_Material3_Spring_Standard_Fast_Effects,
             )
     }
+}
+
+/** Quick side to side wobble, for "nothing to do here". */
+fun View.shake() {
+    val d: Float = resources.displayMetrics.density
+    animate().cancel()
+    ObjectAnimator.ofFloat(
+            this,
+            View.TRANSLATION_X,
+            0f,
+            -12f * d,
+            12f * d,
+            -9f * d,
+            9f * d,
+            -4f * d,
+            4f * d,
+            0f,
+        )
+        .apply {
+            duration = 420
+            start()
+        }
 }

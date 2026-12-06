@@ -26,6 +26,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.fs.Volume
 
@@ -61,6 +63,9 @@ interface StatsRepository {
     /** Fire and forget rating change for UI code. */
     fun rate(key: String, rating: Int)
 
+    /** Like [rate] for many songs, in one write. */
+    fun rateAll(keys: List<String>, rating: Int)
+
     /** Count one play of the song right now. */
     fun recordPlay(key: String)
 }
@@ -72,8 +77,12 @@ class StatsRepositoryImpl @Inject constructor(private val dao: StatsDao) : Stats
     override val stats: StateFlow<Map<String, SongStats>>
         field = MutableStateFlow<Map<String, SongStats>>(emptyMap())
 
+    // Coz rate and recordPlay run in parallel on IO, read-modify-write of the map must not
+    // interleave
+    private val __lock = Mutex()
+
     init {
-        scope.launch { reload() }
+        scope.launch { __lock.withLock { reload() } }
     }
 
     private suspend fun reload() {
@@ -85,28 +94,35 @@ class StatsRepositoryImpl @Inject constructor(private val dao: StatsDao) : Stats
         stats.value = map
     }
 
+    // Patch the in-memory map instead of re-reading the whole table after every change
+    private fun publishChanged(changed: List<SongStats>) {
+        val map: MutableMap<String, SongStats> = HashMap(stats.value)
+        for (stat in changed) map[stat.key] = stat
+        publish(map)
+    }
+
     override suspend fun all(): List<SongStats> = dao.all()
 
     override suspend fun ratings(): Map<String, Int> =
         dao.all().filter { it.rating > 0 }.associate { it.key to it.rating }
 
-    override suspend fun setRating(key: String, rating: Int) {
+    override suspend fun setRating(key: String, rating: Int) = __lock.withLock {
         val current = dao.get(key) ?: SongStats(key)
-        dao.upsert(listOf(current.copy(rating = rating.coerceIn(0, 5))))
-        reload()
+        val updated: SongStats = current.copy(rating = rating.coerceIn(0, 5))
+        dao.upsert(listOf(updated))
+        publishChanged(listOf(updated))
     }
 
-    override suspend fun setRatings(ratings: Map<String, Int>) {
+    override suspend fun setRatings(ratings: Map<String, Int>) = __lock.withLock {
         val existing = dao.all().associateBy { it.key }
-        dao.upsert(
-            ratings.map { (key, rating) ->
-                (existing[key] ?: SongStats(key)).copy(rating = rating.coerceIn(0, 5))
-            },
-        )
-        reload()
+        val updated: List<SongStats> = ratings.map { (key, rating) ->
+            (existing[key] ?: SongStats(key)).copy(rating = rating.coerceIn(0, 5))
+        }
+        dao.upsert(updated)
+        publishChanged(updated)
     }
 
-    override suspend fun putAll(stats: List<SongStats>) {
+    override suspend fun putAll(stats: List<SongStats>) = __lock.withLock {
         dao.upsert(stats)
         reload()
     }
@@ -115,18 +131,23 @@ class StatsRepositoryImpl @Inject constructor(private val dao: StatsDao) : Stats
         scope.launch { setRating(key, rating) }
     }
 
+    override fun rateAll(keys: List<String>, rating: Int) {
+        if (keys.isEmpty()) return
+        scope.launch { setRatings(keys.associateWith { rating }) }
+    }
+
     override fun recordPlay(key: String) {
         scope.launch {
-            val current = dao.get(key) ?: SongStats(key)
-            dao.upsert(
-                listOf(
+            __lock.withLock {
+                val current = dao.get(key) ?: SongStats(key)
+                val updated: SongStats =
                     current.copy(
                         playCount = current.playCount + 1,
                         lastPlayedMs = System.currentTimeMillis(),
-                    ),
-                ),
-            )
-            reload()
+                    )
+                dao.upsert(listOf(updated))
+                publishChanged(listOf(updated))
+            }
         }
     }
 }

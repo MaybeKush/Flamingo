@@ -23,8 +23,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
@@ -99,7 +101,8 @@ constructor(
     fun rate(song: Song, rating: Int) = statsRepository.rate(song.statsKey(), rating)
 
     /** Set the rating of many [Song]s at once, 0 clears it. */
-    fun rateAll(songs: List<Song>, rating: Int) = songs.forEach { rate(it, rating) }
+    fun rateAll(songs: List<Song>, rating: Int) =
+        statsRepository.rateAll(songs.map { it.statsKey() }, rating)
 
     private val _artistList = MutableStateFlow(listOf<Artist>())
     /**
@@ -188,8 +191,17 @@ constructor(
     /** When the user last asked lists to scroll to the playing song, in elapsedRealtime ms. */
     val locateRequest: StateFlow<Long> = _locateRequest
 
+    /** Whether the last locate request found the song in the page that was open. */
+    var locateFound = false
+        private set
+
     fun requestLocate() {
+        locateFound = false
         _locateRequest.value = SystemClock.elapsedRealtime()
+    }
+
+    fun reportLocated() {
+        locateFound = true
     }
 
     val sourceRequest: Event<SourceTarget>
@@ -233,7 +245,9 @@ constructor(
     init {
         homeGenerator.attach()
         viewModelScope.launch {
-            stats.collect {
+            // Plays and ratings come in bursts, re-sort once they settle
+            stats.collectLatest {
+                delay(STATS_RESORT_DELAY_MS)
                 if (songSort.mode.usesStats())
                     invalidateMusic(MusicType.SONGS, UpdateInstructions.Diff)
                 if (albumSort.mode.usesStats())
@@ -395,3 +409,5 @@ enum class SourceTarget {
     /** The song in the main library list. */
     LIBRARY,
 }
+
+private const val STATS_RESORT_DELAY_MS = 300L

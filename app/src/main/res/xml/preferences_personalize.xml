@@ -89,6 +89,12 @@
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
+            app:key="@string/set_key_mini_seekbar"
+            app:summary="@string/set_mini_seekbar_desc"
+            app:title="@string/set_mini_seekbar" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
             app:key="@string/set_key_task_exit"
             app:summary="@string/set_task_exit_desc"
             app:title="@string/set_task_exit" />

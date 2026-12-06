@@ -37,6 +37,7 @@ import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
+import org.oxycblt.auxio.list.recycler.applyRowZoom
 import org.oxycblt.auxio.music.areNamesTheSame
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
@@ -77,7 +78,7 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
         super.onBindViewHolder(holder, position)
         when (val item = getItem(position)) {
             is DiscHeader -> (holder as DiscHeaderViewHolder).bind(item)
-            is Song -> (holder as AlbumSongViewHolder).bind(item, listener)
+            is Song -> (holder as AlbumSongViewHolder).bind(item, listener, zoom)
         }
     }
 
@@ -218,8 +219,10 @@ private class AlbumSongViewHolder private constructor(private val binding: ItemA
      * @param song The new [Song] to bind.
      * @param listener A [SelectableListListener] to bind interactions to.
      */
-    fun bind(song: Song, listener: SelectableListListener<Song>) {
+    fun bind(song: Song, listener: SelectableListListener<Song>, zoom: Int) {
         listener.bind(song, this, menuButton = binding.songMenu)
+        binding.songMenu.isVisible = false
+        applyRowZoom(zoom, null, binding.songName, null)
 
         val track = song.track
         if (track != null) {

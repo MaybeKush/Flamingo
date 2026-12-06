@@ -21,7 +21,9 @@ package org.oxycblt.auxio.list.recycler
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
+import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.isVisible
@@ -81,7 +83,7 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
         listener: SelectableListListener<Song>,
         zoom: Int = ListZoom.DEFAULT,
         stats: SongStats? = null,
-        showMenu: Boolean = true,
+        showMenu: Boolean = false,
     ) {
         listener.bind(song, this, menuButton = binding.songMenu)
         binding.songAlbumCover.bind(song)
@@ -179,7 +181,7 @@ class AlbumViewHolder private constructor(private val binding: ItemParentBinding
         album: Album,
         listener: SelectableListListener<Album>,
         zoom: Int = ListZoom.DEFAULT,
-        showMenu: Boolean = true,
+        showMenu: Boolean = false,
     ) {
         applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(album, this, menuButton = binding.parentMenu)
@@ -240,7 +242,7 @@ class ArtistViewHolder private constructor(private val binding: ItemParentBindin
         artist: Artist,
         listener: SelectableListListener<Artist>,
         zoom: Int = ListZoom.DEFAULT,
-        showMenu: Boolean = true,
+        showMenu: Boolean = false,
     ) {
         applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(artist, this, menuButton = binding.parentMenu)
@@ -314,7 +316,7 @@ class GenreViewHolder private constructor(private val binding: ItemParentBinding
         genre: Genre,
         listener: SelectableListListener<Genre>,
         zoom: Int = ListZoom.DEFAULT,
-        showMenu: Boolean = true,
+        showMenu: Boolean = false,
     ) {
         applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(genre, this, menuButton = binding.parentMenu)
@@ -380,7 +382,7 @@ class PlaylistViewHolder private constructor(private val binding: ItemParentBind
         playlist: Playlist,
         listener: SelectableListListener<Playlist>,
         zoom: Int = ListZoom.DEFAULT,
-        showMenu: Boolean = true,
+        showMenu: Boolean = false,
     ) {
         applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(playlist, this, menuButton = binding.parentMenu)
@@ -596,4 +598,25 @@ private class ItemLayoutSwitcher(
             else -> root.setPaddingRelative(listStart, listTop, listEnd, listBottom)
         }
     }
+}
+
+/**
+ * Zoom for rows that have no grid form (detail lists), grid levels fall back to the largest row.
+ */
+fun applyRowZoom(zoom: Int, cover: View?, name: TextView, info: TextView?) {
+    val level: Int = zoom.coerceAtMost(ListZoom.GRID_FROM - 1)
+    if (cover != null) {
+        val coverPx: Int =
+            (ListZoom.coverDp(level) * cover.resources.displayMetrics.density).toInt()
+        val params = cover.layoutParams
+        if (params.width != coverPx || params.height != coverPx) {
+            params.width = coverPx
+            params.height = coverPx
+            cover.layoutParams = params
+        }
+    }
+    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(level))
+    info ?: return
+    info.isVisible = ListZoom.showInfo(level)
+    info.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(level))
 }

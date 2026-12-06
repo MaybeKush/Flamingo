@@ -250,7 +250,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             listener?.onFastScrollingChanged(field)
         }
 
-    var popupProvider: PopupProvider? = null
+    // The letter/year bubble is turned off, so providers are ignored (also saves a lookup per
+    // scroll)
+    var popupProvider: PopupProvider?
+        get() = null
+        set(_) {}
+
     var listener: Listener? = null
 
     init {

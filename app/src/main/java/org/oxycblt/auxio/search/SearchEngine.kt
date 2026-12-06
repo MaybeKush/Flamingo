@@ -21,7 +21,11 @@ package org.oxycblt.auxio.search
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
@@ -67,18 +71,23 @@ interface SearchEngine {
 
 class SearchEngineImpl @Inject constructor(@ApplicationContext private val context: Context) :
     SearchEngine {
+    // Haystack -> normalized. NFKD + regex per item per keystroke was most of the search time
+    private val __normalized = ConcurrentHashMap<String, String>()
+
     override suspend fun search(items: SearchEngine.Items, query: String): SearchEngine.Items {
         L.d("Launching search for $query")
+        val job: CoroutineContext = coroutineContext
+        if (__normalized.size > MAX_NORMALIZED) __normalized.clear()
         return SearchEngine.Items(
             songs =
-                items.songs?.searchListImpl(query) { song ->
+                items.songs?.searchListImpl(query, job) { song ->
                     val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
                     "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
                 },
-            albums = items.albums?.searchListImpl(query),
-            artists = items.artists?.searchListImpl(query),
-            genres = items.genres?.searchListImpl(query),
-            playlists = items.playlists?.searchListImpl(query),
+            albums = items.albums?.searchListImpl(query, job),
+            artists = items.artists?.searchListImpl(query, job),
+            genres = items.genres?.searchListImpl(query, job),
+            playlists = items.playlists?.searchListImpl(query, job),
         )
     }
 
@@ -93,21 +102,25 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
      */
     private inline fun <T : Music> Collection<T>.searchListImpl(
         query: String,
+        job: CoroutineContext,
         extraText: (T) -> String = { "" },
     ): List<T>? {
         val tokens = query.lowercase().split(' ').filter { it.isNotBlank() }
         if (tokens.isEmpty()) return null
-        return mapNotNull { item ->
+        val normalizedTokens: List<String> = tokens.map { normalize(it) }
+        val matches = mutableListOf<Pair<T, Int>>()
+        for ((i, item) in withIndex()) {
+            // A newer keystroke cancels this search, stop scanning instead of finishing it
+            if (i % CANCEL_CHECK_EVERY == 0) job.ensureActive()
             val name = item.name
             val resolved = name.resolve(context)
             val sort = (name as? Name.Known)?.sort ?: ""
             val haystack = "$resolved $sort ${extraText(item)}"
-            val score = fuzzyScore(query, tokens, resolved, normalize(haystack))
-            if (score > 0) item to score else null
+            val normalized: String = __normalized.getOrPut(haystack) { normalize(haystack) }
+            val score = fuzzyScore(query, normalizedTokens, resolved, normalized)
+            if (score > 0) matches.add(item to score)
         }
-            .sortedByDescending { it.second }
-            .map { it.first }
-            .ifEmpty { null }
+        return matches.sortedByDescending { it.second }.map { it.first }.ifEmpty { null }
     }
 
     private fun normalize(text: String) =
@@ -127,14 +140,17 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
         if (name.contains(query, ignoreCase = true)) {
             return if (name.startsWith(query, ignoreCase = true)) 100 else 90
         }
-        val words = haystack.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
+        var words: List<String>? = null
         var score = 80
-        for (token in tokens) {
-            val t = normalize(token)
+        for (t in tokens) {
             if (haystack.contains(t)) continue
             val maxEdits = if (t.length >= 7) 2 else if (t.length >= 4) 1 else 0
             if (maxEdits == 0) return 0
-            val close = words.any { w ->
+            // Only split when a token needs the typo check
+            val split: List<String> =
+                words ?: haystack.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
+            words = split
+            val close = split.any { w ->
                 editDistance(t, w.take(t.length + 1)) <= maxEdits || editDistance(t, w) <= maxEdits
             }
             if (!close) return 0
@@ -159,6 +175,9 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
     }
 
     private companion object {
+        const val CANCEL_CHECK_EVERY = 256
+        const val MAX_NORMALIZED = 60_000
+
         /**
          * Converts the output of [Normalizer] to remove any junk characters added by it's
          * replacements, alongside punctuation.

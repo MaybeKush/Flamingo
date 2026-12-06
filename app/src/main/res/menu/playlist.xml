@@ -37,6 +37,10 @@
         android:icon="@drawable/ic_delete_24"
         android:title="@string/lbl_delete" />
     <item
+        android:id="@+id/action_album_art"
+        android:icon="@drawable/ic_album_24"
+        android:title="@string/lbl_album_art" />
+    <item
         android:id="@+id/action_share"
         android:icon="@drawable/ic_share_24"
         android:title="@string/lbl_share" />

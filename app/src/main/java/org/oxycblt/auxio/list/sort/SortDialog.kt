@@ -22,6 +22,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
+import com.google.android.material.bottomsheet.BackportBottomSheetDialog
 import org.oxycblt.auxio.databinding.DialogSortBinding
 import org.oxycblt.auxio.list.ClickableListListener
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
@@ -49,26 +51,19 @@ abstract class SortDialog :
             insets
         }
         binding.sortModeRecycler.adapter = modeAdapter
-        binding.sortCancel.setOnClickListener { dismiss() }
-        binding.sortSave.setOnClickListener {
-            var sort: Sort = requireNotNull(getCurrentSort())
-            if (sort.mode == Sort.Mode.ByShuffle) {
-                ShuffleSeed.reroll()
-                // Same sort wouldn't notify anyone, so flip the direction to force a refresh
-                if (sort == getInitialSort())
-                    sort =
-                        sort.copy(
-                            direction =
-                                if (sort.direction == Sort.Direction.ASCENDING)
-                                    Sort.Direction.DESCENDING
-                                else Sort.Direction.ASCENDING,
-                        )
-            }
-            applyChosenSort(sort)
-            dismiss()
+        binding.sortDirectionAsc.setOnClickListener {
+            showDirection(Sort.Direction.ASCENDING)
+            applyNow()
         }
-        binding.sortDirectionAsc.setOnClickListener { updateDirection(Sort.Direction.ASCENDING) }
-        binding.sortDirectionDsc.setOnClickListener { updateDirection(Sort.Direction.DESCENDING) }
+        binding.sortDirectionDsc.setOnClickListener {
+            showDirection(Sort.Direction.DESCENDING)
+            applyNow()
+        }
+        // Whole panel up front, every change is applied as it's made
+        (dialog as BackportBottomSheetDialog).behavior.apply {
+            skipCollapsed = true
+            state = BackportBottomSheetBehavior.STATE_EXPANDED
+        }
 
         // --- STATE SETUP ---
         modeAdapter.update(getModeChoices(), UpdateInstructions.Diff)
@@ -76,29 +71,38 @@ abstract class SortDialog :
         val initial = getInitialSort()
         if (initial != null) {
             modeAdapter.setSelected(initial.mode)
-            updateDirection(initial.direction)
+            showDirection(initial.direction)
         }
-        updateButtons()
     }
 
     override fun onClick(item: Sort.Mode, viewHolder: RecyclerView.ViewHolder) {
         modeAdapter.setSelected(item)
-        updateButtons()
+        applyNow()
     }
 
-    private fun updateDirection(direction: Sort.Direction) {
+    private fun applyNow() {
+        var sort: Sort = getCurrentSort() ?: return
+        if (sort.mode == Sort.Mode.ByShuffle) {
+            ShuffleSeed.reroll()
+            // Same sort wouldn't notify anyone, so flip the direction to force a refresh
+            if (sort == getInitialSort()) {
+                sort =
+                    sort.copy(
+                        direction =
+                            if (sort.direction == Sort.Direction.ASCENDING)
+                                Sort.Direction.DESCENDING
+                            else Sort.Direction.ASCENDING,
+                    )
+                showDirection(sort.direction)
+            }
+        } else if (sort == getInitialSort()) return
+        applyChosenSort(sort)
+    }
+
+    private fun showDirection(direction: Sort.Direction) {
         val binding = requireBinding()
         binding.sortDirectionAsc.isChecked = direction == Sort.Direction.ASCENDING
         binding.sortDirectionDsc.isChecked = direction == Sort.Direction.DESCENDING
-        updateButtons()
-    }
-
-    private fun updateButtons() {
-        val binding = requireBinding()
-        binding.sortSave.isEnabled =
-            getCurrentSort().let {
-                it != null && (it != getInitialSort() || it.mode == Sort.Mode.ByShuffle)
-            }
     }
 
     private fun getCurrentSort(): Sort? {

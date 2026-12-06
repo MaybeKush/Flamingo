@@ -40,6 +40,7 @@ import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.list.recycler.applyRowZoom
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.util.context
@@ -84,7 +85,7 @@ class PlaylistDetailListAdapter(private val listener: Listener) :
         if (payloads.isEmpty()) {
             when (val item = getItem(position)) {
                 is EditHeader -> (holder as EditHeaderViewHolder).bind(item, listener)
-                is Song -> (holder as PlaylistSongViewHolder).bind(item, listener)
+                is Song -> (holder as PlaylistSongViewHolder).bind(item, listener, zoom)
             }
         }
 
@@ -259,12 +260,13 @@ private constructor(private val binding: ItemEditableSongBinding) :
      * @param listener A [PlaylistDetailListAdapter.Listener] to bind interactions to.
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun bind(song: Song, listener: PlaylistDetailListAdapter.Listener) {
+    fun bind(song: Song, listener: PlaylistDetailListAdapter.Listener, zoom: Int) {
         listener.bind(song, this, binding.interactBody, menuButton = binding.songMenu)
         listener.bind(this, binding.songDragHandle)
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
         binding.songInfo.text = song.artists.resolveNames(binding.context)
+        applyRowZoom(zoom, binding.songAlbumCover, binding.songName, binding.songInfo)
         // Not swiping this ViewHolder if it's being re-bound, ensure that the background is
         // not visible. See MaterialDragCallback for why this is done.
         binding.background.isInvisible = true
@@ -282,7 +284,7 @@ private constructor(private val binding: ItemEditableSongBinding) :
 
     override fun updateEditing(editing: Boolean) {
         binding.songDragHandle.isInvisible = !editing
-        binding.songMenu.isInvisible = editing
+        binding.songMenu.isVisible = false
         binding.interactBody.isEnabled = !editing
     }
 

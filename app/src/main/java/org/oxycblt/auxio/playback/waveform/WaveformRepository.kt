@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.playback.waveform
 
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -26,30 +27,89 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
-import kotlin.math.sqrt
+import kotlin.math.log10
+import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.Song
 
 @Singleton
 class WaveformRepository @Inject constructor(@ApplicationContext private val context: Context) {
-    private val cacheDir = File(context.cacheDir, "waveforms").apply { mkdirs() }
+    private val cacheDir = File(context.cacheDir, "waveforms2")
+    private val __scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // One decoder at a time, so a prefetch never fights the visible song or playback for CPU
+    private val __decodeLock = Mutex()
+    private var __prefetchJob: Job? = null
+    private var __prefetchUid: Any? = null
+
+    init {
+        __scope.launch {
+            cacheDir.mkdirs()
+            // Old ones were normalized and squashed
+            File(context.cacheDir, "waveforms").deleteRecursively()
+        }
+    }
 
     // Peaks are 0..1, one per bucket. Null if the file can't be decoded
-    suspend fun get(song: Song): FloatArray? =
+    suspend fun get(song: Song): FloatArray? {
+        // The visible song wins over a background prefetch of some other song
+        if (__prefetchUid != song.uid) __prefetchJob?.cancel()
+        return load(song)
+    }
+
+    /** Decode [song] in the background so it's ready when it starts playing. */
+    fun prefetch(song: Song) {
+        __prefetchJob?.cancel()
+        __prefetchUid = song.uid
+        __prefetchJob = __scope.launch { load(song) }
+    }
+
+    private suspend fun load(song: Song): FloatArray? =
         withContext(Dispatchers.IO) {
-            val cacheFile = File(cacheDir, song.uid.toString().replace(Regex("[^A-Za-z0-9-]"), "_"))
-            if (cacheFile.exists() && cacheFile.length() == BUCKETS.toLong())
-                return@withContext cacheFile.readBytes().let { bytes ->
-                    FloatArray(BUCKETS) { (bytes[it].toInt() and 0xFF) / 255f }
+            val cacheFile = cacheFileOf(song)
+            readCache(cacheFile)?.let {
+                return@withContext it
+            }
+            __decodeLock.withLock {
+                // Might have been decoded while we waited
+                readCache(cacheFile)?.let {
+                    return@withContext it
                 }
-            val peaks = decode(song) ?: return@withContext null
-            cacheFile.writeBytes(ByteArray(BUCKETS) { (peaks[it] * 255f).toInt().toByte() })
-            peaks
+                val decoded: Decoded = decode(song, this@withContext) ?: return@withContext null
+                // Skipped tracks bail out here, a half-done waveform never gets cached
+                ensureActive()
+                if (decoded.complete)
+                    runCatching {
+                        cacheDir.mkdirs()
+                        cacheFile.writeBytes(
+                            ByteArray(BUCKETS) { (decoded.levels[it] * 255f).toInt().toByte() },
+                        )
+                    }
+                decoded.levels
+            }
         }
 
-    private fun decode(song: Song): FloatArray? {
+    private fun cacheFileOf(song: Song) =
+        File(cacheDir, song.uid.toString().replace(UNSAFE_CHARS, "_"))
+
+    private fun readCache(cacheFile: File): FloatArray? {
+        if (!cacheFile.exists() || cacheFile.length() != BUCKETS.toLong()) return null
+        val bytes: ByteArray = cacheFile.readBytes()
+        return FloatArray(BUCKETS) { (bytes[it].toInt() and 0xFF) / 255f }
+    }
+
+    private class Decoded(val levels: FloatArray, val complete: Boolean)
+
+    // Samples a few frames around each bucket instead of decoding the whole file
+    private fun decode(song: Song, scope: CoroutineScope): Decoded? {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -74,58 +134,86 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
-            val peaks = FloatArray(BUCKETS)
+            val levels = FloatArray(BUCKETS)
             val info = MediaCodec.BufferInfo()
-            var inputDone = false
-            var outputDone = false
-            while (!outputDone) {
-                if (!inputDone) {
-                    val index = codec.dequeueInputBuffer(TIMEOUT_US)
-                    if (index >= 0) {
-                        val buffer = codec.getInputBuffer(index)!!
-                        val size = extractor.readSampleData(buffer, 0)
-                        if (size < 0) {
-                            codec.queueInputBuffer(
-                                index,
-                                0,
-                                0,
-                                0,
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-                            )
-                            inputDone = true
-                        } else {
-                            codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
-                            extractor.advance()
+            val startedAt: Long = System.nanoTime()
+            var floatPcm = false
+            var complete = true
+            for (bucket in 0 until BUCKETS) {
+                if (!scope.isActive) return null
+                // Coz a slow file shouldn't hold the seekbar hostage, rest stays flat
+                if (System.nanoTime() - startedAt > TIME_BUDGET_NS) {
+                    complete = false
+                    break
+                }
+                // Middle of the bucket
+                extractor.seekTo(
+                    ((bucket + 0.5) * durationUs / BUCKETS).toLong(),
+                    MediaExtractor.SEEK_TO_PREVIOUS_SYNC,
+                )
+                codec.flush()
+                var fed = 0
+                var got = 0
+                var guard = 0
+                var sumSquares = 0.0
+                var count = 0L
+                while (got < WARMUP_FRAMES + MEASURE_FRAMES && guard++ < 60) {
+                    if (fed < FEED_FRAMES) {
+                        val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                        if (index >= 0) {
+                            val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
+                            if (size < 0) {
+                                codec.queueInputBuffer(index, 0, 0, 0, 0)
+                                fed = FEED_FRAMES
+                            } else {
+                                codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
+                                extractor.advance()
+                                fed++
+                            }
                         }
+                    }
+                    val out = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+                    if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val outFormat: MediaFormat = codec.outputFormat
+                        // Some decoders hand out float samples instead of 16 bit ones
+                        floatPcm =
+                            outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                                outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) ==
+                                    AudioFormat.ENCODING_PCM_FLOAT
+                    } else if (out >= 0) {
+                        if (info.size > 0) {
+                            got++
+                            // First frames after a seek are decoder warmup
+                            if (got > WARMUP_FRAMES) {
+                                val buffer = codec.getOutputBuffer(out)!!
+                                if (floatPcm) {
+                                    val floats = buffer.asFloatBuffer()
+                                    for (i in 0 until floats.limit()) {
+                                        val v = floats.get(i).toDouble()
+                                        sumSquares += v * v
+                                    }
+                                    count += floats.limit()
+                                } else {
+                                    val shorts = buffer.asShortBuffer()
+                                    for (i in 0 until shorts.limit()) {
+                                        val v = shorts.get(i) / 32768.0
+                                        sumSquares += v * v
+                                    }
+                                    count += shorts.limit()
+                                }
+                            }
+                        }
+                        codec.releaseOutputBuffer(out, false)
                     }
                 }
-                val out = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-                if (out >= 0) {
-                    if (info.size > 0) {
-                        val shorts = codec.getOutputBuffer(out)!!.asShortBuffer()
-                        var max = 0
-                        // Stride to keep decode cheap on long files
-                        var i = 0
-                        while (i < shorts.limit()) {
-                            val v = abs(shorts.get(i).toInt())
-                            if (v > max) max = v
-                            i += 4
-                        }
-                        val bucket =
-                            ((info.presentationTimeUs.toDouble() / durationUs) * BUCKETS)
-                                .toInt()
-                                .coerceIn(0, BUCKETS - 1)
-                        val level = max / 32768f
-                        if (level > peaks[bucket]) peaks[bucket] = level
-                    }
-                    codec.releaseOutputBuffer(out, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                if (count > 0) {
+                    // Absolute loudness (dBFS), no per-track normalizing so quiet parts stay low
+                    val db: Double = 10 * log10(max(sumSquares / count, 1e-10))
+                    levels[bucket] = ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0.0, 1.0).toFloat()
                 }
             }
-            val top = peaks.max()
-            if (top <= 0f) return null
-            // sqrt so quiet parts stay visible
-            return FloatArray(BUCKETS) { sqrt(peaks[it] / top) }
+            if (levels.max() <= 0f) return null
+            return Decoded(levels, complete)
         } catch (e: Exception) {
             return null
         } finally {
@@ -139,6 +227,12 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
 
     companion object {
         const val BUCKETS = 200
-        private const val TIMEOUT_US = 10_000L
+        private const val TIMEOUT_US = 5_000L
+        private const val FEED_FRAMES = 6
+        private const val WARMUP_FRAMES = 2
+        private const val MEASURE_FRAMES = 3
+        private const val FLOOR_DB = -45.0
+        private const val TIME_BUDGET_NS = 6_000_000_000L
+        private val UNSAFE_CHARS = Regex("[^A-Za-z0-9-]")
     }
 }

@@ -24,6 +24,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -103,6 +104,8 @@ constructor(
         L.d("Searching music library for $query")
         currentSearchJob =
             viewModelScope.launch(Dispatchers.Default) {
+                // Typing fast only searches once the keys settle
+                delay(SEARCH_DEBOUNCE_MS)
                 searchResults.value = searchImpl(library, query).also { yield() }
             }
     }
@@ -199,3 +202,5 @@ constructor(
         val SORT = Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING)
     }
 }
+
+private const val SEARCH_DEBOUNCE_MS = 100L
