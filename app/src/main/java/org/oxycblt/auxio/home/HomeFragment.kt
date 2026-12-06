@@ -27,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.MenuCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
@@ -58,6 +59,7 @@ import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
 import org.oxycblt.auxio.util.showToast
+import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.IndexingProgress
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.playlist.m3u.M3U
@@ -120,6 +122,11 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
 
         // --- UI SETUP ---
 
+        // No top bar anymore, so the pages have to clear the status bar themselves
+        binding.homeContent.setOnApplyWindowInsetsListener { view, insets ->
+            view.updatePadding(top = insets.systemBarInsetsCompat.top)
+            insets
+        }
         binding.homeAppbar.addOnOffsetChangedListener(
             FadingToolbarOffsetListener(binding.homeToolbar, binding.homeContent),
         )

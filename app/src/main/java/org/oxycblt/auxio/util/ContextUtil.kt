@@ -117,6 +117,13 @@ fun Context.getAttrColorCompat(@AttrRes attrRes: Int): ColorStateList {
     val resolvedAttr = TypedValue()
     theme.resolveAttribute(attrRes, resolvedAttr, true)
 
+    // Theme items can be plain color literals instead of resource references
+    if (
+        resolvedAttr.resourceId == 0 &&
+            resolvedAttr.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT
+    )
+        return ColorStateList.valueOf(resolvedAttr.data)
+
     // Then convert it to a proper color
     val color =
         if (resolvedAttr.resourceId != 0) {

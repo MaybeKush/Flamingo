@@ -15,7 +15,7 @@
         android:alpha="0.275"
         android:contentDescription="@string/desc_no_cover"
         android:scaleType="centerCrop"
-        android:src="@drawable/ic_auxio_24"
+        android:src="@mipmap/ic_launcher_monochrome"
         android:tint="?attr/colorPrimary" />
 
     <android.widget.TextView

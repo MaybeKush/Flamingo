@@ -115,4 +115,5 @@
         <item name="android:marqueeRepeatLimit">marquee_forever</item>
         <item name="android:gravity">center</item>
     </style>
+    <color name="flamingo_splash">#FF000000</color>
 </resources>
