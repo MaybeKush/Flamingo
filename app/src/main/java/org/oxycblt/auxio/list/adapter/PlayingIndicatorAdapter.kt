@@ -38,17 +38,33 @@ abstract class PlayingIndicatorAdapter<T, VH : RecyclerView.ViewHolder>(
     // marked as "playing" or not.
     private var currentItem: T? = null
     private var isPlaying = false
+    // The same item shown in a list it isn't playing from, drawn as a faded highlight
+    private var secondaryItem: T? = null
 
     override fun onBindViewHolder(holder: VH, position: Int, payloads: List<Any>) {
         // Only try to update the playing indicator if the ViewHolder supports it
         if (holder is ViewHolder) {
-            holder.updatePlayingIndicator(getItem(position) == currentItem, isPlaying)
+            val item = getItem(position)
+            holder.updatePlayingIndicator(item == currentItem, isPlaying)
+            holder.itemView.isActivated = item == secondaryItem && item != currentItem
         }
 
         if (payloads.isEmpty()) {
             // Not updating any indicator-specific attributes, so delegate to the concrete
             // adapter (actually bind the item)
             onBindViewHolder(holder, position)
+        }
+    }
+
+    /** Mark an item as playing from somewhere else, so it gets the faded highlight. */
+    fun setSecondary(item: T?) {
+        if (secondaryItem == item) return
+        val old = secondaryItem
+        secondaryItem = item
+        for (changed in listOf(old, item)) {
+            if (changed == null) continue
+            val pos = currentList.indexOfFirst { it == changed }
+            if (pos > -1) notifyItemChanged(pos, PAYLOAD_PLAYING_INDICATOR_CHANGED)
         }
     }
 

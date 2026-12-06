@@ -25,6 +25,7 @@ import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.withStyledAttributes
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -32,7 +33,10 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.max
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.playback.gesture.SwipeDirection
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.UISettings
 
@@ -63,6 +67,8 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
     private val gestureDetector: GestureDetector
 
     var listener: Listener? = null
+    private var __downX = 0f
+    private var __downY = 0f
 
     private val alphaSpring = Effect.FAST
 
@@ -71,6 +77,10 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
 
     interface Listener {
         fun seek(direction: Direction)
+
+        fun tap() {}
+
+        fun swipe(direction: SwipeDirection) {}
     }
 
     init {
@@ -133,10 +143,37 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
         rightTapView.setDirection(Direction.FORWARDS) // isLeft = false for right side
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean =
-        gestureDetector.onTouchEvent(event) || super.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                __downX = event.x
+                __downY = event.y
+                // Coz the sheet and pager would steal every drag started on the cover
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_UP -> {
+                val dx = event.x - __downX
+                val dy = event.y - __downY
+                if (max(abs(dx), abs(dy)) > ViewConfiguration.get(context).scaledTouchSlop * 6) {
+                    gestureDetector.onTouchEvent(event)
+                    listener?.swipe(
+                        if (abs(dx) > abs(dy)) {
+                            if (dx < 0) SwipeDirection.LEFT else SwipeDirection.RIGHT
+                        } else {
+                            if (dy < 0) SwipeDirection.UP else SwipeDirection.DOWN
+                        },
+                    )
+                    return true
+                }
+            }
+        }
+        return gestureDetector.onTouchEvent(event) || super.onTouchEvent(event)
+    }
 
-    override fun onSingleTapConfirmed(e: MotionEvent) = false
+    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+        listener?.tap() ?: return false
+        return true
+    }
 
     private fun enter(
         secondsView: SecondsView,

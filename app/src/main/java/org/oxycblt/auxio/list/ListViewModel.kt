@@ -106,6 +106,34 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
     }
 
     /**
+     * Long-press range select: everything between the last selected item and [to] gets selected,
+     * or unselected if [to] was already selected.
+     */
+    fun selectRange(items: List<Music>, to: Music) {
+        val anchor: Music? = selected.value.lastOrNull()
+        val from: Int = items.indexOf(anchor)
+        val end: Int = items.indexOf(to)
+        if (anchor == null || from == -1 || end == -1) {
+            select(to)
+            return
+        }
+
+        val range: List<Music> =
+            items.subList(minOf(from, end), maxOf(from, end) + 1).filter {
+                it !is MusicParent || it.songs.isNotEmpty()
+            }
+        val next: MutableList<Music> = selected.value.toMutableList()
+        if (next.contains(to)) next.removeAll(range.toSet())
+        else range.forEach { if (!next.contains(it)) next.add(it) }
+        selected.value = next
+    }
+
+    /** Select everything in [items], or clear the selection if it's already full. */
+    fun selectAll(items: List<Music>) {
+        selected.value = if (selected.value.size == items.size) listOf() else items.toList()
+    }
+
+    /**
      * Clear the current selection and return it.
      *
      * @return A list of [Song]s collated from each item selected.

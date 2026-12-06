@@ -35,6 +35,9 @@ import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
 import org.oxycblt.auxio.list.recycler.GenreViewHolder
+import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.list.recycler.PinchZoomListener
+import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -62,6 +65,9 @@ class GenreListFragment :
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val genreAdapter = GenreAdapter(this)
+    private val genreZoom by lazy {
+        ZoomController(requireContext(), "list_zoom_genres") { genreAdapter.zoom = it }
+    }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentHomeListBinding.inflate(inflater)
@@ -74,7 +80,9 @@ class GenreListFragment :
             adapter = genreAdapter
             popupProvider = this@GenreListFragment
             listener = this@GenreListFragment
+            addOnItemTouchListener(PinchZoomListener(context) { genreZoom.step(it) })
         }
+        genreAdapter.zoom = genreZoom.level
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_genre_48)
@@ -131,6 +139,8 @@ class GenreListFragment :
         homeModel.setFastScrolling(isFastScrolling)
     }
 
+    override fun displayedItems(): List<Music> = homeModel.genreList.value
+
     override fun onRealClick(item: Genre) {
         detailModel.showGenre(item)
     }
@@ -169,11 +179,17 @@ class GenreListFragment :
      */
     private class GenreAdapter(private val listener: SelectableListListener<Genre>) :
         SelectionIndicatorAdapter<Genre, GenreViewHolder>(GenreViewHolder.DIFF_CALLBACK) {
+        var zoom = ListZoom.DEFAULT
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             GenreViewHolder.from(parent)
 
         override fun onBindViewHolder(holder: GenreViewHolder, position: Int) {
-            holder.bind(getItem(position), listener)
+            holder.bind(getItem(position), listener, zoom)
         }
     }
 }

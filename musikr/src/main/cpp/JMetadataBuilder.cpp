@@ -23,6 +23,8 @@
 #include <taglib/mp4tag.h>
 #include <taglib/textidentificationframe.h>
 #include <taglib/attachedpictureframe.h>
+#include <taglib/unsynchronizedlyricsframe.h>
+#include <taglib/synchronizedlyricsframe.h>
 
 #include <taglib/tpropertymap.h>
 
@@ -71,6 +73,26 @@ void JMetadataBuilder::setId3v2(TagLib::ID3v2::Tag &tag) {
             TagLib::String key = frame->frameID();
             TagLib::StringList frameText = textFrame->fieldList();
             id3v2.add_id(key, frameText);
+        } else if (auto lyricsFrame =
+                dynamic_cast<TagLib::ID3v2::UnsynchronizedLyricsFrame*>(frame)) {
+            id3v2.add_id("USLT", lyricsFrame->text());
+        } else if (auto syltFrame =
+                dynamic_cast<TagLib::ID3v2::SynchronizedLyricsFrame*>(frame)) {
+            // Flatten into LRC so the app can treat it like a sidecar file
+            if (syltFrame->timestampFormat()
+                    != TagLib::ID3v2::SynchronizedLyricsFrame::AbsoluteMilliseconds)
+                continue;
+            std::string lrc;
+            for (auto &line : syltFrame->synchedText()) {
+                unsigned int ms = line.time;
+                char stamp[24];
+                snprintf(stamp, sizeof(stamp), "[%02u:%02u.%02u]", ms / 60000,
+                        (ms / 1000) % 60, (ms % 1000) / 10);
+                lrc += stamp;
+                lrc += line.text.to8Bit(true);
+                lrc.push_back(10);
+            }
+            id3v2.add_id("SYLT", TagLib::String(lrc, TagLib::String::UTF8));
         } else if (auto pictureFrame =
                 dynamic_cast<TagLib::ID3v2::AttachedPictureFrame*>(frame)) {
             if (!firstPic) {

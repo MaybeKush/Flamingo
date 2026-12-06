@@ -71,8 +71,9 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
         L.d("Launching search for $query")
         return SearchEngine.Items(
             songs =
-                items.songs?.searchListImpl(query) { q, song ->
-                    song.path.name?.contains(q, ignoreCase = true) == true
+                items.songs?.searchListImpl(query) { song ->
+                    val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
+                    "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
                 },
             albums = items.albums?.searchListImpl(query),
             artists = items.artists?.searchListImpl(query),
@@ -92,43 +93,70 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
      */
     private inline fun <T : Music> Collection<T>.searchListImpl(
         query: String,
-        fallback: (String, T) -> Boolean = { _, _ -> false },
-    ) = filter {
-        // See if the plain resolved name matches the query. This works for most
-        // situations.
-        val name = it.name
-
-        val resolvedName = name.resolve(context)
-        if (resolvedName.contains(query, ignoreCase = true)) {
-            return@filter true
+        extraText: (T) -> String = { "" },
+    ): List<T>? {
+        val tokens = query.lowercase().split(' ').filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return null
+        return mapNotNull { item ->
+            val name = item.name
+            val resolved = name.resolve(context)
+            val sort = (name as? Name.Known)?.sort ?: ""
+            val haystack = "$resolved $sort ${extraText(item)}"
+            val score = fuzzyScore(query, tokens, resolved, normalize(haystack))
+            if (score > 0) item to score else null
         }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .ifEmpty { null }
+    }
 
-        // See if the sort name matches. This can sometimes be helpful as certain
-        // libraries
-        // will tag sort names to have a alphabetized version of the title.
-        if (name is Name.Known) {
-            val sortName = name.sort
-            if (sortName != null && sortName.contains(query, ignoreCase = true)) {
-                return@filter true
-            }
-        }
-
-        // As a last-ditch effort, see if the normalized name matches. This will replace
-        // any non-alphabetical characters with their alphabetical representations,
-        // which
-        // could make it match the query.
-        val normalizedName =
-            NORMALIZE_POST_PROCESSING_REGEX.replace(
-                Normalizer.normalize(resolvedName, Normalizer.Form.NFKD),
+    private fun normalize(text: String) =
+        NORMALIZE_POST_PROCESSING_REGEX.replace(
+                Normalizer.normalize(text, Normalizer.Form.NFKD),
                 "",
             )
-        if (normalizedName.contains(query, ignoreCase = true)) {
-            return@filter true
-        }
+            .lowercase()
 
-        fallback(query, it)
+    // 0 = no match. Higher = closer
+    private fun fuzzyScore(
+        query: String,
+        tokens: List<String>,
+        name: String,
+        haystack: String,
+    ): Int {
+        if (name.contains(query, ignoreCase = true)) {
+            return if (name.startsWith(query, ignoreCase = true)) 100 else 90
+        }
+        val words = haystack.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
+        var score = 80
+        for (token in tokens) {
+            val t = normalize(token)
+            if (haystack.contains(t)) continue
+            val maxEdits = if (t.length >= 7) 2 else if (t.length >= 4) 1 else 0
+            if (maxEdits == 0) return 0
+            val close = words.any { w ->
+                editDistance(t, w.take(t.length + 1)) <= maxEdits || editDistance(t, w) <= maxEdits
+            }
+            if (!close) return 0
+            score -= 20
+        }
+        return score
     }
-        .ifEmpty { null }
+
+    private fun editDistance(a: String, b: String): Int {
+        if (kotlin.math.abs(a.length - b.length) > 2) return 99
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            }
+            prev = cur
+        }
+        return prev[b.length]
+    }
 
     private companion object {
         /**

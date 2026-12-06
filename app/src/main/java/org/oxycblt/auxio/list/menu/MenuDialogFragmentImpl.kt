@@ -22,10 +22,13 @@ import android.view.MenuItem
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.navArgs
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMenuBinding
 import org.oxycblt.auxio.detail.DetailViewModel
+import org.oxycblt.auxio.detail.TagEditDialog
+import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.music.resolve
@@ -85,6 +88,9 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
             R.id.action_album_details -> detailModel.showAlbum(menu.song.album)
             R.id.action_share -> requireContext().share(menu.song)
             R.id.action_detail -> detailModel.showSong(menu.song)
+            R.id.action_edit_tags ->
+                TagEditDialog.newInstance(menu.song)
+                    .show(requireActivity().supportFragmentManager, "tag_edit")
             else -> error("Unexpected menu item selected $item")
         }
     }
@@ -345,6 +351,7 @@ class SelectionMenuDialogFragment : MenuDialogFragment<Menu.ForSelection>() {
     override val menuModel: MenuViewModel by activityViewModels()
     override val listModel: ListViewModel by activityViewModels()
     private val musicModel: MusicViewModel by activityViewModels()
+    private val homeModel: HomeViewModel by activityViewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val args: SelectionMenuDialogFragmentArgs by navArgs()
 
@@ -380,6 +387,17 @@ class SelectionMenuDialogFragment : MenuDialogFragment<Menu.ForSelection>() {
                 requireContext().showToast(R.string.lng_queue_added)
             }
             R.id.action_playlist_add -> musicModel.addToPlaylist(menu.songs)
+            R.id.action_rate_selection -> {
+                val model: HomeViewModel = homeModel
+                val activity = requireActivity()
+                val labels: Array<String> =
+                    arrayOf(getString(R.string.lbl_rating_none)) +
+                        (1..5).map { "★ $it" }.toTypedArray()
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.lbl_rate_selection)
+                    .setItems(labels) { _, rating -> model.rateAll(menu.songs, rating) }
+                    .show()
+            }
             R.id.action_share -> requireContext().share(menu.songs)
             else -> error("Unexpected menu item selected $item")
         }

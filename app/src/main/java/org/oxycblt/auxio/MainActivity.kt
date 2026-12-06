@@ -32,7 +32,6 @@ import org.oxycblt.auxio.databinding.ActivityMainBinding
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.ui.UISettings
-import org.oxycblt.auxio.util.isNight
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import timber.log.Timber as L
 
@@ -86,17 +85,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTheme() {
-        // Apply the theme configuration.
-        AppCompatDelegate.setDefaultNightMode(uiSettings.theme)
-        // Apply the color scheme. The black theme requires it's own set of themes since
-        // it's not possible to modify the themes at run-time.
-        if (isNight && uiSettings.useBlackTheme) {
-            L.d("Applying black theme [accent ${uiSettings.accent}]")
-            setTheme(uiSettings.accent.blackTheme)
-        } else {
-            L.d("Applying normal theme [accent ${uiSettings.accent}]")
-            setTheme(uiSettings.accent.theme)
-        }
+        // Flamingo is always dark: black base, hot pink accent
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        setTheme(R.style.Theme_Flamingo)
     }
 
     private fun setupEdgeToEdge(contentView: View) {

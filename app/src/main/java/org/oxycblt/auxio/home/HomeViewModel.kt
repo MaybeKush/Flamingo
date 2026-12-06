@@ -18,11 +18,14 @@
  
 package org.oxycblt.auxio.home
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.home.tabs.Tab
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
@@ -30,6 +33,9 @@ import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.stats.SongStats
+import org.oxycblt.auxio.stats.StatsRepository
+import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.Album
@@ -51,7 +57,11 @@ constructor(
     private val listSettings: ListSettings,
     private val playbackSettings: PlaybackSettings,
     homeGeneratorFactory: HomeGenerator.Factory,
+    private val statsRepository: StatsRepository,
 ) : ViewModel(), HomeGenerator.Invalidator {
+    /** Ratings, play counts and last played times by song key. */
+    val stats: StateFlow<Map<String, SongStats>> = statsRepository.stats
+
     /** A list of [Song]s, sorted by the preferred [Sort], to be shown in the home view. */
     val songList: StateFlow<List<Song>>
         field = MutableStateFlow(listOf<Song>())
@@ -59,6 +69,9 @@ constructor(
     /** Instructions for how to update [songList] in the UI. */
     val songInstructions: Event<UpdateInstructions>
         field = MutableEvent<UpdateInstructions>()
+
+    var songFilter = SongFilter()
+        private set
 
     /** The current [Sort] used for [songList]. */
     val songSort: Sort
@@ -79,6 +92,12 @@ constructor(
     /** The current [Sort] used for [albumList]. */
     val albumSort: Sort
         get() = listSettings.albumSort
+
+    /** Set the rating of a [Song], 0 clears it. */
+    fun rate(song: Song, rating: Int) = statsRepository.rate(song.statsKey(), rating)
+
+    /** Set the rating of many [Song]s at once, 0 clears it. */
+    fun rateAll(songs: List<Song>, rating: Int) = songs.forEach { rate(it, rating) }
 
     private val _artistList = MutableStateFlow(listOf<Artist>())
     /**
@@ -136,6 +155,45 @@ constructor(
     /** The [MusicType] of the currently shown [Tab]. */
     val currentTabType: StateFlow<MusicType> = _currentTabType
 
+    private val _tabRequest = MutableStateFlow<MusicType?>(null)
+    /** A tab that the bottom navigation wants the home pager to show. */
+    val tabRequest: StateFlow<MusicType?> = _tabRequest
+
+    private val _actionRequest = MutableStateFlow(0)
+
+    val actionRequest: StateFlow<Int> = _actionRequest
+
+    fun requestAction(id: Int) {
+        _actionRequest.value = id
+    }
+
+    fun consumeAction() {
+        _actionRequest.value = 0
+    }
+
+    private val _locateRequest = MutableStateFlow(0L)
+    /** When the user last asked lists to scroll to the playing song, in elapsedRealtime ms. */
+    val locateRequest: StateFlow<Long> = _locateRequest
+
+    fun requestLocate() {
+        _locateRequest.value = SystemClock.elapsedRealtime()
+    }
+
+    val sourceRequest: Event<SourceTarget>
+        field = MutableEvent<SourceTarget>()
+
+    fun requestSource(target: SourceTarget) {
+        sourceRequest.put(target)
+    }
+
+    fun requestTab(type: MusicType) {
+        _tabRequest.value = type
+    }
+
+    fun consumeTabRequest() {
+        _tabRequest.value = null
+    }
+
     /**
      * A marker to re-create all library tabs, usually initiated by a settings change. When this
      * flag is true, all tabs (and their respective ViewPager2 fragments) will be re-created from
@@ -156,7 +214,26 @@ constructor(
 
     init {
         homeGenerator.attach()
+        viewModelScope.launch {
+            stats.collect {
+                if (songSort.mode.usesStats())
+                    invalidateMusic(MusicType.SONGS, UpdateInstructions.Diff)
+                if (albumSort.mode.usesStats())
+                    invalidateMusic(MusicType.ALBUMS, UpdateInstructions.Diff)
+                if (artistSort.mode.usesStats())
+                    invalidateMusic(MusicType.ARTISTS, UpdateInstructions.Diff)
+                if (genreSort.mode.usesStats())
+                    invalidateMusic(MusicType.GENRES, UpdateInstructions.Diff)
+                if (playlistSort.mode.usesStats())
+                    invalidateMusic(MusicType.PLAYLISTS, UpdateInstructions.Diff)
+            }
+        }
     }
+
+    private fun Sort.Mode.usesStats() =
+        this is Sort.Mode.ByRating ||
+            this is Sort.Mode.ByPlayCount ||
+            this is Sort.Mode.ByLastPlayed
 
     override fun onCleared() {
         homeGenerator.release()
@@ -170,7 +247,8 @@ constructor(
         when (type) {
             MusicType.SONGS -> {
                 songInstructions.put(instructions)
-                songList.value = homeGenerator.songs()
+                songList.value =
+                    songFilter.apply(homeGenerator.songs(), stats.value, System.currentTimeMillis())
             }
             MusicType.ALBUMS -> {
                 albumInstructions.put(instructions)
@@ -201,6 +279,11 @@ constructor(
      *
      * @param sort The [Sort] to apply.
      */
+    fun applySongFilter(filter: SongFilter) {
+        songFilter = filter
+        invalidateMusic(MusicType.SONGS, UpdateInstructions.Replace(0))
+    }
+
     fun applySongSort(sort: Sort) {
         listSettings.songSort = sort
     }
@@ -278,4 +361,12 @@ sealed interface Outer {
     data object Settings : Outer
 
     data object About : Outer
+}
+
+/** Where a tap on the playing song should lead. */
+enum class SourceTarget {
+    /** The list the queue is playing from. */
+    PLAYING_SOURCE,
+    /** The song in the main library list. */
+    LIBRARY,
 }

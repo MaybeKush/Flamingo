@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.detail
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearSmoothScroller
@@ -54,12 +55,15 @@ import timber.log.Timber as L
  */
 @AndroidEntryPoint
 class AlbumDetailFragment : DetailFragment<Album, Song>() {
+    private var __lastLocate = 0L
     // Information about what album to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an album.
     private val args: AlbumDetailFragmentArgs by navArgs()
     private val albumListAdapter = AlbumDetailListAdapter(this)
 
     override fun getDetailListAdapter() = albumListAdapter
+
+    override fun getLocateItems(): List<Item> = detailModel.albumSongList.value
 
     override fun getToolbarParent() = detailModel.currentAlbum.value
 
@@ -69,6 +73,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         // -- VIEWMODEL SETUP ---
         // DetailViewModel handles most initialization from the navigation argument.
         detailModel.setAlbum(args.albumUid)
+        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(detailModel.currentAlbum, ::updateAlbum)
         collectImmediately(detailModel.albumSongList, ::updateList)
         collect(detailModel.toShow.flow, ::handleShow)
@@ -282,6 +287,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             song.takeIf { parent == detailModel.currentAlbum.value },
             isPlaying,
         )
+        albumListAdapter.setSecondary(song.takeIf { parent != detailModel.currentAlbum.value })
     }
 
     private fun handlePlaybackDecision(decision: PlaybackDecision?) {
@@ -298,6 +304,13 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                 }
             }
         findNavController().navigateSafe(directions)
+    }
+
+    private fun handleLocate(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        playbackModel.song.value?.let(::scrollToAlbumSong)
     }
 
     private fun scrollToAlbumSong(song: Song) {

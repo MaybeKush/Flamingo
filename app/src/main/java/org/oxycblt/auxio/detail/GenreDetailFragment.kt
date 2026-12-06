@@ -59,6 +59,8 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
 
     override fun getDetailListAdapter() = genreListAdapter
 
+    override fun getLocateItems(): List<Item> = detailModel.genreSongList.value
+
     override fun getToolbarParent() = detailModel.currentGenre.value
 
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {

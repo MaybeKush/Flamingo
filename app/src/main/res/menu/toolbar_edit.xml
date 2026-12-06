@@ -6,4 +6,7 @@
         android:icon="@drawable/ic_save_24"
         android:title="@string/lbl_save"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_dedupe"
+        android:title="@string/lbl_remove_duplicates" />
 </menu>

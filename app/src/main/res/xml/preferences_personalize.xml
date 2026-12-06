@@ -19,6 +19,50 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/set_gestures">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/gesture_default_left"
+            app:entries="@array/entries_gesture"
+            app:entryValues="@array/values_gesture"
+            app:key="@string/set_key_gesture_left"
+            app:title="@string/set_gesture_left"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/gesture_default_right"
+            app:entries="@array/entries_gesture"
+            app:entryValues="@array/values_gesture"
+            app:key="@string/set_key_gesture_right"
+            app:title="@string/set_gesture_right"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/gesture_default_up"
+            app:entries="@array/entries_gesture"
+            app:entryValues="@array/values_gesture"
+            app:key="@string/set_key_gesture_up"
+            app:title="@string/set_gesture_up"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/gesture_default_down"
+            app:entries="@array/entries_gesture"
+            app:entryValues="@array/values_gesture"
+            app:key="@string/set_key_gesture_down"
+            app:title="@string/set_gesture_down"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/back_default_value"
+            app:entries="@array/entries_back_action"
+            app:entryValues="@array/values_back_action"
+            app:key="@string/set_key_back_action"
+            app:title="@string/set_back_action"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/set_behavior">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference

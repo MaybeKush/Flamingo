@@ -44,4 +44,28 @@
             app:title="@string/set_square_covers" />
 
     </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/set_migrate">
+
+        <Preference
+            app:key="@string/set_key_import_playlists"
+            app:summary="@string/set_import_playlists_desc"
+            app:title="@string/set_import_playlists" />
+
+        <Preference
+            app:key="@string/set_key_import_covers"
+            app:summary="@string/set_import_covers_desc"
+            app:title="@string/set_import_covers" />
+
+        <Preference
+            app:key="@string/set_key_backup_create"
+            app:summary="@string/set_backup_create_desc"
+            app:title="@string/set_backup_create" />
+
+        <Preference
+            app:key="@string/set_key_backup_restore"
+            app:summary="@string/set_backup_restore_desc"
+            app:title="@string/set_backup_restore" />
+
+    </PreferenceCategory>
 </PreferenceScreen>

@@ -47,5 +47,9 @@ class SongSortDialog : SortDialog() {
             Sort.Mode.ByDate,
             Sort.Mode.ByDuration,
             Sort.Mode.ByDateAdded,
+            Sort.Mode.ByDateModified,
+            Sort.Mode.ByRating,
+            Sort.Mode.ByPlayCount,
+            Sort.Mode.ByLastPlayed,
         )
 }

@@ -19,7 +19,10 @@
 package org.oxycblt.auxio.list.recycler
 
 import android.annotation.SuppressLint
+import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
 import org.oxycblt.auxio.IntegerTable
@@ -35,6 +38,8 @@ import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.music.areNamesTheSame
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.playback.formatDurationMs
+import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.inflater
@@ -57,11 +62,43 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
      * @param song The new [Song] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(song: Song, listener: SelectableListListener<Song>) {
+    fun bind(
+        song: Song,
+        listener: SelectableListListener<Song>,
+        zoom: Int = ListZoom.DEFAULT,
+        stats: SongStats? = null,
+    ) {
         listener.bind(song, this, menuButton = binding.songMenu)
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
-        binding.songInfo.text = song.artists.resolveNames(binding.context)
+        applyZoom(song, zoom, stats)
+    }
+
+    private fun applyZoom(song: Song, zoom: Int, stats: SongStats?) {
+        val context = binding.context
+        val coverPx = (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
+        binding.songAlbumCover.layoutParams =
+            binding.songAlbumCover.layoutParams.apply {
+                width = coverPx
+                height = coverPx
+            }
+        val detailed = zoom >= ListZoom.DETAILED_FROM
+        binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
+        binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
+        binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+        val artists = song.artists.resolveNames(context)
+        binding.songInfo.text =
+            if (detailed) "$artists - ${song.album.name.resolve(context)}" else artists
+        binding.songExtra.isVisible = detailed
+        if (detailed) {
+            val ext = song.path.name?.substringAfterLast('.', "") ?: ""
+            val parts = mutableListOf<String>()
+            if (stats != null && stats.rating > 0) parts.add("★${stats.rating}")
+            if (stats != null && stats.playCount > 0) parts.add("▶${stats.playCount}")
+            parts.add(song.durationMs.formatDurationMs(false))
+            parts.add(ext)
+            binding.songExtra.text = parts.joinToString(" | ")
+        }
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
@@ -108,7 +145,8 @@ class AlbumViewHolder private constructor(private val binding: ItemParentBinding
      * @param album The new [Album] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(album: Album, listener: SelectableListListener<Album>) {
+    fun bind(album: Album, listener: SelectableListListener<Album>, zoom: Int = ListZoom.DEFAULT) {
+        applyParentZoom(binding, zoom)
         listener.bind(album, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(album)
         binding.parentName.text = album.name.resolve(binding.context)
@@ -161,7 +199,12 @@ class ArtistViewHolder private constructor(private val binding: ItemParentBindin
      * @param artist The new [Artist] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(artist: Artist, listener: SelectableListListener<Artist>) {
+    fun bind(
+        artist: Artist,
+        listener: SelectableListListener<Artist>,
+        zoom: Int = ListZoom.DEFAULT,
+    ) {
+        applyParentZoom(binding, zoom)
         listener.bind(artist, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(artist)
         binding.parentName.text = artist.name.resolve(binding.context)
@@ -227,7 +270,8 @@ class GenreViewHolder private constructor(private val binding: ItemParentBinding
      * @param genre The new [Genre] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(genre: Genre, listener: SelectableListListener<Genre>) {
+    fun bind(genre: Genre, listener: SelectableListListener<Genre>, zoom: Int = ListZoom.DEFAULT) {
+        applyParentZoom(binding, zoom)
         listener.bind(genre, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(genre)
         binding.parentName.text = genre.name.resolve(binding.context)
@@ -285,7 +329,12 @@ class PlaylistViewHolder private constructor(private val binding: ItemParentBind
      * @param playlist The new [Playlist] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(playlist: Playlist, listener: SelectableListListener<Playlist>) {
+    fun bind(
+        playlist: Playlist,
+        listener: SelectableListListener<Playlist>,
+        zoom: Int = ListZoom.DEFAULT,
+    ) {
+        applyParentZoom(binding, zoom)
         listener.bind(playlist, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(playlist)
         binding.parentName.text = playlist.name.resolve(binding.context)
@@ -403,4 +452,16 @@ class DividerViewHolder private constructor(divider: MaterialDivider) :
                     oldItem.anchor == newItem.anchor
             }
     }
+}
+
+private fun applyParentZoom(binding: ItemParentBinding, zoom: Int) {
+    val coverPx: Int =
+        (ListZoom.coverDp(zoom) * binding.context.resources.displayMetrics.density).toInt()
+    binding.parentImage.layoutParams =
+        binding.parentImage.layoutParams.apply {
+            width = coverPx
+            height = coverPx
+        }
+    binding.parentName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
+    binding.parentInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
 }

@@ -51,6 +51,7 @@ import kotlinx.coroutines.yield
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.eq.EqualizerAudioProcessor
 import org.oxycblt.auxio.playback.persist.PersistenceRepository
 import org.oxycblt.auxio.playback.replaygain.ReplayGainAudioProcessor
 import org.oxycblt.auxio.playback.state.DeferredPlayback
@@ -62,6 +63,8 @@ import org.oxycblt.auxio.playback.state.RawQueue
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.state.ShuffleMode
 import org.oxycblt.auxio.playback.state.StateAck
+import org.oxycblt.auxio.stats.StatsRepository
+import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -77,6 +80,7 @@ class ExoPlaybackStateHolder(
     private val replayGainProcessor: ReplayGainAudioProcessor,
     private val musicRepository: MusicRepository,
     private val imageSettings: ImageSettings,
+    private val statsRepository: StatsRepository,
 ) :
     PlaybackStateHolder,
     Player.Listener,
@@ -491,9 +495,28 @@ class ExoPlaybackStateHolder(
         super.onPlaybackStateChanged(playbackState)
 
         if (playbackState == Player.STATE_ENDED && player.repeatMode == Player.REPEAT_MODE_OFF) {
+            // A one song queue has no item change for the discontinuity listener to see
+            if (player.mediaItemCount == 1)
+                player.currentMediaItem?.song?.let { statsRepository.recordPlay(it.statsKey()) }
             goto(0)
             player.pause()
         }
+    }
+
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+        val oldItem = oldPosition.mediaItem ?: return
+        val auto = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+        // Same item means a plain seek, unless it just looped
+        if (!auto && oldItem == newPosition.mediaItem) return
+        val song = oldItem.song ?: return
+        // Counts when it played to the end, or at least 30s / half of it before moving on
+        val enough = oldPosition.positionMs >= minOf(30_000L, song.durationMs / 2)
+        if (auto || enough) statsRepository.recordPlay(song.statsKey())
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -653,13 +676,15 @@ class ExoPlaybackStateHolder(
         private val commandFactory: PlaybackCommand.Factory,
         private val mediaSourceFactory: MediaSource.Factory,
         private val replayGainProcessor: ReplayGainAudioProcessor,
+        private val equalizerProcessor: EqualizerAudioProcessor,
         private val musicRepository: MusicRepository,
         private val imageSettings: ImageSettings,
+        private val statsRepository: StatsRepository,
     ) {
         fun create(): ExoPlaybackStateHolder {
             val audioSink =
                 DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(replayGainProcessor))
+                    .setAudioProcessors(arrayOf(replayGainProcessor, equalizerProcessor))
                     .build()
             // Since Auxio is a music player, only specify an audio renderer to save
             // battery/apk size/cache size
@@ -701,6 +726,7 @@ class ExoPlaybackStateHolder(
                 replayGainProcessor,
                 musicRepository,
                 imageSettings,
+                statsRepository,
             )
         }
     }

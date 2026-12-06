@@ -69,6 +69,9 @@ interface PlaybackStateManager {
     /** The audio session ID of the internal player. Null if no internal player exists. */
     val currentAudioSessionId: Int?
 
+    /** Called right before a new playback replaces the current queue. */
+    var beforePlay: ((PlaybackCommand) -> Unit)?
+
     /**
      * Add a [Listener] to this instance. This can be used to receive changes in the playback state.
      * Will immediately invoke [Listener] methods to initialize the instance with the current state.
@@ -383,6 +386,8 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     override val isShuffled
         get() = stateMirror.isShuffled
 
+    override var beforePlay: ((PlaybackCommand) -> Unit)? = null
+
     override val currentAudioSessionId: Int?
         get() = stateHolder?.audioSessionId
 
@@ -450,6 +455,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     override fun play(command: PlaybackCommand) {
         val stateHolder = stateHolder ?: return
         L.d("Playing $command")
+        beforePlay?.invoke(command)
         // Played something, so we are initialized now
         isInitialized = true
         stateHolder.newPlayback(command)

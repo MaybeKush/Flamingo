@@ -33,7 +33,10 @@ import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
+import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.PlaylistViewHolder
+import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -60,6 +63,9 @@ class PlaylistListFragment :
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val playlistAdapter = PlaylistAdapter(this)
+    private val playlistZoom by lazy {
+        ZoomController(requireContext(), "list_zoom_playlists") { playlistAdapter.zoom = it }
+    }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentHomeListBinding.inflate(inflater)
@@ -72,7 +78,9 @@ class PlaylistListFragment :
             adapter = playlistAdapter
             popupProvider = this@PlaylistListFragment
             listener = this@PlaylistListFragment
+            addOnItemTouchListener(PinchZoomListener(context) { playlistZoom.step(it) })
         }
+        playlistAdapter.zoom = playlistZoom.level
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_playlist_48)
@@ -132,6 +140,8 @@ class PlaylistListFragment :
         homeModel.setFastScrolling(isFastScrolling)
     }
 
+    override fun displayedItems(): List<Music> = homeModel.playlistList.value
+
     override fun onRealClick(item: Playlist) {
         detailModel.showPlaylist(item)
     }
@@ -182,11 +192,17 @@ class PlaylistListFragment :
      */
     private class PlaylistAdapter(private val listener: SelectableListListener<Playlist>) :
         SelectionIndicatorAdapter<Playlist, PlaylistViewHolder>(PlaylistViewHolder.DIFF_CALLBACK) {
+        var zoom = ListZoom.DEFAULT
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             PlaylistViewHolder.from(parent)
 
         override fun onBindViewHolder(holder: PlaylistViewHolder, position: Int) {
-            holder.bind(getItem(position), listener)
+            holder.bind(getItem(position), listener, zoom)
         }
     }
 }

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_key_gesture_left" translatable="false">auxio_gesture_left</string>
+    <string name="set_key_gesture_right" translatable="false">auxio_gesture_right</string>
+    <string name="set_key_gesture_up" translatable="false">auxio_gesture_up</string>
+    <string name="set_key_gesture_down" translatable="false">auxio_gesture_down</string>
+    <string name="set_key_back_action" translatable="false">auxio_back_action</string>
+
+    <string name="set_gestures">Player gestures</string>
+    <string name="set_gesture_left">Swipe left on cover</string>
+    <string name="set_gesture_right">Swipe right on cover</string>
+    <string name="set_gesture_up">Swipe up on cover</string>
+    <string name="set_gesture_down">Swipe down on cover</string>
+    <string name="set_back_action">Back button at top level</string>
+
+    <string name="gesture_none">Nothing</string>
+    <string name="gesture_next">Next song</string>
+    <string name="gesture_previous">Previous song</string>
+    <string name="gesture_seek_forward">Seek forward</string>
+    <string name="gesture_seek_backward">Seek backward</string>
+    <string name="gesture_play_pause">Play or pause</string>
+    <string name="gesture_shuffle">Toggle shuffle</string>
+    <string name="gesture_repeat">Change repeat mode</string>
+    <string name="gesture_open_queue">Open queue</string>
+    <string name="gesture_close_player">Close player</string>
+
+    <string name="back_default">Leave the app</string>
+    <string name="back_open_player">Open the player</string>
+    <string name="back_go_to_playing">Show the playing song</string>
+    <string name="back_do_nothing">Do nothing</string>
+
+    <string-array name="entries_gesture">
+        <item>@string/gesture_none</item>
+        <item>@string/gesture_next</item>
+        <item>@string/gesture_previous</item>
+        <item>@string/gesture_seek_forward</item>
+        <item>@string/gesture_seek_backward</item>
+        <item>@string/gesture_play_pause</item>
+        <item>@string/gesture_shuffle</item>
+        <item>@string/gesture_repeat</item>
+        <item>@string/gesture_open_queue</item>
+        <item>@string/gesture_close_player</item>
+    </string-array>
+    <integer-array name="values_gesture">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </integer-array>
+
+    <string-array name="entries_back_action">
+        <item>@string/back_default</item>
+        <item>@string/back_open_player</item>
+        <item>@string/back_go_to_playing</item>
+        <item>@string/back_do_nothing</item>
+    </string-array>
+    <integer-array name="values_back_action">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </integer-array>
+    <integer name="gesture_default_left">1</integer>
+    <integer name="gesture_default_right">2</integer>
+    <integer name="gesture_default_up">8</integer>
+    <integer name="gesture_default_down">9</integer>
+    <integer name="back_default_value">0</integer>
+</resources>

@@ -2,6 +2,21 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_lyrics"
+        android:icon="@drawable/ic_lyrics_24"
+        android:title="@string/lbl_lyrics"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_sleep"
+        android:icon="@drawable/ic_timer_24"
+        android:title="@string/lbl_sleep_timer"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_rate"
+        android:icon="@drawable/ic_star_24"
+        android:title="@string/desc_rate"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_open_equalizer"
         android:icon="@drawable/ic_config_24"
         android:title="@string/lbl_equalizer"

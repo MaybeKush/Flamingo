@@ -53,6 +53,7 @@ import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
+import org.oxycblt.musikr.tag.Name
 import timber.log.Timber as L
 
 /**
@@ -476,6 +477,31 @@ constructor(
         this.editedPlaylist.value = editedPlaylist
         refreshPlaylist(playlist.uid, UpdateInstructions.Move(from, to))
         return true
+    }
+
+    /**
+     * Drop repeat songs from the playlist being edited, keeping the first of each. Counts the same
+     * file twice, or a different file with the same title, artists and length (to the second).
+     *
+     * @return How many songs were removed.
+     */
+    private fun rawName(name: Name) = (name as? Name.Known)?.raw ?: ""
+
+    fun removePlaylistDuplicates(): Int {
+        val playlist = currentPlaylist.value ?: return 0
+        val edited = editedPlaylist.value ?: return 0
+        val seenUids = mutableSetOf<Music.UID>()
+        val seenTags = mutableSetOf<String>()
+        val kept = edited.filter {
+            val artists = it.artists.joinToString { a -> rawName(a.name) }
+            val tags = "${rawName(it.name)}|$artists|${it.durationMs / 1000}"
+            seenUids.add(it.uid) && seenTags.add(tags)
+        }
+        val removed = edited.size - kept.size
+        if (removed == 0) return 0
+        editedPlaylist.value = kept
+        refreshPlaylist(playlist.uid, UpdateInstructions.Diff)
+        return removed
     }
 
     /**

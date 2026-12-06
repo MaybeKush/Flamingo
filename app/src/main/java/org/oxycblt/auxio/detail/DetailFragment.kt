@@ -25,6 +25,7 @@ import android.view.View
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.findNavController
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import kotlin.math.abs
@@ -34,6 +35,8 @@ import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.DetailListAdapter
+import org.oxycblt.auxio.home.HomeViewModel
+import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
@@ -42,12 +45,14 @@ import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
+import org.oxycblt.musikr.Song
 
 abstract class DetailFragment<P : MusicParent, C : Music> :
     ListFragment<C, FragmentDetailBinding>(),
     DetailListAdapter.Listener<C>,
     AppBarLayout.OnOffsetChangedListener {
     protected val detailModel: DetailViewModel by activityViewModels()
+    protected val homeModel: HomeViewModel by activityViewModels()
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
@@ -73,6 +78,21 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     abstract fun getDetailListAdapter(): DetailListAdapter
 
     abstract fun getToolbarParent(): P?
+
+    /** The rows of this screen in display order, used to find the playing song. */
+    protected abstract fun getLocateItems(): List<Item>
+
+    private fun locatePlaying() {
+        val song: Song = playbackModel.song.value ?: return
+        val pos: Int = getLocateItems().indexOf(song)
+        if (pos == -1) return
+        val binding = requireBinding()
+        binding.detailAppbar?.setExpanded(false)
+        binding.detailRecycler.post {
+            (binding.detailRecycler.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(pos, binding.detailRecycler.height / 3)
+        }
+    }
 
     override fun getSelectionToolbar(binding: FragmentDetailBinding) =
         binding.detailSelectionToolbar
@@ -173,6 +193,11 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         if (super.onMenuItemClick(item)) {
+            return true
+        }
+
+        if (item.itemId == R.id.action_locate) {
+            locatePlaying()
             return true
         }
 

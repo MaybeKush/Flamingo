@@ -19,29 +19,44 @@
 package org.oxycblt.auxio.playback
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.media.audiofx.AudioEffect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentPlaybackPanelBinding
 import org.oxycblt.auxio.detail.DetailViewModel
+import org.oxycblt.auxio.home.HomeViewModel
+import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.playback.eq.EqualizerDialog
+import org.oxycblt.auxio.playback.gesture.GestureAction
+import org.oxycblt.auxio.playback.gesture.GestureSettings
+import org.oxycblt.auxio.playback.gesture.SwipeDirection
+import org.oxycblt.auxio.playback.lyrics.LyricsRepository
+import org.oxycblt.auxio.playback.lyrics.LyricsView
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.StyledSeekBar
@@ -50,11 +65,13 @@ import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
 import org.oxycblt.auxio.playback.ui.swiper.CarouselTransformer
 import org.oxycblt.auxio.playback.ui.swiper.CoverPagerAdapter
 import org.oxycblt.auxio.playback.ui.swiper.UserAwarePagerCallback
+import org.oxycblt.auxio.playback.waveform.WaveformRepository
+import org.oxycblt.auxio.stats.SongStats
+import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.dampen
 import org.oxycblt.auxio.util.recycler
-import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.smoothScrollByPageTo
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.MusicParent
@@ -75,9 +92,17 @@ class PlaybackPanelFragment :
     Toolbar.OnMenuItemClickListener,
     StyledSeekBar.Listener,
     StepperOverlay.Listener {
+    @Inject lateinit var gestureSettings: GestureSettings
     private val coverPagerAdapter = CoverPagerAdapter(this)
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
+    private val homeModel: HomeViewModel by activityViewModels()
+    @Inject lateinit var sleepTimer: SleepTimer
+    @Inject lateinit var lyricsRepository: LyricsRepository
+    @Inject lateinit var waveformRepository: WaveformRepository
+    private var lyricsView: LyricsView? = null
+    private var __lyricsJob: Job? = null
+    private var __waveformJob: Job? = null
     private val listModel: ListViewModel by activityViewModels()
     private val queueModel: QueueViewModel by viewModels()
     private var equalizerLauncher: ActivityResultLauncher<Intent>? = null
@@ -91,6 +116,7 @@ class PlaybackPanelFragment :
         savedInstanceState: Bundle?,
     ) {
         super.onBindingCreated(binding, savedInstanceState)
+        setupLyrics(binding)
 
         // AudioEffect expects you to use startActivityForResult with the panel intent. There is no
         // contract analogue for this intent, so the generic contract is used instead.
@@ -123,6 +149,8 @@ class PlaybackPanelFragment :
                     }
                     .also { it.attach() }
             setPageTransformer(CarouselTransformer())
+            // Swipes are handled by the cover overlay so every direction can be configured.
+            isUserInputEnabled = false
             recycler().apply {
                 // Make it possible to collapse the bottom sheet from the ViewPager's touch area.
                 isNestedScrollingEnabled = false
@@ -138,7 +166,11 @@ class PlaybackPanelFragment :
         // Set up fast seek overlay
         binding.playbackSong.apply {
             isSelected = true
-            setOnClickListener { navigateToCurrentSong() }
+            setOnClickListener { homeModel.requestSource(SourceTarget.PLAYING_SOURCE) }
+            setOnLongClickListener {
+                homeModel.requestSource(SourceTarget.LIBRARY)
+                true
+            }
         }
         binding.playbackArtist.apply {
             isSelected = true
@@ -176,6 +208,8 @@ class PlaybackPanelFragment :
         // --- VIEWMODEL SETUP --
         collectImmediately(playbackModel.song, ::updateSong)
         collectImmediately(playbackModel.parent, ::updateParent)
+        collectImmediately(playbackModel.song, homeModel.stats, ::updateRating)
+        collectImmediately(sleepTimer.remainingMs, ::updateSleep)
         collectImmediately(playbackModel.positionDs, ::updatePosition)
         collectImmediately(playbackModel.repeatMode, ::updateRepeat)
         collectImmediately(playbackModel.isPlaying, ::updatePlaying)
@@ -218,7 +252,67 @@ class PlaybackPanelFragment :
     //        }
     //    }
 
+    private fun setupLyrics(binding: FragmentPlaybackPanelBinding) {
+        val view = LyricsView(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
+        view.visibility = View.GONE
+        val params = ConstraintLayout.LayoutParams(0, 0)
+        val pagerId = binding.playbackPager.id
+        params.startToStart = pagerId
+        params.endToEnd = pagerId
+        params.topToTop = pagerId
+        params.bottomToBottom = pagerId
+        (binding.root as ConstraintLayout).addView(view, params)
+        lyricsView = view
+    }
+
+    private fun toggleLyrics() {
+        val view = lyricsView ?: return
+        view.visibility = if (view.isVisible) View.GONE else View.VISIBLE
+        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_lyrics)
+        button?.isChecked = view.isVisible
+        if (view.isVisible) loadLyrics(playbackModel.song.value)
+    }
+
+    private fun loadWaveform(song: Song) {
+        val seekBar = requireBinding().playbackSeekBar ?: return
+        __waveformJob?.cancel()
+        seekBar.setWaveform(null)
+        __waveformJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                seekBar.setWaveform(waveformRepository.get(song))
+            }
+    }
+
+    private fun loadLyrics(song: Song?) {
+        val view = lyricsView ?: return
+        __lyricsJob?.cancel()
+        if (song == null || !view.isVisible) return
+        view.setLyrics(null)
+        view.showMessage("…")
+        __lyricsJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                val lyrics = lyricsRepository.load(song)
+                if (lyrics != null) {
+                    view.showMessage(null)
+                    view.setLyrics(lyrics)
+                } else if (lyricsRepository.hasAllFilesAccess) {
+                    view.showMessage(getString(R.string.lbl_no_lyrics))
+                } else {
+                    view.showMessage(getString(R.string.lbl_no_lyrics_access)) {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + requireContext().packageName),
+                            ),
+                        )
+                    }
+                }
+            }
+    }
+
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
+        lyricsView = null
+        __lyricsJob?.cancel()
         equalizerLauncher = null
         binding.playbackRepeat.clearPendingIcon()
         binding.playbackSong.isSelected = false
@@ -230,23 +324,20 @@ class PlaybackPanelFragment :
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_lyrics) {
+            toggleLyrics()
+            return true
+        }
+        if (item.itemId == R.id.action_sleep) {
+            showSleepMenu()
+            return true
+        }
+        if (item.itemId == R.id.action_rate) {
+            showRatingMenu()
+            return true
+        }
         if (item.itemId == R.id.action_open_equalizer) {
-            // Launch the system equalizer app, if possible.
-            L.d("Launching equalizer")
-            val equalizerIntent =
-                Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-                    // Provide audio session ID so the equalizer can show options for this app
-                    // in particular.
-                    .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, playbackModel.currentAudioSessionId)
-                    // Signal music type so that the equalizer settings are appropriate for
-                    // music playback.
-                    .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-            try {
-                requireNotNull(equalizerLauncher) { "Equalizer panel launcher was not available" }
-                    .launch(equalizerIntent)
-            } catch (e: ActivityNotFoundException) {
-                requireContext().showToast(R.string.err_no_app)
-            }
+            EqualizerDialog().show(childFragmentManager, "equalizer")
             return true
         }
 
@@ -270,6 +361,55 @@ class PlaybackPanelFragment :
         binding.playbackArtist.text = song.artists.resolveNames(context)
         binding.playbackAlbum?.text = song.album.name.resolve(context)
         binding.playbackSeekBar?.durationDs = song.durationMs.msToDs()
+        loadLyrics(song)
+        loadWaveform(song)
+    }
+
+    private fun showSleepMenu() {
+        val anchor = requireBinding().playbackToolbar.findViewById<View>(R.id.action_sleep)
+        PopupMenu(requireContext(), anchor).apply {
+            if (sleepTimer.remainingMs.value != null) menu.add(0, 0, 0, R.string.lbl_sleep_cancel)
+            SLEEP_MINUTES.forEachIndexed { i, minutes ->
+                menu.add(0, minutes, i + 1, getString(R.string.fmt_sleep_minutes, minutes))
+            }
+            setOnMenuItemClickListener {
+                if (it.itemId == 0) sleepTimer.cancel() else sleepTimer.start(it.itemId)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun updateSleep(remainingMs: Long?) {
+        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_sleep) ?: return
+        button.isChecked = remainingMs != null
+        button.contentDescription =
+            if (remainingMs == null) getString(R.string.lbl_sleep_timer)
+            else getString(R.string.fmt_sleep_left, (remainingMs / 60_000) + 1)
+    }
+
+    private fun showRatingMenu() {
+        val song = playbackModel.song.value ?: return
+        val anchor = requireBinding().playbackToolbar.findViewById<View>(R.id.action_rate)
+        PopupMenu(requireContext(), anchor).apply {
+            menu.add(0, 0, 0, R.string.lbl_no_rating)
+            for (stars in 1..5) menu.add(0, stars, stars, "★".repeat(stars))
+            setOnMenuItemClickListener {
+                homeModel.rate(song, it.itemId)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun updateRating(song: Song?, stats: Map<String, SongStats>) {
+        val rating = song?.let { stats[it.statsKey()]?.rating } ?: 0
+        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_rate) ?: return
+        button.setIconResource(
+            if (rating > 0) R.drawable.ic_star_filled_24 else R.drawable.ic_star_24,
+        )
+        button.contentDescription =
+            if (rating > 0) "★".repeat(rating) else getString(R.string.desc_rate)
     }
 
     private fun updateParent(parent: MusicParent?) {
@@ -281,6 +421,7 @@ class PlaybackPanelFragment :
 
     private fun updatePosition(positionDs: Long) {
         requireBinding().playbackSeekBar?.positionDs = positionDs
+        lyricsView?.setPosition(positionDs * 100)
     }
 
     private fun updateRepeat(repeatMode: RepeatMode) {
@@ -391,10 +532,31 @@ class PlaybackPanelFragment :
         playbackModel.song.value?.let { detailModel.showAlbum(it.album) }
     }
 
+    override fun tap() = playbackModel.togglePlaying()
+
+    override fun swipe(direction: SwipeDirection) {
+        when (gestureSettings.actionFor(direction)) {
+            GestureAction.NONE -> {}
+            GestureAction.NEXT -> playbackModel.next()
+            GestureAction.PREVIOUS -> playbackModel.prev()
+            GestureAction.SEEK_FORWARD -> playbackModel.stepForward()
+            GestureAction.SEEK_BACKWARD -> playbackModel.stepBackwards()
+            GestureAction.PLAY_PAUSE -> playbackModel.togglePlaying()
+            GestureAction.SHUFFLE -> playbackModel.toggleShuffled()
+            GestureAction.REPEAT -> playbackModel.toggleRepeatMode()
+            GestureAction.OPEN_QUEUE -> playbackModel.openQueue()
+            GestureAction.CLOSE_PLAYER -> playbackModel.openMain()
+        }
+    }
+
     override fun seek(direction: Direction) {
         when (direction) {
             Direction.FORWARDS -> playbackModel.stepForward()
             Direction.BACKWARDS -> playbackModel.stepBackwards()
         }
+    }
+
+    private companion object {
+        val SLEEP_MINUTES = intArrayOf(5, 10, 15, 30, 45, 60, 90)
     }
 }

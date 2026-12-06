@@ -21,6 +21,7 @@ package org.oxycblt.auxio.playback.queue
 import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -28,8 +29,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.min
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentQueueBinding
 import org.oxycblt.auxio.list.EditClickListListener
+import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collectImmediately
@@ -45,7 +48,9 @@ import timber.log.Timber as L
 class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickListListener<Song> {
     private val queueModel: QueueViewModel by viewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
-    private val queueAdapter = QueueAdapter(this)
+    private val musicModel: MusicViewModel by activityViewModels()
+    private val queueAdapter = QueueAdapter(this, ::toggleSelect)
+    private var __selected: Set<Int> = setOf()
     private var touchHelper: ItemTouchHelper? = null
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentQueueBinding.inflate(inflater)
@@ -75,6 +80,25 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             )
         }
 
+        binding.queueSelectionAll.setOnClickListener {
+            val all = queueModel.queue.value.indices.toSet()
+            setSelection(if (__selected.size == all.size) setOf() else all)
+        }
+        binding.queueSelectionClose.setOnClickListener { setSelection(setOf()) }
+        binding.queueOpenQueues.setOnClickListener {
+            QueuesDialog().show(childFragmentManager, "queues")
+        }
+        binding.queueSelectionRemove.setOnClickListener {
+            __selected.sortedDescending().forEach { queueModel.removeQueueDataItem(it) }
+            setSelection(setOf())
+        }
+        binding.queueSelectionPlaylist.setOnClickListener {
+            val queue = queueModel.queue.value
+            if (__selected.size == queue.size) musicModel.createPlaylist(songs = queue)
+            else musicModel.addToPlaylist(__selected.sorted().map { queue[it] })
+            setSelection(setOf())
+        }
+
         // --- VIEWMODEL SETUP ----
         collectImmediately(
             queueModel.queue,
@@ -94,11 +118,31 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     override fun onClick(item: Song, viewHolder: RecyclerView.ViewHolder) {
+        if (__selected.isNotEmpty()) {
+            toggleSelect(viewHolder.bindingAdapterPosition)
+            return
+        }
         queueModel.goto(viewHolder.bindingAdapterPosition)
     }
 
     override fun onPickUp(viewHolder: RecyclerView.ViewHolder) {
         requireNotNull(touchHelper) { "ItemTouchHelper was not available" }.startDrag(viewHolder)
+    }
+
+    private fun toggleSelect(position: Int) {
+        if (position == RecyclerView.NO_POSITION) return
+        setSelection(if (position in __selected) __selected - position else __selected + position)
+    }
+
+    private fun setSelection(positions: Set<Int>) {
+        __selected = positions
+        queueAdapter.setSelection(positions)
+        val binding = requireBinding()
+        binding.queueSelectionBar.isVisible = positions.isNotEmpty()
+        binding.queueSelectionCount.text = getString(R.string.fmt_selected, positions.size)
+        val everything = positions.size == queueModel.queue.value.size
+        binding.queueSelectionPlaylist.text =
+            getString(if (everything) R.string.lbl_save_queue else R.string.lbl_playlist_add)
     }
 
     private fun updateDivider() {
@@ -112,6 +156,8 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         val binding = requireBinding()
 
         val instructions = queueModel.queueInstructions.consume()
+        // Positions shift when the queue is edited
+        if (instructions != null && __selected.isNotEmpty()) setSelection(setOf())
         queueAdapter.update(queue, instructions)
         queueAdapter.setPosition(index, isPlaying, instructions == null)
 

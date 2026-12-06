@@ -34,6 +34,7 @@ import org.oxycblt.musikr.covers.embedded.CoverIdentifier
 import org.oxycblt.musikr.covers.embedded.EmbeddedCovers
 import org.oxycblt.musikr.covers.fs.FSCovers
 import org.oxycblt.musikr.covers.fs.MutableFSCovers
+import org.oxycblt.musikr.covers.override.OverrideCovers
 import org.oxycblt.musikr.covers.stored.Compress
 import org.oxycblt.musikr.covers.stored.CoverStorage
 import org.oxycblt.musikr.covers.stored.MutableStoredCovers
@@ -64,7 +65,12 @@ class SettingCoversImpl @Inject constructor(private val imageSettings: ImageSett
         val revisionedTranscoding = RevisionedTranscoding(revision, transcoding)
         val storedCovers =
             MutableStoredCovers(
-                EmbeddedCovers(CoverIdentifier.md5()),
+                OverrideCovers(
+                    context.selectedCoversDir(),
+                    context.fetchedCoversDir(),
+                    EmbeddedCovers(CoverIdentifier.md5()),
+                    CoverIdentifier.md5(),
+                ),
                 coverStorage,
                 revisionedTranscoding,
             )
@@ -74,3 +80,9 @@ class SettingCoversImpl @Inject constructor(private val imageSettings: ImageSett
 }
 
 private fun Context.coversDir() = filesDir.resolve("covers").apply { mkdirs() }
+
+fun Context.selectedCoversDir() = filesDir.resolve("override_covers/selected").apply { mkdirs() }
+
+fun Context.fetchedCoversDir() = filesDir.resolve("override_covers/fetched").apply { mkdirs() }
+
+fun Context.playlistCoversDir() = filesDir.resolve("playlist_covers").apply { mkdirs() }

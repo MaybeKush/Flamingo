@@ -47,6 +47,23 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     init {
         binding.seekBarSlider.addOnSliderTouchListener(this)
         binding.seekBarSlider.addOnChangeListener(this)
+        binding.seekBarWaveform.onScrubStart = { isActivated = true }
+        binding.seekBarWaveform.onScrub = { fraction ->
+            updatePositionLabel((fraction * durationDs).toLong())
+        }
+        binding.seekBarWaveform.onScrubEnd = { fraction ->
+            isActivated = false
+            val ds = (fraction * durationDs).toLong()
+            binding.seekBarSlider.value = ds.toFloat().coerceIn(0f, binding.seekBarSlider.valueTo)
+            listener?.onSeekConfirmed(ds)
+        }
+    }
+
+    /** Swaps the wavy slider for a waveform when peaks are available. */
+    fun setWaveform(peaks: FloatArray?) {
+        binding.seekBarWaveform.peaks = peaks
+        binding.seekBarWaveform.visibility = if (peaks != null) VISIBLE else GONE
+        binding.seekBarSlider.visibility = if (peaks != null) INVISIBLE else VISIBLE
     }
 
     /** Enables/disables wavy active-track rendering to match playback state. */
@@ -72,6 +89,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // to jump around).
             if (from <= durationDs && !isActivated) {
                 binding.seekBarSlider.value = from.toFloat()
+                binding.seekBarWaveform.progress = from.toFloat() / durationDs.coerceAtLeast(1)
                 // We would want to keep this in the listener, but the listener only fires when
                 // a value changes completely, and sometimes that does not happen with this view.
                 updatePositionLabel(from)

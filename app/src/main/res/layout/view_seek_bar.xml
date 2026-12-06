@@ -18,6 +18,16 @@
         android:valueFrom="0"
         android:valueTo="1" />
 
+    <org.oxycblt.auxio.playback.ui.WaveformView
+        android:id="@+id/seek_bar_waveform"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginStart="@dimen/spacing_medium"
+        android:layout_marginTop="@dimen/spacing_small"
+        android:layout_marginEnd="@dimen/spacing_medium"
+        android:layout_marginBottom="@dimen/spacing_large"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/seek_bar_position"
         android:layout_width="wrap_content"

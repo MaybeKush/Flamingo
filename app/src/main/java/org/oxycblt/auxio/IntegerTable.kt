@@ -109,6 +109,14 @@ object IntegerTable {
     const val SORT_BY_TRACK = 0xA117
     /** Sort.Mode.ByDateAdded */
     const val SORT_BY_DATE_ADDED = 0xA118
+    /** Sort.Mode.ByRating */
+    const val SORT_BY_RATING = 0xA130
+    /** Sort.Mode.ByPlayCount */
+    const val SORT_BY_PLAY_COUNT = 0xA131
+    /** Sort.Mode.ByLastPlayed */
+    const val SORT_BY_LAST_PLAYED = 0xA132
+    /** Sort.Mode.ByDateModified */
+    const val SORT_BY_DATE_MODIFIED = 0xA133
     /** ReplayGainMode.Off (No longer used but still reserved) */
     const val REPLAY_GAIN_MODE_OFF = 0xA110
     /** ReplayGainMode.Track */

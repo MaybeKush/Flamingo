@@ -36,6 +36,9 @@ import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.recycler.AlbumViewHolder
 import org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
+import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.list.recycler.PinchZoomListener
+import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -63,6 +66,9 @@ class AlbumListFragment :
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val albumAdapter = AlbumAdapter(this)
+    private val albumZoom by lazy {
+        ZoomController(requireContext(), "list_zoom_albums") { albumAdapter.zoom = it }
+    }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentHomeListBinding.inflate(inflater)
@@ -75,7 +81,9 @@ class AlbumListFragment :
             adapter = albumAdapter
             popupProvider = this@AlbumListFragment
             listener = this@AlbumListFragment
+            addOnItemTouchListener(PinchZoomListener(context) { albumZoom.step(it) })
         }
+        albumAdapter.zoom = albumZoom.level
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_album_48)
@@ -151,6 +159,8 @@ class AlbumListFragment :
         homeModel.setFastScrolling(isFastScrolling)
     }
 
+    override fun displayedItems(): List<Music> = homeModel.albumList.value
+
     override fun onRealClick(item: Album) {
         detailModel.showAlbum(item)
     }
@@ -189,12 +199,17 @@ class AlbumListFragment :
      */
     private class AlbumAdapter(private val listener: SelectableListListener<Album>) :
         SelectionIndicatorAdapter<Album, AlbumViewHolder>(AlbumViewHolder.DIFF_CALLBACK) {
+        var zoom = ListZoom.DEFAULT
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             AlbumViewHolder.from(parent)
 
         override fun onBindViewHolder(holder: AlbumViewHolder, position: Int) {
-            holder.bind(getItem(position), listener)
+            holder.bind(getItem(position), listener, zoom)
         }
     }
 }

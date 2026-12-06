@@ -15,6 +15,21 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_filter"
+        android:title="@string/lbl_filter_songs"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_recently_added"
+        android:title="@string/lbl_recently_added"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_most_played"
+        android:title="@string/lbl_most_played"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_settings"
         android:title="@string/set_root_title"
         app:showAsAction="never" />

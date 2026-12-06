@@ -38,5 +38,27 @@ internal object TagLibJNI {
         return tag
     }
 
+    fun open(name: String, fis: FileInputStream): MetadataResult {
+        val inputStream = NativeInputStream(name, fis)
+        val tag = openNative(inputStream)
+        inputStream.close()
+        return tag
+    }
+
     private external fun openNative(inputStream: NativeInputStream): MetadataResult
+
+    /**
+     * Writes tags in place. Takes ownership of the fd (native fdopen closes it). Empty value
+     * removes the tag.
+     */
+    fun write(fd: Int, tags: Map<String, String>): Boolean =
+        writeNative(fd, tags.keys.toTypedArray(), tags.values.toTypedArray())
+
+    /** Replaces the front cover in place. Takes ownership of the fd. */
+    fun writePicture(fd: Int, data: ByteArray, mime: String): Boolean =
+        writePictureNative(fd, data, mime)
+
+    private external fun writePictureNative(fd: Int, data: ByteArray, mime: String): Boolean
+
+    private external fun writeNative(fd: Int, keys: Array<String>, values: Array<String>): Boolean
 }

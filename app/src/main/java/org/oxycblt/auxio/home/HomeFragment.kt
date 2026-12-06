@@ -52,6 +52,7 @@ import org.oxycblt.auxio.home.tabs.Tab
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.SelectionFragment
 import org.oxycblt.auxio.list.menu.Menu
+import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
@@ -167,6 +168,8 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         collect(homeModel.recreateTabs.flow, ::handleRecreate)
         collect(homeModel.chooseMusicLocations.flow, ::handleChooseFolders)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
+        collectImmediately(homeModel.tabRequest, ::handleTabRequest)
+        collectImmediately(homeModel.actionRequest, ::handleActionRequest)
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
         collectImmediately(listModel.selected, ::updateSelection)
@@ -187,7 +190,17 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             return true
         }
 
-        return when (item.itemId) {
+        return runAction(item.itemId)
+    }
+
+    private fun handleActionRequest(id: Int) {
+        if (id == 0) return
+        homeModel.consumeAction()
+        runAction(id)
+    }
+
+    private fun runAction(id: Int): Boolean {
+        return when (id) {
             // Handle main actions (Search, Settings, About)
             R.id.action_search -> {
                 L.d("Navigating to search")
@@ -202,6 +215,19 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             R.id.action_about -> {
                 L.d("Navigating to about")
                 homeModel.showAbout()
+                true
+            }
+
+            R.id.action_filter -> {
+                SongFilterDialog().show(childFragmentManager, "song_filter")
+                true
+            }
+            R.id.action_recently_added -> {
+                showSongsSorted(Sort.Mode.ByDateAdded)
+                true
+            }
+            R.id.action_most_played -> {
+                showSongsSorted(Sort.Mode.ByPlayCount)
                 true
             }
 
@@ -268,6 +294,19 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 MusicType.GENRES -> R.id.home_genre_recycler
                 MusicType.PLAYLISTS -> R.id.home_playlist_recycler
             }
+    }
+
+    private fun handleTabRequest(type: MusicType?) {
+        if (type == null) return
+        val position = homeModel.currentTabTypes.indexOf(type)
+        if (position >= 0) requireBinding().homePager.currentItem = position
+        homeModel.consumeTabRequest()
+    }
+
+    private fun showSongsSorted(mode: Sort.Mode) {
+        homeModel.applySongSort(Sort(mode, Sort.Direction.DESCENDING))
+        val position = homeModel.currentTabTypes.indexOf(MusicType.SONGS)
+        if (position >= 0) requireBinding().homePager.currentItem = position
     }
 
     private fun handleRecreate(recreate: Unit?) {
@@ -455,6 +494,8 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
 
     private fun updateSelection(selected: List<Music>) {
         val binding = requireBinding()
+        // The top bar only exists while selecting
+        binding.homeToolbar.isVisible = selected.isNotEmpty()
         if (selected.isNotEmpty()) {
             binding.homeSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
             if (binding.homeToolbar.setVisible(R.id.home_selection_toolbar)) {

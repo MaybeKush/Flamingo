@@ -20,9 +20,12 @@ package org.oxycblt.auxio.list.sort
 
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.stats.SortStats
+import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
+import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
 
@@ -358,6 +361,12 @@ data class Sort(val mode: Mode, val direction: Direction) {
             override val intCode = IntegerTable.SORT_BY_DATE_ADDED
             override val stringRes = R.string.lbl_date_added
 
+            override fun sortArtists(artists: MutableList<Artist>, direction: Direction) =
+                artists.sortByStat(direction, { it.songs }, Collection<Song>::latestAdded)
+
+            override fun sortGenres(genres: MutableList<Genre>, direction: Direction) =
+                genres.sortByStat(direction, { it.songs }, Collection<Song>::latestAdded)
+
             override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
                 songs.sortBy { it.name }
                 when (direction) {
@@ -375,6 +384,102 @@ data class Sort(val mode: Mode, val direction: Direction) {
             }
         }
 
+        data object ByRating : Mode {
+            override val intCode = IntegerTable.SORT_BY_RATING
+            override val stringRes = R.string.lbl_rating
+
+            override fun sortAlbums(albums: MutableList<Album>, direction: Direction) =
+                albums.sortByStat(direction, { it.songs }, Collection<Song>::averageRating)
+
+            override fun sortArtists(artists: MutableList<Artist>, direction: Direction) =
+                artists.sortByStat(direction, { it.songs }, Collection<Song>::averageRating)
+
+            override fun sortGenres(genres: MutableList<Genre>, direction: Direction) =
+                genres.sortByStat(direction, { it.songs }, Collection<Song>::averageRating)
+
+            override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
+                playlists.sortByStat(direction, { it.songs }, Collection<Song>::averageRating)
+
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
+                songs.sortBy { it.name }
+                when (direction) {
+                    Direction.ASCENDING ->
+                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.rating ?: 0 }
+                    Direction.DESCENDING ->
+                        songs.sortByDescending { SortStats.snapshot[it.statsKey()]?.rating ?: 0 }
+                }
+            }
+        }
+
+        data object ByPlayCount : Mode {
+            override val intCode = IntegerTable.SORT_BY_PLAY_COUNT
+            override val stringRes = R.string.lbl_play_count
+
+            override fun sortAlbums(albums: MutableList<Album>, direction: Direction) =
+                albums.sortByStat(direction, { it.songs }, Collection<Song>::totalPlays)
+
+            override fun sortArtists(artists: MutableList<Artist>, direction: Direction) =
+                artists.sortByStat(direction, { it.songs }, Collection<Song>::totalPlays)
+
+            override fun sortGenres(genres: MutableList<Genre>, direction: Direction) =
+                genres.sortByStat(direction, { it.songs }, Collection<Song>::totalPlays)
+
+            override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
+                playlists.sortByStat(direction, { it.songs }, Collection<Song>::totalPlays)
+
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
+                songs.sortBy { it.name }
+                when (direction) {
+                    Direction.ASCENDING ->
+                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.playCount ?: 0 }
+                    Direction.DESCENDING ->
+                        songs.sortByDescending { SortStats.snapshot[it.statsKey()]?.playCount ?: 0 }
+                }
+            }
+        }
+
+        data object ByLastPlayed : Mode {
+            override val intCode = IntegerTable.SORT_BY_LAST_PLAYED
+            override val stringRes = R.string.lbl_last_played
+
+            override fun sortAlbums(albums: MutableList<Album>, direction: Direction) =
+                albums.sortByStat(direction, { it.songs }, Collection<Song>::latestPlay)
+
+            override fun sortArtists(artists: MutableList<Artist>, direction: Direction) =
+                artists.sortByStat(direction, { it.songs }, Collection<Song>::latestPlay)
+
+            override fun sortGenres(genres: MutableList<Genre>, direction: Direction) =
+                genres.sortByStat(direction, { it.songs }, Collection<Song>::latestPlay)
+
+            override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
+                playlists.sortByStat(direction, { it.songs }, Collection<Song>::latestPlay)
+
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
+                songs.sortBy { it.name }
+                when (direction) {
+                    Direction.ASCENDING ->
+                        songs.sortBy { SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L }
+                    Direction.DESCENDING ->
+                        songs.sortByDescending {
+                            SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L
+                        }
+                }
+            }
+        }
+
+        data object ByDateModified : Mode {
+            override val intCode = IntegerTable.SORT_BY_DATE_MODIFIED
+            override val stringRes = R.string.lbl_date_modified
+
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) {
+                songs.sortBy { it.name }
+                when (direction) {
+                    Direction.ASCENDING -> songs.sortBy { it.modifiedMs }
+                    Direction.DESCENDING -> songs.sortByDescending { it.modifiedMs }
+                }
+            }
+        }
+
         companion object {
             fun fromIntCode(intCode: Int): Mode? =
                 when (intCode) {
@@ -387,6 +492,10 @@ data class Sort(val mode: Mode, val direction: Direction) {
                     ByDisc.intCode -> ByDisc
                     ByTrack.intCode -> ByTrack
                     ByDateAdded.intCode -> ByDateAdded
+                    ByRating.intCode -> ByRating
+                    ByPlayCount.intCode -> ByPlayCount
+                    ByLastPlayed.intCode -> ByLastPlayed
+                    ByDateModified.intCode -> ByDateModified
                     else -> null
                 }
         }
@@ -414,5 +523,34 @@ data class Sort(val mode: Mode, val direction: Direction) {
             val mode = Mode.fromIntCode(intCode.shr(1)) ?: return null
             return Sort(mode, direction)
         }
+    }
+}
+
+private fun Collection<Song>.averageRating(): Double {
+    val rated = mapNotNull { SortStats.snapshot[it.statsKey()]?.rating?.takeIf { r -> r > 0 } }
+    return if (rated.isEmpty()) 0.0 else rated.average()
+}
+
+private fun Collection<Song>.totalPlays(): Double = sumOf {
+    SortStats.snapshot[it.statsKey()]?.playCount ?: 0
+}
+    .toDouble()
+
+private fun Collection<Song>.latestPlay(): Double =
+    (maxOfOrNull { SortStats.snapshot[it.statsKey()]?.lastPlayedMs ?: 0L } ?: 0L).toDouble()
+
+private fun Collection<Song>.latestAdded(): Double = (maxOfOrNull { it.addedMs } ?: 0L).toDouble()
+
+// Stat is computed once per item, not once per comparison
+private fun <T : Music> MutableList<T>.sortByStat(
+    direction: Sort.Direction,
+    songsOf: (T) -> Collection<Song>,
+    stat: (Collection<Song>) -> Double,
+) {
+    val stats: Map<T, Double> = associateWith { stat(songsOf(it)) }
+    sortBy { it.name }
+    when (direction) {
+        Sort.Direction.ASCENDING -> sortBy { stats[it] }
+        Sort.Direction.DESCENDING -> sortByDescending { stats[it] }
     }
 }

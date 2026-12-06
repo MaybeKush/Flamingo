@@ -25,6 +25,11 @@
 #include "util.h"
 
 #include "taglib/fileref.h"
+#include "taglib/tfilestream.h"
+#include "taglib/tpropertymap.h"
+#include "taglib/tvariant.h"
+#include "taglib/tbytevector.h"
+#include "taglib/tstringlist.h"
 #include "taglib/flacfile.h"
 #include "taglib/mp4file.h"
 #include "taglib/mp4properties.h"
@@ -319,5 +324,68 @@ Java_org_oxycblt_musikr_metadata_TagLibJNI_openNative(JNIEnv *env,
         LOGE("Unable to parse metadata in %s: %s", name.c_str(), e.what());
         delete overriddenFile;
         return metadataResultProviderFailed(env);
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_oxycblt_musikr_metadata_TagLibJNI_writeNative(JNIEnv *env,
+        jobject /* this */,
+        jint fd,
+        jobjectArray keys,
+        jobjectArray values) {
+    try {
+        TagLib::FileStream stream {static_cast<int>(fd), false};
+        if (!stream.isOpen() || stream.readOnly()) return JNI_FALSE;
+        TagLib::FileRef fileRef {&stream, false};
+        if (fileRef.isNull()) return JNI_FALSE;
+        TagLib::PropertyMap props = fileRef.file()->properties();
+        jsize count = env->GetArrayLength(keys);
+        for (jsize i = 0; i < count; i++) {
+            jstring jKey = static_cast<jstring>(env->GetObjectArrayElement(keys, i));
+            jstring jValue = static_cast<jstring>(env->GetObjectArrayElement(values, i));
+            const char *key = env->GetStringUTFChars(jKey, nullptr);
+            const char *value = env->GetStringUTFChars(jValue, nullptr);
+            TagLib::String tKey {key, TagLib::String::UTF8};
+            if (value[0] == 0) props.erase(tKey);
+            else props.replace(tKey, TagLib::StringList {TagLib::String {value, TagLib::String::UTF8}});
+            env->ReleaseStringUTFChars(jKey, key);
+            env->ReleaseStringUTFChars(jValue, value);
+        }
+        fileRef.file()->setProperties(props);
+        return fileRef.file()->save() ? JNI_TRUE : JNI_FALSE;
+    } catch (std::exception &e) {
+        LOGE("Unable to write tags: %s", e.what());
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_oxycblt_musikr_metadata_TagLibJNI_writePictureNative(JNIEnv *env,
+        jobject /* this */,
+        jint fd,
+        jbyteArray data,
+        jstring mime) {
+    try {
+        TagLib::FileStream stream {static_cast<int>(fd), false};
+        if (!stream.isOpen() || stream.readOnly()) return JNI_FALSE;
+        TagLib::FileRef fileRef {&stream, false};
+        if (fileRef.isNull()) return JNI_FALSE;
+        jsize length = env->GetArrayLength(data);
+        jbyte *bytes = env->GetByteArrayElements(data, nullptr);
+        TagLib::ByteVector picture {reinterpret_cast<const char *>(bytes), static_cast<unsigned int>(length)};
+        env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+        const char *mimeChars = env->GetStringUTFChars(mime, nullptr);
+        TagLib::VariantMap map;
+        map["data"] = picture;
+        map["pictureType"] = TagLib::String {"Front Cover"};
+        map["mimeType"] = TagLib::String {mimeChars, TagLib::String::UTF8};
+        map["description"] = TagLib::String {""};
+        env->ReleaseStringUTFChars(mime, mimeChars);
+        bool set = fileRef.file()->setComplexProperties("PICTURE", {map});
+        if (!set) return JNI_FALSE;
+        return fileRef.file()->save() ? JNI_TRUE : JNI_FALSE;
+    } catch (std::exception &e) {
+        LOGE("Unable to write picture: %s", e.what());
+        return JNI_FALSE;
     }
 }

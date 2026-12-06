@@ -12,6 +12,11 @@
         android:title="@string/lbl_shuffle"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_locate"
+        android:icon="@drawable/ic_locate_24"
+        android:title="@string/desc_locate"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/placeholder"
         android:title=""
         app:showAsAction="never" />

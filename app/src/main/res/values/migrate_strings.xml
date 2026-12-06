@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_key_import_playlists" translatable="false">custom_import_playlists</string>
+    <string name="set_key_import_covers" translatable="false">custom_import_covers</string>
+    <string name="set_key_backup_create" translatable="false">custom_backup_create</string>
+    <string name="set_key_backup_restore" translatable="false">custom_backup_restore</string>
+
+    <string name="set_migrate">Poweramp import and backup</string>
+    <string name="set_import_playlists">Import Poweramp playlists</string>
+    <string name="set_import_playlists_desc">Pick the exported .m3u8 files. Ratings come along.</string>
+    <string name="set_import_covers">Import Poweramp covers</string>
+    <string name="set_import_covers_desc">Pick the .poweramp-backup file. Rescans your library afterwards.</string>
+    <string name="set_backup_create">Create backup</string>
+    <string name="set_backup_create_desc">Playlists, ratings, settings and playlist covers</string>
+    <string name="set_backup_restore">Restore backup</string>
+    <string name="set_backup_restore_desc">Merges into the current library, existing playlists are kept</string>
+</resources>

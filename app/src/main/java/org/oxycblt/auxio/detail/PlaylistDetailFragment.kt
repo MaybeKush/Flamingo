@@ -74,6 +74,8 @@ class PlaylistDetailFragment :
 
     override fun getDetailListAdapter() = playlistListAdapter
 
+    override fun getLocateItems(): List<Item> = detailModel.playlistSongList.value
+
     override fun getToolbarParent() = detailModel.currentPlaylist.value
 
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
@@ -130,6 +132,17 @@ class PlaylistDetailFragment :
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         if (super.onMenuItemClick(item)) {
+            return true
+        }
+
+        if (item.itemId == R.id.action_dedupe) {
+            val removed = detailModel.removePlaylistDuplicates()
+            android.widget.Toast.makeText(
+                    requireContext(),
+                    getString(R.string.fmt_duplicates_removed, removed),
+                    android.widget.Toast.LENGTH_SHORT,
+                )
+                .show()
             return true
         }
 
@@ -407,6 +420,9 @@ class PlaylistDetailFragment :
         playlistListAdapter.setPlaying(
             song.takeIf { parent == detailModel.currentPlaylist.value },
             isPlaying,
+        )
+        playlistListAdapter.setSecondary(
+            song.takeIf { parent != detailModel.currentPlaylist.value },
         )
     }
 

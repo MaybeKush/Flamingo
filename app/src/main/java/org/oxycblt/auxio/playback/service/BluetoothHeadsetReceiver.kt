@@ -22,24 +22,34 @@ import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.view.KeyEvent
+import androidx.preference.PreferenceManager
+import org.oxycblt.auxio.R
 
 /**
- * A [BroadcastReceiver] that starts music playback when a bluetooth headset is connected.
+ * A [BroadcastReceiver] that resumes music when a bluetooth headset connects, if headset autoplay
+ * is on. Needs the BLUETOOTH_CONNECT permission on Android 12+.
  *
  * @author seijikun, OxygenCobalt
  */
 class BluetoothHeadsetReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED) {
-            val newState =
-                intent.getIntExtra(
-                    BluetoothProfile.EXTRA_STATE,
-                    BluetoothProfile.STATE_DISCONNECTED,
-                )
-            if (newState == BluetoothProfile.STATE_CONNECTED) {
-                // TODO: Initialize the service (Permission workflow must be figured out)
-                //  Perhaps move this to the internal receivers?
-            }
-        }
+        if (intent.action != android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED) return
+        val newState =
+            intent.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED)
+        if (newState != BluetoothProfile.STATE_CONNECTED) return
+        val enabled =
+            PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(context.getString(R.string.set_key_headset_autoplay), false)
+        if (!enabled) return
+        // Same path a headset button takes, so the system wakes the media session for us
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY),
+        )
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY),
+        )
     }
 }
