@@ -19,13 +19,19 @@
 package org.oxycblt.auxio
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.databinding.ActivityMainBinding
@@ -53,6 +59,9 @@ import timber.log.Timber as L
 class MainActivity : AppCompatActivity() {
     private val playbackModel: PlaybackViewModel by viewModels()
     @Inject lateinit var uiSettings: UISettings
+    private var __swallowingTouch = false
+    private var __firstFrameDrawn = false
+    private var __waitingForFrame = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,7 +75,30 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (__firstFrameDrawn) startPlayback() else startPlaybackAfterFirstFrame()
+    }
 
+    // Service builds the player and session on the main thread, don't let it delay the first frame
+    private fun startPlaybackAfterFirstFrame() {
+        if (__waitingForFrame) return
+        __waitingForFrame = true
+        val decor: View = window.decorView
+        decor.viewTreeObserver.addOnDrawListener(
+            object : ViewTreeObserver.OnDrawListener {
+                override fun onDraw() {
+                    decor.post {
+                        decor.viewTreeObserver.removeOnDrawListener(this)
+                        __firstFrameDrawn = true
+                        // Skip if we got backgrounded meanwhile, the next resume starts it
+                        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                            startPlayback()
+                    }
+                }
+            },
+        )
+    }
+
+    private fun startPlayback() {
         startService(
             Intent(this, AuxioService::class.java)
                 .setAction(AuxioService.ACTION_START)
@@ -77,6 +109,34 @@ class MainActivity : AppCompatActivity() {
             // No intent action to do, just restore the previously saved state.
             playbackModel.playDeferred(DeferredPlayback.RestoreState(false))
         }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) __swallowingTouch = inDeadSpace(event)
+        if (!__swallowingTouch) return super.dispatchTouchEvent(event)
+        // The whole gesture is dropped, so back swipes can't click anything near the edges
+        if (
+            event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        )
+            __swallowingTouch = false
+        return true
+    }
+
+    private fun inDeadSpace(event: MotionEvent): Boolean {
+        val sizePx: Float = uiSettings.edgeDeadSpaceDp * resources.displayMetrics.density
+        if (sizePx <= 0f || !usesGestureNavigation()) return false
+        val decor: View = window.decorView
+        return event.x < sizePx || event.x > decor.width - sizePx || event.y > decor.height - sizePx
+    }
+
+    private fun usesGestureNavigation(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        // Gesture nav has side gesture zones, button nav has none
+        val root: WindowInsetsCompat =
+            ViewCompat.getRootWindowInsets(window.decorView) ?: return false
+        val gestures = root.getInsets(WindowInsetsCompat.Type.systemGestures())
+        return gestures.left > 0 || gestures.right > 0
     }
 
     override fun onNewIntent(intent: Intent) {

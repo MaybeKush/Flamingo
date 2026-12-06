@@ -67,6 +67,8 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
             R.id.song_extra,
             R.id.song_menu,
         )
+    private var __styledZoom = Int.MIN_VALUE
+    private var __styledMenu: Boolean? = null
 
     /**
      * Bind new data to this instance.
@@ -89,27 +91,33 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
 
     private fun applyZoom(song: Song, zoom: Int, stats: SongStats?, showMenu: Boolean) {
         val context = binding.context
-        layout.fit(zoom)
         val grid = ListZoom.isGrid(zoom)
-        if (!grid) {
-            val coverPx =
-                (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
-            binding.songAlbumCover.layoutParams =
-                binding.songAlbumCover.layoutParams.apply {
-                    width = coverPx
-                    height = coverPx
-                }
-        }
-        binding.songMenu.isVisible = showMenu && !grid
-        binding.songInfo.isVisible = ListZoom.showInfo(zoom)
         val detailed = ListZoom.isDetailed(zoom)
-        binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
-        binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
-        binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+        // Everything here only depends on zoom, skip the view churn when rebinding at the same one
+        if (zoom != __styledZoom || showMenu != __styledMenu) {
+            layout.fit(zoom)
+            if (!grid) {
+                val coverPx =
+                    (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
+                val params = binding.songAlbumCover.layoutParams
+                if (params.width != coverPx || params.height != coverPx) {
+                    params.width = coverPx
+                    params.height = coverPx
+                    binding.songAlbumCover.layoutParams = params
+                }
+            }
+            binding.songMenu.isVisible = showMenu && !grid
+            binding.songInfo.isVisible = ListZoom.showInfo(zoom)
+            binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
+            binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
+            binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+            binding.songExtra.isVisible = detailed
+            __styledZoom = zoom
+            __styledMenu = showMenu
+        }
         val artists = song.artists.resolveNames(context)
         binding.songInfo.text =
             if (detailed) "$artists - ${song.album.name.resolve(context)}" else artists
-        binding.songExtra.isVisible = detailed
         if (detailed) {
             val ext = song.path.name?.substringAfterLast('.', "") ?: ""
             val parts = mutableListOf<String>()

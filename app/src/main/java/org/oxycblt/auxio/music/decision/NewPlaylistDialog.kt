@@ -69,15 +69,7 @@ class NewPlaylistDialog : ViewBindingMaterialDialogFragment<DialogPlaylistNameBi
                         else -> throw IllegalStateException()
                     }
                 // TODO: Navigate to playlist if there are songs in it
-                val model: MusicViewModel = musicModel
-                val activity = requireActivity()
-                if (pendingPlaylist.reason == PlaylistDecision.New.Reason.IMPORT) {
-                    model.createPlaylist(name, pendingPlaylist.songs, pendingPlaylist.reason)
-                } else {
-                    AddOrderPrompt(activity).show(pendingPlaylist.songs) {
-                        model.createPlaylist(name, it, pendingPlaylist.reason)
-                    }
-                }
+                musicModel.createPlaylist(name, pendingPlaylist.songs, pendingPlaylist.reason)
                 findNavController().apply {
                     navigateUp()
                     // Do an additional navigation away from the playlist addition dialog, if

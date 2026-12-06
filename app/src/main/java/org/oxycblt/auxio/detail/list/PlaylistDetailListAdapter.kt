@@ -186,10 +186,11 @@ private class EditHeaderViewHolder private constructor(private val binding: Item
             isFocusable = !editing
             jumpDrawablesToCurrentState()
         }
+        // Sorting also works outside editing, it saves straight away
         binding.headerSort.apply {
-            isVisible = editing
-            isClickable = editing
-            isFocusable = editing
+            isVisible = true
+            isClickable = true
+            isFocusable = true
             jumpDrawablesToCurrentState()
         }
     }

@@ -3,8 +3,8 @@
     android:shape="rectangle"
     android:tint="?attr/colorSecondary">
 
-    <corners android:radius="8dp" />
+    <corners android:radius="6dp" />
     <size
-        android:width="4dp" />
+        android:width="12dp" />
     <solid android:color="@android:color/white" />
 </shape>

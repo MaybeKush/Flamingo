@@ -117,6 +117,8 @@ object IntegerTable {
     const val SORT_BY_LAST_PLAYED = 0xA132
     /** Sort.Mode.ByDateModified */
     const val SORT_BY_DATE_MODIFIED = 0xA133
+    /** Sort.Mode.ByShuffle */
+    const val SORT_BY_SHUFFLE = 0xA134
     /** ReplayGainMode.Off (No longer used but still reserved) */
     const val REPLAY_GAIN_MODE_OFF = 0xA110
     /** ReplayGainMode.Track */

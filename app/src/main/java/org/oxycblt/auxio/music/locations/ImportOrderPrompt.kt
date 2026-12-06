@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Auxio Project
- * AddOrderPrompt.kt is part of Auxio.
+ * ImportOrderPrompt.kt is part of Auxio.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,9 +16,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
  
-package org.oxycblt.auxio.music.decision
+package org.oxycblt.auxio.music.locations
 
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -27,11 +28,11 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.list.sort.ShuffleSeed
 import org.oxycblt.auxio.list.sort.Sort
-import org.oxycblt.musikr.Song
 
-/** Asks in what order songs should be added to a playlist, then hands back the sorted list. */
-class AddOrderPrompt(private val context: Context) {
+/** Asks in what order songs added to the library should show up, hands back the [Sort] picked. */
+class ImportOrderPrompt(private val context: Context) {
     private val modes: List<Sort.Mode> =
         listOf(
             Sort.Mode.ByDateAdded,
@@ -45,27 +46,16 @@ class AddOrderPrompt(private val context: Context) {
             Sort.Mode.ByRating,
             Sort.Mode.ByPlayCount,
             Sort.Mode.ByLastPlayed,
+            Sort.Mode.ByShuffle,
         )
 
-    fun show(songs: List<Song>, onChosen: (List<Song>) -> Unit) {
-        // Nothing to order
-        if (songs.size < 2) {
-            onChosen(songs)
-            return
-        }
+    fun show(onChosen: (Sort) -> Unit) {
         val density: Float = context.resources.displayMetrics.density
         val pad: Int = (20 * density).toInt()
 
         val group = RadioGroup(context)
-        val keepId: Int = android.view.View.generateViewId()
-        group.addView(
-            MaterialRadioButton(context).apply {
-                id = keepId
-                text = context.getString(R.string.lbl_order_keep)
-            },
-        )
         val modeIds: List<Int> = modes.map { mode ->
-            val id: Int = android.view.View.generateViewId()
+            val id: Int = View.generateViewId()
             group.addView(
                 MaterialRadioButton(context).apply {
                     this.id = id
@@ -96,19 +86,14 @@ class AddOrderPrompt(private val context: Context) {
 
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.lbl_order_title)
+            .setMessage(R.string.lbl_order_hint)
             .setView(scroll)
             .setPositiveButton(R.string.lbl_ok) { _, _ ->
-                val checked: Int = group.checkedRadioButtonId
-                val index: Int = modeIds.indexOf(checked)
+                val mode: Sort.Mode = modes[modeIds.indexOf(group.checkedRadioButtonId)]
                 val direction: Sort.Direction =
                     if (reverse.isChecked) Sort.Direction.DESCENDING else Sort.Direction.ASCENDING
-                onChosen(
-                    when {
-                        index == -1 && reverse.isChecked -> songs.reversed()
-                        index == -1 -> songs
-                        else -> Sort(modes[index], direction).songs(songs)
-                    },
-                )
+                if (mode == Sort.Mode.ByShuffle) ShuffleSeed.reroll()
+                onChosen(Sort(mode, direction))
             }
             .setNegativeButton(R.string.lbl_cancel, null)
             .show()

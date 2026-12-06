@@ -35,6 +35,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMusicLocationsBinding
+import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.music.MusicSettings
 import org.oxycblt.auxio.ui.ViewBindingMaterialDialogFragment
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -82,6 +83,7 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
     private var localOnlyOpenDocumentTreeLauncher: ActivityResultLauncher<Uri?>? = null
     private var storagePermissionLauncher: ActivityResultLauncher<String>? = null
     @Inject lateinit var musicSettings: MusicSettings
+    @Inject lateinit var listSettings: ListSettings
 
     private var isFilePickerMode = true
     private var isIncludeMode = true
@@ -585,6 +587,12 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
         if (!configChanged && permissionGrantedInSession) {
             L.d("No config changes detected, but permission was granted - forcing location update")
             musicSettings.forceLocationUpdate()
+        }
+
+        // Songs are about to be (re)imported, so ask how they should be ordered
+        if (configChanged || permissionGrantedInSession) {
+            val settings: ListSettings = listSettings
+            ImportOrderPrompt(requireActivity()).show { settings.songSort = it }
         }
     }
 

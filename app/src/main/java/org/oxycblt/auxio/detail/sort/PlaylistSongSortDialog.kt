@@ -59,6 +59,12 @@ class PlaylistSongSortDialog : SortDialog() {
             Sort.Mode.ByAlbum,
             Sort.Mode.ByDate,
             Sort.Mode.ByDuration,
+            Sort.Mode.ByDateAdded,
+            Sort.Mode.ByDateModified,
+            Sort.Mode.ByRating,
+            Sort.Mode.ByPlayCount,
+            Sort.Mode.ByLastPlayed,
+            Sort.Mode.ByShuffle,
         )
 
     private fun updatePlaylist(genre: Playlist?) {

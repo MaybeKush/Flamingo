@@ -48,5 +48,6 @@ class ArtistSortDialog : SortDialog() {
             Sort.Mode.ByRating,
             Sort.Mode.ByPlayCount,
             Sort.Mode.ByLastPlayed,
+            Sort.Mode.ByShuffle,
         )
 }

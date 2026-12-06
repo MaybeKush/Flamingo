@@ -25,8 +25,10 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlin.concurrent.thread
 import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.image.ImageSettings
+import org.oxycblt.auxio.list.sort.ShuffleSeed
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.queue.QueueSlotsManager
 import org.oxycblt.auxio.ui.UISettings
@@ -64,24 +66,30 @@ class Auxio : Application() {
         uiSettings.migrate()
         homeSettings.migrate()
         queueSlots.attach()
+        ShuffleSeed.init(this)
         // Adding static shortcuts in a dynamic manner is better than declaring them
         // manually, as it will properly handle the difference between debug and release
         // Auxio instances.
         // TODO: Switch to static shortcuts
-        ShortcutManagerCompat.addDynamicShortcuts(
-            this,
-            listOf(
-                ShortcutInfoCompat.Builder(this, SHORTCUT_SHUFFLE_ID)
-                    .setShortLabel(getString(R.string.lbl_shuffle_shortcut_short))
-                    .setLongLabel(getString(R.string.lbl_shuffle_shortcut_long))
-                    .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_shuffle_24))
-                    .setIntent(
-                        Intent(this, MainActivity::class.java)
-                            .setAction(INTENT_KEY_SHORTCUT_SHUFFLE),
-                    )
-                    .build(),
-            ),
-        )
+        // Binder call + icon load, keep it off the startup path
+        thread(name = "shortcuts") {
+            ShortcutManagerCompat.addDynamicShortcuts(
+                this,
+                listOf(
+                    ShortcutInfoCompat.Builder(this, SHORTCUT_SHUFFLE_ID)
+                        .setShortLabel(getString(R.string.lbl_shuffle_shortcut_short))
+                        .setLongLabel(getString(R.string.lbl_shuffle_shortcut_long))
+                        .setIcon(
+                            IconCompat.createWithResource(this, R.drawable.ic_shortcut_shuffle_24),
+                        )
+                        .setIntent(
+                            Intent(this, MainActivity::class.java)
+                                .setAction(INTENT_KEY_SHORTCUT_SHUFFLE),
+                        )
+                        .build(),
+                ),
+            )
+        }
     }
 
     companion object {

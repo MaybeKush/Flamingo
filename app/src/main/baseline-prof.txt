@@ -1,0 +1,19 @@
+# Startup + scrolling path, wildcard so R8 renames don't matter
+HSPLorg/oxycblt/auxio/**->**(**)**
+HSPLorg/oxycblt/musikr/**->**(**)**
+HSPLcom/google/android/material/**->**(**)**
+HSPLandroidx/recyclerview/**->**(**)**
+HSPLandroidx/constraintlayout/**->**(**)**
+HSPLandroidx/viewpager2/**->**(**)**
+HSPLandroidx/fragment/**->**(**)**
+HSPLandroidx/navigation/**->**(**)**
+HSPLcoil3/**->**(**)**
+Lorg/oxycblt/auxio/**;
+Lorg/oxycblt/musikr/**;
+Lcom/google/android/material/**;
+Landroidx/recyclerview/**;
+Landroidx/constraintlayout/**;
+Landroidx/viewpager2/**;
+Landroidx/fragment/**;
+Landroidx/navigation/**;
+Lcoil3/**;

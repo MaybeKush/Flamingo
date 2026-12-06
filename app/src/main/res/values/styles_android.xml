@@ -3,6 +3,7 @@
     <!-- ANDROID COMPONENT-SPECIFIC STYLES.-->
 
     <style name="Theme.Auxio.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/Animation.Flamingo.Dialog</item>
         <item name="materialAlertDialogTitleTextStyle">@style/TextStyle.Auxio.Dialog</item>
         <item name="android:checkedTextViewStyle">@style/Widget.Auxio.Dialog.CheckedTextView</item>
         <item name="materialButtonStyle">@style/Widget.Auxio.Button</item>

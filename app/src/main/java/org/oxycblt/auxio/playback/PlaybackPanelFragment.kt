@@ -66,9 +66,12 @@ import org.oxycblt.auxio.playback.ui.swiper.UserAwarePagerCallback
 import org.oxycblt.auxio.playback.waveform.WaveformRepository
 import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.statsKey
+import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.dampen
+import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.recycler
 import org.oxycblt.auxio.util.smoothScrollByPageTo
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -95,6 +98,7 @@ class PlaybackPanelFragment :
     private val detailModel: DetailViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
     private val musicModel: MusicViewModel by activityViewModels()
+    @Inject lateinit var launchMemory: LaunchMemory
     @Inject lateinit var sleepTimer: SleepTimer
     @Inject lateinit var lyricsRepository: LyricsRepository
     @Inject lateinit var waveformRepository: WaveformRepository
@@ -124,6 +128,11 @@ class PlaybackPanelFragment :
             }
 
         // --- UI SETUP ---
+        // Show last session's titles until the real song is restored
+        if (playbackModel.song.value == null) {
+            binding.playbackSong.text = launchMemory.lastTitle
+            binding.playbackArtist.text = launchMemory.lastArtist
+        }
         binding.root.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.systemBarInsetsCompat
             // Room for the next-track pill and the nav row, those sit in the main layout
@@ -133,7 +142,7 @@ class PlaybackPanelFragment :
                     if (hasNavRow)
                         resources.getDimensionPixelSize(R.dimen.size_queue_bar) +
                             resources.getDimensionPixelSize(R.dimen.size_player_nav_reserve) +
-                            insets.systemGestureInsetsCompat.bottom
+                            view.realBottomGestureInset(insets.systemGestureInsetsCompat.bottom)
                     else bars.bottom,
             )
             insets
@@ -342,9 +351,17 @@ class PlaybackPanelFragment :
         val binding = requireBinding()
         val context = requireContext()
         L.d("Updating song display: $song")
-        binding.playbackSong.text = song.name.resolve(context)
-        binding.playbackArtist.text =
+        val songName: String = song.name.resolve(context)
+        val artistLine =
             "${song.artists.resolveNames(context)} - ${song.album.name.resolve(context)}"
+        launchMemory.rememberSong(songName, artistLine)
+        // Fade the titles in when the track actually changed
+        if (binding.playbackSong.text.toString() != songName) {
+            binding.playbackSong.fadeIn()
+            binding.playbackArtist.fadeIn(60L)
+        }
+        binding.playbackSong.text = songName
+        binding.playbackArtist.text = artistLine
         binding.playbackSeekBar?.durationDs = song.durationMs.msToDs()
         loadLyrics(song)
         loadWaveform(song)

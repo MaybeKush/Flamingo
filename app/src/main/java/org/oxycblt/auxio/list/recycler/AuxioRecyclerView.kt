@@ -25,6 +25,7 @@ import android.view.WindowInsets
 import androidx.annotation.AttrRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
@@ -48,6 +49,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // Auxio's non-dialog RecyclerViews never change their size based on adapter contents,
         // so we can enable fixed-size optimizations.
         setHasFixedSize(true)
+        // Keep more rows bound-but-detached so scrolling back and forth skips rebinding them
+        setItemViewCacheSize(ITEM_CACHE_SIZE)
+        // Change animations cross-fade the whole row on every rebind, which only costs frames
+        (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
     }
 
     final override fun setHasFixedSize(hasFixedSize: Boolean) {
@@ -90,3 +95,5 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 fun interface ScrollHook {
     fun onScroll(dy: Int)
 }
+
+private const val ITEM_CACHE_SIZE = 20

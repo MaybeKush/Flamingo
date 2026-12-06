@@ -447,14 +447,27 @@ constructor(
     }
 
     /**
-     * Apply a [Sort] to the edited playlist. Does nothing if not in an editing session.
+     * Apply a [Sort] to the playlist. In an editing session it only changes the edit, otherwise it
+     * is saved as the playlist's order right away.
      *
      * @param sort The [Sort] to apply.
      */
     fun applyPlaylistSongSort(sort: Sort) {
         val playlist = currentPlaylist.value ?: return
-        editedPlaylist.value = sort.songs(editedPlaylist.value ?: return)
-        refreshPlaylist(playlist.uid, UpdateInstructions.Replace(1))
+        val editing: List<Song>? = editedPlaylist.value
+        val current: List<Song> = editing ?: playlist.songs
+        val sorted: List<Song> =
+            if (sort.mode == Sort.Mode.ByShuffle) current.shuffled() else sort.songs(current)
+        if (editing != null) {
+            editedPlaylist.value = sorted
+            refreshPlaylist(playlist.uid, UpdateInstructions.Replace(1))
+            return
+        }
+        // Not editing, so it saves right away and becomes the playlist's own order
+        viewModelScope.launch(Dispatchers.IO) {
+            musicRepository.rewritePlaylist(playlist, sorted)
+            refreshPlaylist(playlist.uid)
+        }
     }
 
     /**

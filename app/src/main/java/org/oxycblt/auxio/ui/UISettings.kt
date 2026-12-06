@@ -43,6 +43,8 @@ interface UISettings : Settings<UISettings.Listener> {
     var accent: Accent
     /** Whether to round additional UI elements that require album covers to be rounded. */
     val roundMode: Boolean
+    /** Size of the touch dead space along the left, right and bottom edges, 0 is off. */
+    var edgeDeadSpaceDp: Int
 
     interface Listener {
         /** Called when [roundMode] changes. */
@@ -76,6 +78,15 @@ class UISettingsImpl @Inject constructor(@ApplicationContext context: Context) :
 
     override val roundMode: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_round_mode), true)
+
+    override var edgeDeadSpaceDp: Int
+        get() = sharedPreferences.getInt(getString(R.string.set_key_edge_dead_space), 28)
+        set(value) {
+            sharedPreferences.edit {
+                putInt(getString(R.string.set_key_edge_dead_space), value)
+                apply()
+            }
+        }
 
     override fun migrate() {
         if (sharedPreferences.contains(OLD_KEY_ACCENT3)) {

@@ -32,6 +32,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.getDimenPixels
+import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.auxio.util.systemGestureInsetsCompat
@@ -107,7 +108,11 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {
         super.applyWindowInsets(child, insets)
-        bottomInset = insets.systemGestureInsetsCompat.bottom
+        // Dispatched gesture inset has the main nav bar baked in, that bar is gone with the player
+        val dispatched: Int = insets.systemGestureInsetsCompat.bottom
+        val real: Int = child.realBottomGestureInset(dispatched)
+        peekHeight -= dispatched - real
+        bottomInset = real
         // Leave room under the pill for the player nav row
         if (child.rootView.findViewById<View>(R.id.main_player_nav) != null)
             peekHeight += navReserve

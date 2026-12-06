@@ -104,13 +104,15 @@ class FastScrollRecyclerView
 constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr: Int = 0) :
     AuxioRecyclerView(context, attrs, defStyleAttr) {
     // Thumb
-    private val thumbWidth = context.getDimenPixels(R.dimen.spacing_mid_medium)
+    private val thumbWidth = context.getDimenPixels(R.dimen.size_scroll_thumb)
+    // Keeps the thumb off the very edge so gesture navigation back swipes don't grab it
+    private val deadSpace = context.getDimenPixels(R.dimen.size_scroll_dead_space)
     private val thumbHeight = context.getDimenPixels(R.dimen.size_touchable_medium)
     private var thumbAnimator: SpringAnimation? = null
 
     @SuppressLint("InflateParams")
     private val thumbView = context.inflater.inflate(R.layout.view_scroll_thumb, null)
-    private val thumbPadding = Rect(0, 0, 0, 0)
+    private val thumbPadding = Rect(deadSpace, 0, deadSpace, 0)
     private var thumbOffset = 0
 
     private val thumbTranslateInSpring = Spatial.DEFAULT
@@ -284,7 +286,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         if (!showingThumb) {
-            thumbView.translationX = if (isRtl) -thumbWidth.toFloat() else thumbWidth.toFloat()
+            thumbView.translationX = hiddenThumbOffset()
         }
     }
 
@@ -440,6 +442,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             dragging = false
             return false
         }
+        // Can't grab a scrollbar that isn't there
+        if (!showingThumb && !dragging) return false
         val eventX = event.x
         val eventY = event.y
 
@@ -448,7 +452,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 downX = eventX
                 downY = eventY
 
-                if (eventX >= thumbView.left && eventX < thumbView.right) {
+                if (!inDeadSpace(eventX) && eventX >= thumbView.left && eventX < thumbView.right) {
                     dragStartY = eventY
 
                     if (thumbView.isUnder(eventX, eventY, minTouchTargetSize)) {
@@ -467,6 +471,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             MotionEvent.ACTION_MOVE -> {
                 if (
                     !dragging &&
+                        !inDeadSpace(downX) &&
                         thumbView.isUnder(downX, thumbView.top.toFloat(), minTouchTargetSize) &&
                         abs(eventY - downY) > touchSlop
                 ) {
@@ -532,6 +537,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         thumbAnimator = thumbTranslateInSpring.translateX(thumbView, 0f)
     }
 
+    private fun hiddenThumbOffset(): Float {
+        val offset: Float = (thumbWidth + deadSpace).toFloat()
+        return if (isRtl) -offset else offset
+    }
+
+    private fun inDeadSpace(x: Float) = x < deadSpace || x > width - deadSpace
+
     private fun hideThumb() {
         if (!showingThumb) {
             return
@@ -539,11 +551,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
         showingThumb = false
         thumbAnimator?.cancel()
-        thumbAnimator =
-            thumbTranslateOutSpring.translateX(
-                thumbView,
-                if (isRtl) -thumbWidth.toFloat() else thumbWidth.toFloat(),
-            )
+        thumbAnimator = thumbTranslateOutSpring.translateX(thumbView, hiddenThumbOffset())
     }
 
     private fun showPopup() {
@@ -708,7 +716,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     private companion object {
-        const val AUTO_HIDE_SCROLLBAR_DELAY_MILLIS = 500
+        const val AUTO_HIDE_SCROLLBAR_DELAY_MILLIS = 1500
         const val POPUP_TEXT_SINGLE_LINE_COUNT = 1
     }
 

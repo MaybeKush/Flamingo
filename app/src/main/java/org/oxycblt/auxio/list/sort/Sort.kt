@@ -18,6 +18,10 @@
  
 package org.oxycblt.auxio.list.sort
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlin.random.Random
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.stats.SortStats
@@ -480,6 +484,27 @@ data class Sort(val mode: Mode, val direction: Direction) {
             }
         }
 
+        data object ByShuffle : Mode {
+            override val intCode = IntegerTable.SORT_BY_SHUFFLE
+            override val stringRes = R.string.lbl_shuffle
+
+            // Direction means nothing here, the order only changes when the seed is rerolled
+            override fun sortSongs(songs: MutableList<Song>, direction: Direction) =
+                songs.shuffleBySeed()
+
+            override fun sortAlbums(albums: MutableList<Album>, direction: Direction) =
+                albums.shuffleBySeed()
+
+            override fun sortArtists(artists: MutableList<Artist>, direction: Direction) =
+                artists.shuffleBySeed()
+
+            override fun sortGenres(genres: MutableList<Genre>, direction: Direction) =
+                genres.shuffleBySeed()
+
+            override fun sortPlaylists(playlists: MutableList<Playlist>, direction: Direction) =
+                playlists.shuffleBySeed()
+        }
+
         companion object {
             fun fromIntCode(intCode: Int): Mode? =
                 when (intCode) {
@@ -496,6 +521,7 @@ data class Sort(val mode: Mode, val direction: Direction) {
                     ByPlayCount.intCode -> ByPlayCount
                     ByLastPlayed.intCode -> ByLastPlayed
                     ByDateModified.intCode -> ByDateModified
+                    ByShuffle.intCode -> ByShuffle
                     else -> null
                 }
         }
@@ -554,3 +580,29 @@ private fun <T : Music> MutableList<T>.sortByStat(
         Sort.Direction.DESCENDING -> sortByDescending { stats[it] }
     }
 }
+
+/** Holds the seed behind [Sort.Mode.ByShuffle], so a shuffle stays put until it's rerolled. */
+object ShuffleSeed {
+    private var __prefs: SharedPreferences? = null
+    private var __value: Long = 1L
+
+    fun init(context: Context) {
+        val prefs: SharedPreferences =
+            context.getSharedPreferences("flamingo_shuffle", Context.MODE_PRIVATE)
+        __prefs = prefs
+        __value = prefs.getLong("seed", 1L)
+    }
+
+    fun reroll() {
+        __value = Random.nextLong()
+        __prefs?.edit { putLong("seed", __value) }
+    }
+
+    fun rank(music: Music): Long {
+        var x: Long = music.uid.toString().hashCode().toLong() xor __value
+        x *= -7046029254386353131L
+        return x xor (x ushr 29)
+    }
+}
+
+private fun <T : Music> MutableList<T>.shuffleBySeed() = sortBy { ShuffleSeed.rank(it) }

@@ -51,7 +51,20 @@ abstract class SortDialog :
         binding.sortModeRecycler.adapter = modeAdapter
         binding.sortCancel.setOnClickListener { dismiss() }
         binding.sortSave.setOnClickListener {
-            applyChosenSort(requireNotNull(getCurrentSort()))
+            var sort: Sort = requireNotNull(getCurrentSort())
+            if (sort.mode == Sort.Mode.ByShuffle) {
+                ShuffleSeed.reroll()
+                // Same sort wouldn't notify anyone, so flip the direction to force a refresh
+                if (sort == getInitialSort())
+                    sort =
+                        sort.copy(
+                            direction =
+                                if (sort.direction == Sort.Direction.ASCENDING)
+                                    Sort.Direction.DESCENDING
+                                else Sort.Direction.ASCENDING,
+                        )
+            }
+            applyChosenSort(sort)
             dismiss()
         }
         binding.sortDirectionAsc.setOnClickListener { updateDirection(Sort.Direction.ASCENDING) }
@@ -82,7 +95,10 @@ abstract class SortDialog :
 
     private fun updateButtons() {
         val binding = requireBinding()
-        binding.sortSave.isEnabled = getCurrentSort().let { it != null && it != getInitialSort() }
+        binding.sortSave.isEnabled =
+            getCurrentSort().let {
+                it != null && (it != getInitialSort() || it.mode == Sort.Mode.ByShuffle)
+            }
     }
 
     private fun getCurrentSort(): Sort? {

@@ -42,6 +42,7 @@ import androidx.core.view.isEmpty
 import androidx.core.view.updateMarginsRelative
 import androidx.core.widget.ImageViewCompat
 import androidx.dynamicanimation.animation.SpringAnimation
+import coil3.Image
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.request.ImageRequest
@@ -115,6 +116,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private val squareishShapeAppearance: ShapeAppearanceModel
     private val circularShapeAppearance: ShapeAppearanceModel
     private var currentShapeAppearance: ShapeAppearanceModel
+    private var __errorImage: Image? = null
+    private var __errorRes = 0
 
     init {
         // Obtain some StyledImageView attributes to use later when theming the custom view.
@@ -524,13 +527,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         shapeAppearanceModel: ShapeAppearanceModel,
     ) {
         val request =
-            ImageRequest.Builder(context)
-                .data(img(size))
-                .error(
-                    StyledDrawable(context, context.getDrawableCompat(errorRes), iconSize)
-                        .asImage(),
-                )
-                .target(image)
+            ImageRequest.Builder(context).data(img(size)).error(errorImage(errorRes)).target(image)
 
         val bounds = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
         val cornerRadius = shapeAppearanceModel.topLeftCornerSize.getCornerSize(bounds)
@@ -546,6 +543,16 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         CoilUtils.dispose(image)
         imageLoader.enqueue(request.build())
         contentDescription = desc
+    }
+
+    // Inflating + tinting the fallback icon on every bind is a lot of work while scrolling
+    private fun errorImage(@DrawableRes errorRes: Int): Image {
+        __errorImage?.let { if (__errorRes == errorRes) return it }
+        val created: Image =
+            StyledDrawable(context, context.getDrawableCompat(errorRes), iconSize).asImage()
+        __errorRes = errorRes
+        __errorImage = created
+        return created
     }
 
     private fun responsiveCornerRatio(size: Size): Float {

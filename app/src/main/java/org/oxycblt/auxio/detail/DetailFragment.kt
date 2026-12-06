@@ -43,6 +43,8 @@ import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.ui.fadeIn
+import org.oxycblt.auxio.ui.popIn
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Music
@@ -139,6 +141,21 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         }
 
         binding.detailHeader?.let { header ->
+            // Header settles in piece by piece instead of all at once
+            listOf(
+                    binding.detailType,
+                    binding.detailName,
+                    binding.detailSubhead,
+                    binding.detailInfo,
+                )
+                .forEachIndexed { i, pill -> pill.fadeIn(80L + i * 50L) }
+            listOf(
+                    binding.detailShuffleButton,
+                    binding.detailPlayButton,
+                    binding.detailLocateButton,
+                    binding.detailMoreButton,
+                )
+                .forEachIndexed { i, button -> button?.popIn(200L + i * 60L) }
             // Cover runs under the status bar, so only push the up pill down
             header.setOnApplyWindowInsetsListener { _, insets ->
                 binding.detailType.updateLayoutParams<ViewGroup.MarginLayoutParams> {

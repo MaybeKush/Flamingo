@@ -34,6 +34,8 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ShareCompat
 import androidx.core.graphics.Insets
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavController
 import androidx.navigation.NavDirections
 import androidx.recyclerview.widget.GridLayoutManager
@@ -226,6 +228,21 @@ val WindowInsets.systemBarInsetsCompat: Insets
             // API 21+, use window inset fields.
             else -> getSystemWindowCompatInsets()
         }
+
+/**
+ * The bottom inset the system really reserves (nav bar / gesture bar), read from the root window
+ * insets. The dispatched ones can have the main nav bar baked in by our own inset replacing, so
+ * sheets that sit above that bar should use this instead. Falls back to [fallback] when unknown.
+ */
+fun View.realBottomGestureInset(fallback: Int): Int {
+    val root: WindowInsetsCompat = ViewCompat.getRootWindowInsets(this) ?: return fallback
+    val real: Int =
+        maxOf(
+            root.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,
+            root.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+        )
+    return minOf(real, fallback)
+}
 
 /**
  * Get the "System Gesture" [Insets] in this [WindowInsets] instance in a version-compatible manner

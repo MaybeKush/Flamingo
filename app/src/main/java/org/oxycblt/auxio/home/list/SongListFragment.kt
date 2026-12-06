@@ -243,7 +243,11 @@ class SongListFragment :
 
         override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
             val song = getItem(position)
-            holder.bind(song, listener, zoom, stats[song.statsKey()], showMenu = false)
+            // Key building allocates a path string, only the detailed zoom shows stats
+            val songStats: SongStats? =
+                if (ListZoom.isDetailed(zoom) && stats.isNotEmpty()) stats[song.statsKey()]
+                else null
+            holder.bind(song, listener, zoom, songStats, showMenu = false)
         }
     }
 }

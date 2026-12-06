@@ -67,7 +67,11 @@
     <string name="lbl_selection_close">Clear selection</string>
     <string name="desc_seek_back">Seek back</string>
     <string name="desc_seek_forward">Seek forward</string>
-    <string name="lbl_order_title">Add in what order?</string>
-    <string name="lbl_order_keep">Current order</string>
+    <string name="lbl_order_title">Import in what order?</string>
+    <string name="lbl_order_hint">This is how your Songs list will be ordered. You can change it any time with Sort.</string>
     <string name="lbl_order_reverse">Reverse order</string>
+    <string name="set_edge_dead_space">Edge dead space</string>
+    <string name="set_edge_dead_space_desc">Ignores touches that start this close to the left, right and bottom edges, so back swipes stop hitting buttons and the scrollbar. Only active with gesture navigation. 0 turns it off.</string>
+    <string name="lbl_dead_space_off">Off</string>
+    <string name="fmt_dead_space_dp">%d dp</string>
 </resources>

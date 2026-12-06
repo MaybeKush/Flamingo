@@ -81,6 +81,7 @@ import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
+import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collect
@@ -158,6 +159,9 @@ class MainFragment :
     @Inject lateinit var uiSettings: UISettings
     @Inject lateinit var gestureSettings: GestureSettings
     @Inject lateinit var playbackSettings: PlaybackSettings
+    @Inject lateinit var launchMemory: LaunchMemory
+    // Player is opened before the saved song is back, don't hide it until we know there is none
+    private var __awaitingRestore = false
     private var rootBackCallback: RootBackPressedCallback? = null
     private var categoryBackCallback: CategoryBackPressedCallback? = null
 
@@ -180,6 +184,18 @@ class MainFragment :
         val queueSheetBehavior =
             binding.queueSheet.coordinatorLayoutBehavior as QueueBottomSheetBehavior?
         queueSheetBehavior?.uiSettings = uiSettings
+
+        // Open straight into the player (before first layout, so no slide), the song restores async
+        if (savedInstanceState == null && launchMemory.hadSong) {
+            __awaitingRestore = true
+            queueSheetBehavior?.isDraggable = true
+            playbackSheetBehavior.apply {
+                isDraggable = true
+                state = BackportBottomSheetBehavior.STATE_EXPANDED
+            }
+            // Nothing ever restored (cleared data, removed library), give up after a while
+            binding.root.postDelayed(::giveUpAwaitingRestore, RESTORE_GIVE_UP_MS)
+        }
 
         elevationNormal = binding.context.getDimen(MR.dimen.m3_sys_elevation_level1)
 
@@ -585,7 +601,7 @@ class MainFragment :
         // Prevent interactions when the queue content fully fades out.
         binding.queueFragment.isInvisible = binding.queueFragment.alpha == 0f
 
-        if (playbackModel.song.value == null) {
+        if (playbackModel.song.value == null && !__awaitingRestore) {
             // Sometimes lingering drags can un-hide the playback sheet even when we intend to
             // hide it, make sure we keep it hidden.
             tryHideAllSheets()
@@ -789,6 +805,8 @@ class MainFragment :
         if (state is IndexingState.Completed && state.error == null) {
             L.d("Received ok response")
             val binding = requireBinding()
+            // Library is in, if the saved song still isn't back shortly it never will be
+            if (__awaitingRestore) binding.root.postDelayed(::giveUpAwaitingRestore, 2500L)
             updateFabVisibility(
                 binding,
                 homeModel.songList.value,
@@ -1005,8 +1023,19 @@ class MainFragment :
 
     private fun updateSong(song: Song?) {
         if (song != null) {
+            __awaitingRestore = false
+            launchMemory.hadSong = true
             tryShowSheets()
-        } else {
+        } else if (!__awaitingRestore) {
+            tryHideAllSheets()
+        }
+    }
+
+    private fun giveUpAwaitingRestore() {
+        if (!__awaitingRestore) return
+        __awaitingRestore = false
+        if (binding != null && playbackModel.song.value == null) {
+            launchMemory.hadSong = false
             tryHideAllSheets()
         }
     }
@@ -1227,6 +1256,7 @@ class MainFragment :
         val PAGE_ORDER: List<Int> =
             listOf(R.id.home_fragment, R.id.search_fragment, R.id.playlists_fragment)
         const val ACTION_ROW_GAP = 8
+        const val RESTORE_GIVE_UP_MS = 15000L
         const val MAX_SCROLL_STEP = 150
 
         val FAB_HIDE_FROM_USER_FIELD: Method by

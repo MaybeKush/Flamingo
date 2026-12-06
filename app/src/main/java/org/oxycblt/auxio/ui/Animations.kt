@@ -22,6 +22,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
 import androidx.core.view.isInvisible
@@ -34,6 +36,32 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import org.oxycblt.auxio.util.scale
 
 private const val MIN_VISIBLE_CHANGE_DRAWABLE_ALPHA = 1f
+
+/** Fades the view in from nothing, for things that appear all at once. */
+fun View.fadeIn(delayMs: Long = 0L) {
+    alpha = 0f
+    animate()
+        .alpha(1f)
+        .setStartDelay(delayMs)
+        .setDuration(260)
+        .setInterpolator(DecelerateInterpolator())
+        .start()
+}
+
+/** Pops the view in with a tiny overshoot, mostly for buttons. */
+fun View.popIn(delayMs: Long = 0L) {
+    alpha = 0f
+    scaleX = 0.85f
+    scaleY = 0.85f
+    animate()
+        .alpha(1f)
+        .scaleX(1f)
+        .scaleY(1f)
+        .setStartDelay(delayMs)
+        .setDuration(300)
+        .setInterpolator(OvershootInterpolator(1.4f))
+        .start()
+}
 
 class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int) {
     private fun resolve(context: Context) =

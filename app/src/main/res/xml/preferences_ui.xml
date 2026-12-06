@@ -16,6 +16,10 @@
         app:key="@string/set_key_accent"
         app:title="@string/set_accent" />
 
+    <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+        app:key="@string/set_key_edge_dead_space"
+        app:title="@string/set_edge_dead_space" />
+
     <SwitchPreferenceCompat
         app:defaultValue="false"
         app:key="@string/set_key_black_theme"
