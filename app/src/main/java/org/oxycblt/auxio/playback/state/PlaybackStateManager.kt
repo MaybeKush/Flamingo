@@ -706,7 +706,18 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         when (ack) {
             is StateAck.IndexMoved -> {
                 val rawQueue = stateHolder.resolveQueue()
+                val oldIndex = stateMirror.index
                 stateMirror = stateMirror.copy(index = rawQueue.resolveIndex(), rawQueue = rawQueue)
+                // Skipping onto a song past the stop marker disables it
+                val newIndex = stateMirror.index
+                val size = stateMirror.queue.size
+                val wrapped = oldIndex == size - 1 && newIndex == 0 && size > 1
+                if (
+                    stopGap >= 0 &&
+                        newIndex != oldIndex &&
+                        (newIndex >= stopGap || (stopGap == size && wrapped))
+                )
+                    moveStopGap(-1)
                 syncStopGate()
                 listeners.forEach { it.onIndexMoved(stateMirror.index) }
             }
