@@ -38,6 +38,7 @@ import org.oxycblt.auxio.list.recycler.GenreViewHolder
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
+import org.oxycblt.auxio.list.recycler.applyZoomSpan
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -66,7 +67,10 @@ class GenreListFragment :
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val genreAdapter = GenreAdapter(this)
     private val genreZoom by lazy {
-        ZoomController(requireContext(), "list_zoom_genres") { genreAdapter.zoom = it }
+        ZoomController(requireContext(), "list_zoom_genres") {
+            genreAdapter.zoom = it
+            binding?.homeRecycler?.applyZoomSpan(it)
+        }
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
@@ -83,6 +87,7 @@ class GenreListFragment :
             addOnItemTouchListener(PinchZoomListener(context) { genreZoom.step(it) })
         }
         genreAdapter.zoom = genreZoom.level
+        binding.homeRecycler.applyZoomSpan(genreZoom.level)
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_genre_48)
@@ -189,7 +194,7 @@ class GenreListFragment :
             GenreViewHolder.from(parent)
 
         override fun onBindViewHolder(holder: GenreViewHolder, position: Int) {
-            holder.bind(getItem(position), listener, zoom)
+            holder.bind(getItem(position), listener, zoom, showMenu = false)
         }
     }
 }

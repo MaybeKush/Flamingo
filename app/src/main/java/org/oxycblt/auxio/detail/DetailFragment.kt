@@ -22,9 +22,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
-import androidx.navigation.findNavController
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
@@ -58,8 +60,10 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     override val playbackModel: PlaybackViewModel by activityViewModels()
 
     private var spacingSmall = 0
+    private var spacingTop = 0
     private var lastHadDualPane = false
     private var lastWasScrolled = false
+    private var __scrollRatio = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,6 +138,20 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             }
         }
 
+        binding.detailHeader?.let { header ->
+            // Cover runs under the status bar, so only push the up pill down
+            header.setOnApplyWindowInsetsListener { _, insets ->
+                binding.detailType.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    topMargin = spacingTop + insets.systemBarInsetsCompat.top
+                }
+                insets
+            }
+            binding.detailType.setOnClickListener { findNavController().navigateUp() }
+            binding.detailLocateButton?.setOnClickListener { locatePlaying() }
+            binding.detailMoreButton?.setOnClickListener { onOpenParentMenu() }
+            binding.detailToolbar.onVisibleChanged = { fadeToolbar() }
+        }
+
         binding.detailNormalToolbar.apply {
             setNavigationOnClickListener { findNavController().navigateUp() }
             setOnMenuItemClickListener(this@DetailFragment)
@@ -143,6 +161,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         binding.detailRecycler.apply { adapter = getDetailListAdapter() }
 
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
+        spacingTop = (8 * resources.displayMetrics.density).toInt()
     }
 
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
@@ -176,6 +195,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             detailHeader.alpha = 1 - outRatio
         }
 
+        __scrollRatio = ratio
         val inRatio = max(ratio - 0.5f, 0f) * 2
         animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
         animateToolbarActionButton(
@@ -187,8 +207,20 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             inRatio,
         )
 
+        fadeToolbar()
+
         // Enable fast scrolling once fully collapsed
         binding.detailRecycler.fastScrollingEnabled = ratio == 1f
+    }
+
+    // Normal toolbar would sit on top of the cover pills, so it only shows once collapsed
+    private fun fadeToolbar() {
+        val binding = binding ?: return
+        if (binding.detailHeader == null) return
+        val normal = binding.detailToolbar.visibleId == R.id.detail_normal_toolbar
+        val alpha = if (normal) max(__scrollRatio - 0.5f, 0f) * 2 else 1f
+        binding.detailToolbar.alpha = alpha
+        binding.detailToolbar.visibility = if (alpha <= 0f) View.INVISIBLE else View.VISIBLE
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {

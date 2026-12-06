@@ -106,8 +106,8 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
     }
 
     /**
-     * Long-press range select: everything between the last selected item and [to] gets selected,
-     * or unselected if [to] was already selected.
+     * Long-press range select: everything between the last selected item and [to] gets selected, or
+     * unselected if [to] was already selected.
      */
     fun selectRange(items: List<Music>, to: Music) {
         val anchor: Music? = selected.value.lastOrNull()

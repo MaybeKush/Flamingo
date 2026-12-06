@@ -18,23 +18,19 @@
  
 package org.oxycblt.auxio.playback
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
-import androidx.appcompat.widget.Toolbar
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.dynamicanimation.animation.SpringForce
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -46,9 +42,11 @@ import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentPlaybackPanelBinding
 import org.oxycblt.auxio.detail.DetailViewModel
+import org.oxycblt.auxio.detail.TagEditDialog
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.list.ListViewModel
+import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.eq.EqualizerDialog
@@ -74,7 +72,7 @@ import org.oxycblt.auxio.util.dampen
 import org.oxycblt.auxio.util.recycler
 import org.oxycblt.auxio.util.smoothScrollByPageTo
 import org.oxycblt.auxio.util.systemBarInsetsCompat
-import org.oxycblt.musikr.MusicParent
+import org.oxycblt.auxio.util.systemGestureInsetsCompat
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
@@ -89,7 +87,6 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class PlaybackPanelFragment :
     ViewBindingFragment<FragmentPlaybackPanelBinding>(),
-    Toolbar.OnMenuItemClickListener,
     StyledSeekBar.Listener,
     StepperOverlay.Listener {
     @Inject lateinit var gestureSettings: GestureSettings
@@ -97,6 +94,7 @@ class PlaybackPanelFragment :
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
+    private val musicModel: MusicViewModel by activityViewModels()
     @Inject lateinit var sleepTimer: SleepTimer
     @Inject lateinit var lyricsRepository: LyricsRepository
     @Inject lateinit var waveformRepository: WaveformRepository
@@ -128,13 +126,17 @@ class PlaybackPanelFragment :
         // --- UI SETUP ---
         binding.root.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.systemBarInsetsCompat
-            view.updatePadding(bottom = bars.bottom)
+            // Room for the next-track pill and the nav row, those sit in the main layout
+            val hasNavRow: Boolean = view.rootView.findViewById<View>(R.id.main_player_nav) != null
+            view.updatePadding(
+                bottom =
+                    if (hasNavRow)
+                        resources.getDimensionPixelSize(R.dimen.size_queue_bar) +
+                            resources.getDimensionPixelSize(R.dimen.size_player_nav_reserve) +
+                            insets.systemGestureInsetsCompat.bottom
+                    else bars.bottom,
+            )
             insets
-        }
-
-        binding.playbackToolbar.apply {
-            setNavigationOnClickListener { playbackModel.openMain() }
-            setOnMenuItemClickListener(this@PlaybackPanelFragment)
         }
 
         binding.playbackPager?.apply {
@@ -175,10 +177,10 @@ class PlaybackPanelFragment :
         binding.playbackArtist.apply {
             isSelected = true
             setOnClickListener { navigateToCurrentArtist() }
-        }
-        binding.playbackAlbum?.apply {
-            isSelected = true
-            setOnClickListener { navigateToCurrentAlbum() }
+            setOnLongClickListener {
+                navigateToCurrentAlbum()
+                true
+            }
         }
 
         binding.playbackSeekBar?.listener = this
@@ -187,27 +189,35 @@ class PlaybackPanelFragment :
         // TODO: Add better playback button accessibility
         binding.playbackRepeat.setOnClickListener { playbackModel.toggleRepeatMode() }
         binding.playbackSkipPrev.setOnClickListener { playbackModel.prev() }
-        binding.playbackPlayPause.apply {
-            @SuppressLint("RestrictedApi")
-            setCornerSpringForce(
-                SpringForce().apply {
-                    stiffness = 700f
-                    dampingRatio = 0.9f
-                },
-            )
-            setOnClickListener { playbackModel.togglePlaying() }
-        }
+        binding.playbackPlayPause.setOnClickListener { playbackModel.togglePlaying() }
         binding.playbackSkipNext.setOnClickListener { playbackModel.next() }
         binding.playbackShuffle.setOnClickListener { playbackModel.toggleShuffled() }
-        binding.playbackMore?.setOnClickListener {
+        binding.playbackSeekBack.setOnClickListener { playbackModel.stepBackwards() }
+        binding.playbackSeekForward.setOnClickListener { playbackModel.stepForward() }
+        binding.playbackMore.setOnClickListener {
             playbackModel.song.value?.let {
                 listModel.openMenu(R.menu.playback_song, it, PlaySong.ByItself)
             }
         }
+        binding.playbackRate.setOnClickListener { showRatingMenu() }
+        binding.playbackLyrics.setOnClickListener { toggleLyrics() }
+        binding.playbackSlotEq.setOnClickListener {
+            EqualizerDialog().show(childFragmentManager, "equalizer")
+        }
+        binding.playbackSlotSleep.setOnClickListener { showSleepMenu() }
+        binding.playbackSlotEdit.setOnClickListener {
+            playbackModel.song.value?.let {
+                TagEditDialog.newInstance(it)
+                    .show(requireActivity().supportFragmentManager, "tag_edit")
+            }
+        }
+        binding.playbackSlotPlaylist.setOnClickListener {
+            playbackModel.song.value?.let { musicModel.addToPlaylist(it) }
+        }
+        binding.playbackQueueButton.setOnClickListener { playbackModel.openQueue() }
 
         // --- VIEWMODEL SETUP --
         collectImmediately(playbackModel.song, ::updateSong)
-        collectImmediately(playbackModel.parent, ::updateParent)
         collectImmediately(playbackModel.song, homeModel.stats, ::updateRating)
         collectImmediately(sleepTimer.remainingMs, ::updateSleep)
         collectImmediately(playbackModel.positionDs, ::updatePosition)
@@ -261,15 +271,14 @@ class PlaybackPanelFragment :
         params.endToEnd = pagerId
         params.topToTop = pagerId
         params.bottomToBottom = pagerId
-        (binding.root as ConstraintLayout).addView(view, params)
+        binding.playbackContent.addView(view, params)
         lyricsView = view
     }
 
     private fun toggleLyrics() {
         val view = lyricsView ?: return
         view.visibility = if (view.isVisible) View.GONE else View.VISIBLE
-        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_lyrics)
-        button?.isChecked = view.isVisible
+        requireBinding().playbackLyrics.isChecked = view.isVisible
         if (view.isVisible) loadLyrics(playbackModel.song.value)
     }
 
@@ -314,34 +323,10 @@ class PlaybackPanelFragment :
         lyricsView = null
         __lyricsJob?.cancel()
         equalizerLauncher = null
-        binding.playbackRepeat.clearPendingIcon()
         binding.playbackSong.isSelected = false
         binding.playbackArtist.isSelected = false
-        binding.playbackAlbum?.isSelected = false
-        binding.playbackToolbar.setOnMenuItemClickListener(null)
         userAwarePagerCallback?.release()
         binding.playbackPager?.adapter = null
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_lyrics) {
-            toggleLyrics()
-            return true
-        }
-        if (item.itemId == R.id.action_sleep) {
-            showSleepMenu()
-            return true
-        }
-        if (item.itemId == R.id.action_rate) {
-            showRatingMenu()
-            return true
-        }
-        if (item.itemId == R.id.action_open_equalizer) {
-            EqualizerDialog().show(childFragmentManager, "equalizer")
-            return true
-        }
-
-        return false
     }
 
     override fun onSeekConfirmed(positionDs: Long) {
@@ -358,15 +343,15 @@ class PlaybackPanelFragment :
         val context = requireContext()
         L.d("Updating song display: $song")
         binding.playbackSong.text = song.name.resolve(context)
-        binding.playbackArtist.text = song.artists.resolveNames(context)
-        binding.playbackAlbum?.text = song.album.name.resolve(context)
+        binding.playbackArtist.text =
+            "${song.artists.resolveNames(context)} - ${song.album.name.resolve(context)}"
         binding.playbackSeekBar?.durationDs = song.durationMs.msToDs()
         loadLyrics(song)
         loadWaveform(song)
     }
 
     private fun showSleepMenu() {
-        val anchor = requireBinding().playbackToolbar.findViewById<View>(R.id.action_sleep)
+        val anchor: View = requireBinding().playbackSlotSleep
         PopupMenu(requireContext(), anchor).apply {
             if (sleepTimer.remainingMs.value != null) menu.add(0, 0, 0, R.string.lbl_sleep_cancel)
             SLEEP_MINUTES.forEachIndexed { i, minutes ->
@@ -381,7 +366,7 @@ class PlaybackPanelFragment :
     }
 
     private fun updateSleep(remainingMs: Long?) {
-        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_sleep) ?: return
+        val button = requireBinding().playbackSlotSleep
         button.isChecked = remainingMs != null
         button.contentDescription =
             if (remainingMs == null) getString(R.string.lbl_sleep_timer)
@@ -390,7 +375,7 @@ class PlaybackPanelFragment :
 
     private fun showRatingMenu() {
         val song = playbackModel.song.value ?: return
-        val anchor = requireBinding().playbackToolbar.findViewById<View>(R.id.action_rate)
+        val anchor: View = requireBinding().playbackRate
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, 0, 0, R.string.lbl_no_rating)
             for (stars in 1..5) menu.add(0, stars, stars, "★".repeat(stars))
@@ -404,19 +389,12 @@ class PlaybackPanelFragment :
 
     private fun updateRating(song: Song?, stats: Map<String, SongStats>) {
         val rating = song?.let { stats[it.statsKey()]?.rating } ?: 0
-        val button = requireBinding().playbackToolbar.getMenuButton(R.id.action_rate) ?: return
+        val button = requireBinding().playbackRate
         button.setIconResource(
             if (rating > 0) R.drawable.ic_star_filled_24 else R.drawable.ic_star_24,
         )
         button.contentDescription =
             if (rating > 0) "★".repeat(rating) else getString(R.string.desc_rate)
-    }
-
-    private fun updateParent(parent: MusicParent?) {
-        val binding = requireBinding()
-        val context = requireContext()
-        binding.playbackToolbar.subtitle =
-            parent?.run { name.resolve(context) } ?: context.getString(R.string.lbl_all_songs)
     }
 
     private fun updatePosition(positionDs: Long) {
@@ -440,6 +418,7 @@ class PlaybackPanelFragment :
     }
 
     private fun updatePager(queue: PagerQueue) {
+        requireBinding().playbackCounter.text = "${queue.index + 1} / ${queue.queue.size}"
         // Right now there's easily 140ms of frame skipping when going next/prev. This is primarily
         // the fault of specifically the nested bottom sheet UI setup, which is intractable to
         // optimize. If I don't do multiple remeasures/relayouts on every slightest state

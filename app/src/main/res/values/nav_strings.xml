@@ -62,4 +62,12 @@
     <string name="lbl_queue_remove_others">Remove all other queues</string>
     <string name="lbl_queue_close">Close</string>
     <string name="lbl_up_next">Up next: %1$s</string>
+    <string name="lbl_recently_played">Recently played</string>
+    <string name="lbl_view_style">View style</string>
+    <string name="lbl_selection_close">Clear selection</string>
+    <string name="desc_seek_back">Seek back</string>
+    <string name="desc_seek_forward">Seek forward</string>
+    <string name="lbl_order_title">Add in what order?</string>
+    <string name="lbl_order_keep">Current order</string>
+    <string name="lbl_order_reverse">Reverse order</string>
 </resources>

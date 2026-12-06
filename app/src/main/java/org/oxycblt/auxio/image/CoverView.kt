@@ -400,6 +400,22 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         )
     }
 
+    /** Like [bind] for an [Artist], but one flat cover for wide headers. */
+    fun bindFlat(artist: Artist) {
+        bindImpl(
+            {
+                artist.covers.covers
+                    .groupBy { it.id }
+                    .maxByOrNull { it.value.size }
+                    ?.value
+                    ?.firstOrNull()
+            },
+            context.getString(R.string.desc_artist_image, artist.name),
+            R.drawable.ic_artist_24,
+            squareishShapeAppearance,
+        )
+    }
+
     /**
      * Bind a [Genre]'s image to this view.
      *

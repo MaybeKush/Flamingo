@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.util.AttributeSet
 import android.view.View
 import android.view.WindowInsets
@@ -29,10 +31,10 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
-import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
+import org.oxycblt.auxio.util.systemGestureInsetsCompat
 
 /**
  * The [BaseBottomSheetBehavior] for the queue bottom sheet. This is placed within the playback
@@ -44,6 +46,11 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
     BaseBottomSheetBehavior<V>(context, attributeSet) {
     private var barHeight = 0
     private var barSpacing = context.getDimenPixels(R.dimen.spacing_small)
+    private val navReserve = context.getDimenPixels(R.dimen.size_player_nav_reserve)
+
+    // System gesture area under the sheet, MainFragment sits the player nav row above it
+    var bottomInset = 0
+        private set
 
     init {
         // Not hide-able (and not programmatically hide-able)
@@ -51,7 +58,7 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
     }
 
     override fun getIdealBarHeight(context: Context) =
-        context.getDimenPixels(R.dimen.size_touchable_large)
+        context.getDimenPixels(R.dimen.size_queue_bar)
 
     override fun onLayoutChild(parent: CoordinatorLayout, child: V, layoutDirection: Int): Boolean {
         // Pre-calculate expandedOffset before the sheet is positioned by super.onLayoutChild().
@@ -85,8 +92,8 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
 
     override fun createBackground(context: Context, uiSettings: UISettings) =
         MaterialShapeDrawable.createWithElevationOverlay(context).apply {
-            // The queue sheet's background is a static elevated background.
-            fillColor = context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh)
+            // Transparent so the collapsed sheet is only the pill, the list has its own background
+            fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
             if (uiSettings.roundMode) {
                 shapeAppearanceModel =
                     ShapeAppearanceModel.builder(
@@ -100,6 +107,10 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {
         super.applyWindowInsets(child, insets)
+        bottomInset = insets.systemGestureInsetsCompat.bottom
+        // Leave room under the pill for the player nav row
+        if (child.rootView.findViewById<View>(R.id.main_player_nav) != null)
+            peekHeight += navReserve
         // Offset our expanded panel by the size of the playback bar, as that is shown when
         // we slide up the panel. Use ideal bar height as fallback when the bar hasn't been
         // measured yet (can occur when window insets are applied before onDependentViewChanged).

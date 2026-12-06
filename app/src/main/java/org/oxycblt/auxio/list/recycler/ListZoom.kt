@@ -22,13 +22,15 @@ package org.oxycblt.auxio.list.recycler
 class ListZoom {
     companion object {
         const val MIN = 0
-        const val MAX = 3
-        const val DEFAULT = 1
-        const val DETAILED_FROM = 2
+        const val MAX = 7
+        const val DEFAULT = 2
+        const val DETAILED_FROM = 3
+        const val GRID_FROM = 5
 
-        private val COVER_DP = intArrayOf(40, 56, 80, 108)
-        private val TITLE_SP = floatArrayOf(14f, 16f, 18f, 20f)
-        private val INFO_SP = floatArrayOf(12f, 14f, 15f, 16f)
+        private val COVER_DP = intArrayOf(28, 40, 56, 80, 108, 0, 0, 0)
+        private val TITLE_SP = floatArrayOf(12f, 14f, 16f, 18f, 20f, 12f, 13f, 14f)
+        private val INFO_SP = floatArrayOf(10f, 12f, 14f, 15f, 16f, 10f, 11f, 12f)
+        private val SPANS = intArrayOf(1, 1, 1, 1, 1, 4, 3, 2)
 
         fun clamp(level: Int) = level.coerceIn(MIN, MAX)
 
@@ -37,5 +39,14 @@ class ListZoom {
         fun titleSp(level: Int) = TITLE_SP[clamp(level)]
 
         fun infoSp(level: Int) = INFO_SP[clamp(level)]
+
+        fun spanCount(level: Int) = SPANS[clamp(level)]
+
+        fun isGrid(level: Int) = clamp(level) >= GRID_FROM
+
+        fun isDetailed(level: Int) = clamp(level) in DETAILED_FROM until GRID_FROM
+
+        // Smallest level only shows the title
+        fun showInfo(level: Int) = clamp(level) != MIN
     }
 }

@@ -1,135 +1,281 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
-    <org.oxycblt.auxio.ui.AuxioToolbar
-        android:id="@+id/playback_toolbar"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/playback_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:menu="@menu/toolbar_playback"
-        app:navigationIcon="@drawable/ic_down_24"
-        app:subtitleCentered="true"
-        app:subtitleTextAppearance="?attr/textAppearanceBodySmall"
-        app:title="@string/lbl_playback"
-        app:titleCentered="true"
-        app:titleTextAppearance="?attr/textAppearanceLabelLargeEmphasized"
-        tools:subtitle="@string/lbl_all_songs" />
+        android:layout_height="match_parent"
+        android:minHeight="600dp">
 
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/playback_pager"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="14dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:layout_constraintBottom_toTopOf="@+id/playback_rate"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHeight_max="300dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_bias="0.4" />
 
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/playback_pager"
-        style="@style/Widget.Auxio.Image.Full"
-        android:layout_marginVertical="@dimen/spacing_small"
-        app:enablePlaybackIndicator="false"
-        app:enableSelectionBadge="false"
-        app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Large"
-        android:layout_marginStart="@dimen/spacing_medium"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/playback_toolbar" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_rate"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="42dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/desc_rate"
+            app:icon="@drawable/ic_star_24"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/playback_song"
+            android:layout_marginStart="12dp"
+            android:layout_marginBottom="16dp" />
 
-    <LinearLayout
-        android:id="@+id/playback_info_container"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_medium"
-        android:layout_marginEnd="@dimen/spacing_medium"
-        android:layout_marginBottom="@dimen/spacing_tiny"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toTopOf="@+id/playback_controls_wrapper"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/playback_pager"
-        app:layout_constraintTop_toTopOf="@+id/playback_pager"
-        app:layout_constraintVertical_chainStyle="packed">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_more"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="35dp"
+            android:layout_height="36dp"
+            app:icon="@drawable/ic_more_vert_24"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/playback_rate"
+            app:layout_constraintBottom_toBottomOf="@+id/playback_rate"
+            android:layout_marginEnd="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_lyrics"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="35dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_lyrics"
+            app:icon="@drawable/ic_lyrics_24"
+            android:checkable="true"
+            app:layout_constraintEnd_toStartOf="@+id/playback_more"
+            app:layout_constraintTop_toTopOf="@+id/playback_rate"
+            app:layout_constraintBottom_toBottomOf="@+id/playback_rate"
+            android:layout_marginEnd="2dp" />
 
         <TextView
             android:id="@+id/playback_song"
-            style="@style/Widget.Auxio.TextView.Primary.Compact"
-            android:layout_width="match_parent"
+            style="@style/Widget.Flamingo.Pill"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fallbackLineSpacing="false"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="3dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="4dp"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintBottom_toTopOf="@+id/playback_artist"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
             tools:text="Song Name" />
 
         <TextView
             android:id="@+id/playback_artist"
-            style="@style/Widget.Auxio.TextView.Secondary.Compact"
-            android:layout_width="match_parent"
+            style="@style/Widget.Flamingo.Pill"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fallbackLineSpacing="false"
-            tools:text="Artist Name" />
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="18dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="3dp"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintBottom_toTopOf="@+id/playback_slot_eq"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            tools:text="Artist - Album" />
 
-    </LinearLayout>
-    <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
-        android:id="@+id/playback_controls_wrapper"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_mid_medium"
-        android:layout_marginEnd="@dimen/spacing_mid_medium"
-        app:layout_constraintBottom_toBottomOf="@+id/playback_pager"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
-        app:layout_constraintStart_toEndOf="@+id/playback_pager"
-        app:layout_constraintTop_toBottomOf="@+id/playback_info_container">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_slot_eq"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_equalizer"
+            app:icon="@drawable/ic_config_24"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/playback_slot_edit"
+            android:layout_marginStart="12dp"
+            android:layout_marginBottom="4dp" />
 
-        <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButtonGroup
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:spacing="@dimen/spacing_tiny">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_slot_sleep"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_sleep_timer"
+            app:icon="@drawable/ic_timer_24"
+            android:checkable="true"
+            app:layout_constraintStart_toEndOf="@+id/playback_slot_eq"
+            app:layout_constraintBottom_toTopOf="@+id/playback_slot_playlist"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="4dp" />
 
-            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
-                android:id="@+id/playback_repeat"
-                style="@style/Widget.Auxio.Button.Playback.Toggle"
-                android:layout_width="wrap_content"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_slot_edit"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_edit_tags"
+            app:icon="@drawable/ic_edit_24"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/playback_seek_bar"
+            android:layout_marginStart="12dp"
+            android:layout_marginBottom="10dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_slot_playlist"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_playlist_add"
+            app:icon="@drawable/ic_playlist_add_24"
+            app:layout_constraintStart_toEndOf="@+id/playback_slot_edit"
+            app:layout_constraintBottom_toTopOf="@+id/playback_seek_bar"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="10dp" />
+
+        <TextView
+            android:id="@+id/playback_counter"
+            style="@style/Widget.Flamingo.Pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="2dp"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="@+id/playback_slot_eq"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/playback_slot_eq"
+            tools:text="2 / 3273" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_shuffle"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/desc_shuffle"
+            app:icon="@drawable/sel_shuffle_state_24"
+            android:checkable="true"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/playback_queue_button"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="4dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_repeat"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/desc_change_repeat"
+            app:icon="@drawable/ic_repeat_off_24"
+            android:checkable="true"
+            app:layout_constraintEnd_toStartOf="@+id/playback_shuffle"
+            app:layout_constraintBottom_toTopOf="@+id/playback_queue_button"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="4dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_queue_button"
+            style="@style/Widget.Flamingo.PlayerButton"
+            android:layout_width="68dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/lbl_queue"
+            app:icon="@drawable/ic_queue_24"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/playback_seek_bar"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp" />
+
+        <org.oxycblt.auxio.playback.ui.StyledSeekBar
+            android:id="@+id/playback_seek_bar"
+            android:layout_width="0dp"
+            android:layout_height="170dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintBottom_toBottomOf="@+id/playback_seek_bar"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/playback_seek_bar">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/desc_change_repeat"
-                app:icon="@drawable/ic_repeat_off_24"
-                app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Medium" />
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="horizontal">
 
-            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
-                android:id="@+id/playback_skip_prev"
-                style="@style/Widget.Auxio.Button.Playback.Skip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/desc_skip_prev"
-                app:icon="@drawable/ic_skip_prev_24"
-                app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/playback_seek_back"
+                    style="@style/Widget.Flamingo.PlayerButton.Round.Dim"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:layout_marginEnd="2dp"
+                    android:contentDescription="@string/desc_seek_back"
+                    app:icon="@drawable/ic_rewind_triple_24"
+                    app:iconSize="26dp" />
 
-            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
-                android:id="@+id/playback_play_pause"
-                style="@style/Widget.Auxio.Button.Playback.PlayPause"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/desc_play_pause"
-                app:icon="@drawable/sel_playing_state_24"
-                app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large"
-                tools:icon="@drawable/ic_play_24" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/playback_skip_prev"
+                    style="@style/Widget.Flamingo.PlayerButton.Round"
+                    android:layout_width="62dp"
+                    android:layout_height="62dp"
+                    android:contentDescription="@string/desc_skip_prev"
+                    app:icon="@drawable/ic_fast_rewind_24"
+                    app:iconSize="32dp" />
 
-            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
-                android:id="@+id/playback_skip_next"
-                style="@style/Widget.Auxio.Button.Playback.Skip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/desc_skip_next"
-                app:icon="@drawable/ic_skip_next_24"
-                app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/playback_play_pause"
+                    style="@style/Widget.Flamingo.PlayerButton.Round"
+                    android:layout_width="91dp"
+                    android:layout_height="91dp"
+                    android:checkable="true"
+                    android:contentDescription="@string/desc_play_pause"
+                    app:icon="@drawable/sel_playing_state_24"
+                    app:iconSize="46dp"
+                    tools:icon="@drawable/ic_play_24" />
 
-            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
-                android:id="@+id/playback_shuffle"
-                style="@style/Widget.Auxio.Button.Playback.Toggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/desc_shuffle"
-                app:icon="@drawable/sel_shuffle_state_24"
-                app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Medium"
-                app:tint="@color/sel_activatable_icon" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/playback_skip_next"
+                    style="@style/Widget.Flamingo.PlayerButton.Round"
+                    android:layout_width="62dp"
+                    android:layout_height="62dp"
+                    android:contentDescription="@string/desc_skip_next"
+                    app:icon="@drawable/ic_fast_forward_24"
+                    app:iconSize="32dp" />
 
-        </org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButtonGroup>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/playback_seek_forward"
+                    style="@style/Widget.Flamingo.PlayerButton.Round.Dim"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="2dp"
+                    android:contentDescription="@string/desc_seek_forward"
+                    app:icon="@drawable/ic_forward_triple_24"
+                    app:iconSize="26dp" />
 
-    </org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout>
+            </LinearLayout>
+        </org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>

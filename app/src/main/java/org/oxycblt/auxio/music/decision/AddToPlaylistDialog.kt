@@ -85,8 +85,10 @@ class AddToPlaylistDialog :
     }
 
     override fun onClick(item: PlaylistChoice, viewHolder: RecyclerView.ViewHolder) {
-        musicModel.addToPlaylist(pickerModel.currentSongsToAdd.value ?: return, item.playlist)
+        val songs: List<Song> = pickerModel.currentSongsToAdd.value ?: return
+        val model: MusicViewModel = musicModel
         findNavController().navigateUp()
+        AddOrderPrompt(requireActivity()).show(songs) { model.addToPlaylist(it, item.playlist) }
     }
 
     override fun onNewPlaylist() {

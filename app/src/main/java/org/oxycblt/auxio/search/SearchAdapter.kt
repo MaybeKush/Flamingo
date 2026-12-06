@@ -31,6 +31,7 @@ import org.oxycblt.auxio.list.recycler.ArtistViewHolder
 import org.oxycblt.auxio.list.recycler.BasicHeaderViewHolder
 import org.oxycblt.auxio.list.recycler.DividerViewHolder
 import org.oxycblt.auxio.list.recycler.GenreViewHolder
+import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PlaylistViewHolder
 import org.oxycblt.auxio.list.recycler.SongViewHolder
 import org.oxycblt.musikr.Album
@@ -48,6 +49,11 @@ import org.oxycblt.musikr.Song
  */
 class SearchAdapter(private val listener: SelectableListListener<Music>) :
     SelectionIndicatorAdapter<Item, RecyclerView.ViewHolder>(DIFF_CALLBACK) {
+    var zoom = ListZoom.DEFAULT
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
 
     override fun getItemViewType(position: Int) =
         when (getItem(position)) {
@@ -75,11 +81,12 @@ class SearchAdapter(private val listener: SelectableListListener<Music>) :
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
-            is Song -> (holder as SongViewHolder).bind(item, listener)
-            is Album -> (holder as AlbumViewHolder).bind(item, listener)
-            is Artist -> (holder as ArtistViewHolder).bind(item, listener)
-            is Genre -> (holder as GenreViewHolder).bind(item, listener)
-            is Playlist -> (holder as PlaylistViewHolder).bind(item, listener)
+            is Song -> (holder as SongViewHolder).bind(item, listener, zoom, showMenu = false)
+            is Album -> (holder as AlbumViewHolder).bind(item, listener, zoom, showMenu = false)
+            is Artist -> (holder as ArtistViewHolder).bind(item, listener, zoom, showMenu = false)
+            is Genre -> (holder as GenreViewHolder).bind(item, listener, zoom, showMenu = false)
+            is Playlist ->
+                (holder as PlaylistViewHolder).bind(item, listener, zoom, showMenu = false)
             is BasicHeader -> (holder as BasicHeaderViewHolder).bind(item)
         }
     }

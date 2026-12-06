@@ -38,6 +38,7 @@ import org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
+import org.oxycblt.auxio.list.recycler.applyZoomSpan
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -67,7 +68,10 @@ class ArtistListFragment :
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val artistAdapter = ArtistAdapter(this)
     private val artistZoom by lazy {
-        ZoomController(requireContext(), "list_zoom_artists") { artistAdapter.zoom = it }
+        ZoomController(requireContext(), "list_zoom_artists") {
+            artistAdapter.zoom = it
+            binding?.homeRecycler?.applyZoomSpan(it)
+        }
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
@@ -84,6 +88,7 @@ class ArtistListFragment :
             addOnItemTouchListener(PinchZoomListener(context) { artistZoom.step(it) })
         }
         artistAdapter.zoom = artistZoom.level
+        binding.homeRecycler.applyZoomSpan(artistZoom.level)
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_artist_48)
@@ -192,7 +197,7 @@ class ArtistListFragment :
             ArtistViewHolder.from(parent)
 
         override fun onBindViewHolder(holder: ArtistViewHolder, position: Int) {
-            holder.bind(getItem(position), listener, zoom)
+            holder.bind(getItem(position), listener, zoom, showMenu = false)
         }
     }
 }

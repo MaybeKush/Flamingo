@@ -28,14 +28,9 @@ import androidx.core.view.MenuCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.LifecycleOwner
 import androidx.navigation.fragment.findNavController
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.tabs.TabLayoutMediator
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
@@ -47,12 +42,9 @@ import org.oxycblt.auxio.home.list.ArtistListFragment
 import org.oxycblt.auxio.home.list.GenreListFragment
 import org.oxycblt.auxio.home.list.PlaylistListFragment
 import org.oxycblt.auxio.home.list.SongListFragment
-import org.oxycblt.auxio.home.tabs.NamedTabStrategy
-import org.oxycblt.auxio.home.tabs.Tab
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.SelectionFragment
 import org.oxycblt.auxio.list.menu.Menu
-import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
@@ -63,12 +55,10 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.dampen
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.IndexingProgress
-import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.playlist.m3u.M3U
 import timber.log.Timber as L
@@ -80,7 +70,7 @@ import timber.log.Timber as L
  * @author Alexander Capehart (OxygenCobalt)
  */
 @AndroidEntryPoint
-class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
+open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
@@ -89,6 +79,10 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var storagePermissionLauncher: ActivityResultLauncher<String>? = null
     private var getContentLauncher: ActivityResultLauncher<String>? = null
     private var pendingImportTarget: Playlist? = null
+    private var __pageTabs: List<MusicType>? = null
+
+    /** Whether this page only shows playlists instead of the Home categories. */
+    protected open val playlistsOnly: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,45 +128,14 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             MenuCompat.setGroupDividerEnabled(menu, true)
         }
 
-        binding.homePager.apply {
-            // Update HomeViewModel whenever the user swipes through the ViewPager.
-            // This would be implemented in HomeFragment itself, but OnPageChangeCallback
-            // is an object for some reason.
-            registerOnPageChangeCallback(
-                object : ViewPager2.OnPageChangeCallback() {
-                    override fun onPageSelected(position: Int) {
-                        homeModel.synchronizeTabPosition(position)
-                    }
-                },
-            )
-
-            // ViewPager2 will nominally consume window insets, which will then break the window
-            // insets applied to the indexing view before API 30. Fix this by overriding the
-            // listener with a non-consuming listener.
-            setOnApplyWindowInsetsListener { _, insets -> insets }
-
-            // We know that there will only be a fixed amount of tabs, so we manually set this
-            // limit to the maximum amount possible. This will prevent the tab ripple from
-            // bugging out due to dynamically inflating each fragment, at the cost of slower
-            // debug UI performance.
-            offscreenPageLimit = Tab.MAX_SEQUENCE_IDX + 1
-
-            dampen()
-        }
-
-        // Further initialization must be done in the function that also handles
-        // re-creating the ViewPager.
         setupPager(binding)
 
         // --- VIEWMODEL SETUP ---
-        collect(homeModel.recreateTabs.flow, ::handleRecreate)
         collect(homeModel.chooseMusicLocations.flow, ::handleChooseFolders)
-        collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
-        collectImmediately(homeModel.tabRequest, ::handleTabRequest)
+        collectImmediately(homeModel.category, ::updateCategory)
         collectImmediately(homeModel.actionRequest, ::handleActionRequest)
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
-        collectImmediately(listModel.selected, ::updateSelection)
         collectImmediately(musicModel.indexingState, ::updateIndexerState)
         collect(musicModel.playlistDecision.flow, ::handlePlaylistDecision)
         collectImmediately(musicModel.playlistMessage.flow, ::handlePlaylistMessage)
@@ -223,11 +186,11 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 true
             }
             R.id.action_recently_added -> {
-                showSongsSorted(Sort.Mode.ByDateAdded)
+                homeModel.showCategory(HomeCategory.RECENTLY_ADDED)
                 true
             }
             R.id.action_most_played -> {
-                showSongsSorted(Sort.Mode.ByPlayCount)
+                homeModel.showCategory(HomeCategory.MOST_PLAYED)
                 true
             }
 
@@ -252,72 +215,54 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         }
     }
 
-    private fun setupPager(binding: FragmentHomeBinding) {
-        binding.homePager.adapter =
-            HomePagerAdapter(homeModel.currentTabTypes, childFragmentManager, viewLifecycleOwner)
+    private fun pageTabs(): List<MusicType> =
+        if (playlistsOnly) listOf(MusicType.PLAYLISTS)
+        else homeModel.category.value?.let { listOf(it.type) } ?: listOf()
 
-        val toolbarParams = binding.homeToolbar.layoutParams as AppBarLayout.LayoutParams
-        if (homeModel.currentTabTypes.size == 1) {
-            // A single tab makes the tab layout redundant, hide it and disable the collapsing
-            // behavior.
-            L.d("Single tab shown, disabling TabLayout")
-            binding.homeTabs.isVisible = false
-            binding.homeAppbar.setExpanded(true, false)
-            toolbarParams.scrollFlags = 0
-        } else {
-            binding.homeTabs.isVisible = true
-            toolbarParams.scrollFlags =
-                AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL or
-                    AppBarLayout.LayoutParams.SCROLL_FLAG_ENTER_ALWAYS
+    private fun createPage(tabs: List<MusicType>): Fragment =
+        when (tabs.firstOrNull()) {
+            null -> HomeOverviewFragment()
+            MusicType.SONGS -> SongListFragment()
+            MusicType.ALBUMS -> AlbumListFragment()
+            MusicType.ARTISTS -> ArtistListFragment()
+            MusicType.GENRES -> GenreListFragment()
+            MusicType.PLAYLISTS -> PlaylistListFragment()
         }
 
-        // Set up the mapping between the ViewPager and TabLayout.
-        TabLayoutMediator(
-                binding.homeTabs,
-                binding.homePager,
-                NamedTabStrategy(homeModel.currentTabTypes),
-            )
-            .attach()
+    private fun liftTarget(type: MusicType?): Int =
+        when (type) {
+            null -> R.id.home_overview_recycler
+            MusicType.SONGS -> R.id.home_song_recycler
+            MusicType.ALBUMS -> R.id.home_album_recycler
+            MusicType.ARTISTS -> R.id.home_artist_recycler
+            MusicType.GENRES -> R.id.home_genre_recycler
+            MusicType.PLAYLISTS -> R.id.home_playlist_recycler
+        }
+
+    private fun setupPager(binding: FragmentHomeBinding) {
+        val tabs: List<MusicType> = pageTabs()
+        __pageTabs = tabs
+
+        // Keep the page that is already there so its scroll position survives
+        val page: Fragment = createPage(tabs)
+        val existing: Fragment? = childFragmentManager.findFragmentById(R.id.home_pager)
+        if (existing == null || existing.javaClass != page.javaClass)
+            childFragmentManager.beginTransaction().replace(R.id.home_pager, page).commit()
+
+        // Only ever one page shown, so there is no tab strip and nothing to collapse
+        val toolbarParams = binding.homeToolbar.layoutParams as AppBarLayout.LayoutParams
+        binding.homeTabs.isVisible = false
+        binding.homeAppbar.setExpanded(true, false)
+        toolbarParams.scrollFlags = 0
+
+        binding.homeAppbar.liftOnScrollTargetViewId = liftTarget(tabs.firstOrNull())
+        tabs.firstOrNull()?.let { homeModel.synchronizeTab(it) }
     }
 
-    private fun updateCurrentTab(tabType: MusicType) {
+    private fun updateCategory(category: HomeCategory?) {
+        if (playlistsOnly) return
         val binding = requireBinding()
-
-        // Update the scrolling view in AppBarLayout to align with the current tab's
-        // scrolling state. This prevents the lift state from being confused as one
-        // goes between different tabs.
-        binding.homeAppbar.liftOnScrollTargetViewId =
-            when (tabType) {
-                MusicType.SONGS -> R.id.home_song_recycler
-                MusicType.ALBUMS -> R.id.home_album_recycler
-                MusicType.ARTISTS -> R.id.home_artist_recycler
-                MusicType.GENRES -> R.id.home_genre_recycler
-                MusicType.PLAYLISTS -> R.id.home_playlist_recycler
-            }
-    }
-
-    private fun handleTabRequest(type: MusicType?) {
-        if (type == null) return
-        val position = homeModel.currentTabTypes.indexOf(type)
-        if (position >= 0) requireBinding().homePager.currentItem = position
-        homeModel.consumeTabRequest()
-    }
-
-    private fun showSongsSorted(mode: Sort.Mode) {
-        homeModel.applySongSort(Sort(mode, Sort.Direction.DESCENDING))
-        val position = homeModel.currentTabTypes.indexOf(MusicType.SONGS)
-        if (position >= 0) requireBinding().homePager.currentItem = position
-    }
-
-    private fun handleRecreate(recreate: Unit?) {
-        if (recreate == null) return
-        val binding = requireBinding()
-        L.d("Recreating ViewPager")
-        // Move back to position zero, as there must be a tab there.
-        binding.homePager.currentItem = 0
-        // Make sure tabs are set up to also follow the new ViewPager configuration.
-        setupPager(binding)
-        homeModel.recreateTabs.consume()
+        if (pageTabs() != __pageTabs) setupPager(binding)
     }
 
     private fun handleChooseFolders(unit: Unit?) {
@@ -490,46 +435,5 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 is Menu.ForSelection -> HomeFragmentDirections.openSelectionMenu(menu.parcel)
             }
         findNavController().navigateSafe(directions)
-    }
-
-    private fun updateSelection(selected: List<Music>) {
-        val binding = requireBinding()
-        // The top bar only exists while selecting
-        binding.homeToolbar.isVisible = selected.isNotEmpty()
-        if (selected.isNotEmpty()) {
-            binding.homeSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
-            if (binding.homeToolbar.setVisible(R.id.home_selection_toolbar)) {
-                // New selection started, show the AppBarLayout to indicate the new state.
-                L.d("Significant selection occurred, expanding AppBar")
-                binding.homeAppbar.expandWithScrollingRecycler()
-            }
-        } else {
-            binding.homeToolbar.setVisible(R.id.home_normal_toolbar)
-        }
-    }
-
-    /**
-     * [FragmentStateAdapter] implementation for the [HomeFragment]'s [ViewPager2] instance.
-     *
-     * @param tabs The current tab configuration. This will define the [Fragment]s created.
-     * @param fragmentManager The [FragmentManager] required by [FragmentStateAdapter].
-     * @param lifecycleOwner The [LifecycleOwner], whose Lifecycle is required by
-     *   [FragmentStateAdapter].
-     */
-    private class HomePagerAdapter(
-        private val tabs: List<MusicType>,
-        fragmentManager: FragmentManager,
-        lifecycleOwner: LifecycleOwner,
-    ) : FragmentStateAdapter(fragmentManager, lifecycleOwner.lifecycle) {
-        override fun getItemCount() = tabs.size
-
-        override fun createFragment(position: Int): Fragment =
-            when (tabs[position]) {
-                MusicType.SONGS -> SongListFragment()
-                MusicType.ALBUMS -> AlbumListFragment()
-                MusicType.ARTISTS -> ArtistListFragment()
-                MusicType.GENRES -> GenreListFragment()
-                MusicType.PLAYLISTS -> PlaylistListFragment()
-            }
     }
 }

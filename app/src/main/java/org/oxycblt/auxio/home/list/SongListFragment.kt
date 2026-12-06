@@ -25,7 +25,6 @@ import android.view.ViewGroup
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Calendar
@@ -40,6 +39,8 @@ import org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.list.recycler.ZoomController
+import org.oxycblt.auxio.list.recycler.applyZoomSpan
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
@@ -68,6 +69,12 @@ class SongListFragment :
     override val playbackModel: PlaybackViewModel by activityViewModels()
     private val songAdapter = SongAdapter(this)
     private var __lastLocate = 0L
+    private val songZoom by lazy {
+        ZoomController(requireContext(), "list_zoom_songs") {
+            songAdapter.zoom = it
+            binding?.homeRecycler?.applyZoomSpan(it)
+        }
+    }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentHomeListBinding.inflate(inflater)
@@ -80,9 +87,10 @@ class SongListFragment :
             adapter = songAdapter
             popupProvider = this@SongListFragment
             listener = this@SongListFragment
-            addOnItemTouchListener(PinchZoomListener(context) { stepZoom(it) })
+            addOnItemTouchListener(PinchZoomListener(context) { songZoom.step(it) })
         }
-        songAdapter.zoom = loadZoom()
+        songAdapter.zoom = songZoom.level
+        binding.homeRecycler.applyZoomSpan(songZoom.level)
 
         binding.homeNoMusicPlaceholder.apply {
             setImageResource(R.drawable.ic_song_48)
@@ -174,22 +182,6 @@ class SongListFragment :
         listModel.openMenu(R.menu.song, item, homeModel.playWith)
     }
 
-    private fun loadZoom() =
-        ListZoom.clamp(
-            PreferenceManager.getDefaultSharedPreferences(requireContext())
-                .getInt(ZOOM_KEY, ListZoom.DEFAULT),
-        )
-
-    private fun stepZoom(step: Int) {
-        val zoom = ListZoom.clamp(songAdapter.zoom + step)
-        if (zoom == songAdapter.zoom) return
-        songAdapter.zoom = zoom
-        PreferenceManager.getDefaultSharedPreferences(requireContext())
-            .edit()
-            .putInt(ZOOM_KEY, zoom)
-            .apply()
-    }
-
     private fun updateSongs(songs: List<Song>) {
         songAdapter.update(songs, homeModel.songInstructions.consume())
     }
@@ -243,7 +235,7 @@ class SongListFragment :
         var stats: Map<String, SongStats> = emptyMap()
             set(value) {
                 field = value
-                if (zoom >= ListZoom.DETAILED_FROM) notifyDataSetChanged()
+                if (ListZoom.isDetailed(zoom)) notifyDataSetChanged()
             }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -251,11 +243,7 @@ class SongListFragment :
 
         override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
             val song = getItem(position)
-            holder.bind(song, listener, zoom, stats[song.statsKey()])
+            holder.bind(song, listener, zoom, stats[song.statsKey()], showMenu = false)
         }
-    }
-
-    private companion object {
-        const val ZOOM_KEY = "list_zoom_songs"
     }
 }

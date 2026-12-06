@@ -26,7 +26,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.oxycblt.auxio.home.tabs.Tab
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.list.sort.Sort
@@ -73,9 +72,12 @@ constructor(
     var songFilter = SongFilter()
         private set
 
+    /** A sort that only the current category uses, never saved. */
+    private var __songSortOverride: Sort? = null
+
     /** The current [Sort] used for [songList]. */
     val songSort: Sort
-        get() = listSettings.songSort
+        get() = __songSortOverride ?: listSettings.songSort
 
     /** The [PlaySong] instructions to use when playing a [Song]. */
     val playWith
@@ -144,20 +146,31 @@ constructor(
 
     private val homeGenerator = homeGeneratorFactory.create(this)
 
-    /**
-     * A list of [MusicType] corresponding to the current [Tab] configuration, excluding invisible
-     * [Tab]s.
-     */
-    var currentTabTypes = homeGenerator.tabs()
-        private set
-
-    private val _currentTabType = MutableStateFlow(currentTabTypes[0])
-    /** The [MusicType] of the currently shown [Tab]. */
+    private val _currentTabType = MutableStateFlow(MusicType.SONGS)
+    /** The [MusicType] of the list currently shown. */
     val currentTabType: StateFlow<MusicType> = _currentTabType
 
-    private val _tabRequest = MutableStateFlow<MusicType?>(null)
-    /** A tab that the bottom navigation wants the home pager to show. */
-    val tabRequest: StateFlow<MusicType?> = _tabRequest
+    private val _category = MutableStateFlow<HomeCategory?>(HomeCategory.ALL_SONGS)
+    /** The category shown on the Home page, null for the overview. */
+    val category: StateFlow<HomeCategory?> = _category
+
+    /** Show a category on the Home page, null shows the overview. */
+    fun showCategory(category: HomeCategory?) {
+        val sort: Sort? =
+            when (category) {
+                HomeCategory.MOST_PLAYED -> Sort(Sort.Mode.ByPlayCount, Sort.Direction.DESCENDING)
+                HomeCategory.RECENTLY_PLAYED ->
+                    Sort(Sort.Mode.ByLastPlayed, Sort.Direction.DESCENDING)
+                HomeCategory.RECENTLY_ADDED ->
+                    Sort(Sort.Mode.ByDateAdded, Sort.Direction.DESCENDING)
+                else -> null
+            }
+        if (sort != __songSortOverride) {
+            __songSortOverride = sort
+            invalidateMusic(MusicType.SONGS, UpdateInstructions.Replace(0))
+        }
+        _category.value = category
+    }
 
     private val _actionRequest = MutableStateFlow(0)
 
@@ -186,21 +199,26 @@ constructor(
         sourceRequest.put(target)
     }
 
+    /** Show the default list for a type on the Home page. */
     fun requestTab(type: MusicType) {
-        _tabRequest.value = type
+        showCategory(
+            when (type) {
+                MusicType.SONGS -> HomeCategory.ALL_SONGS
+                MusicType.ALBUMS -> HomeCategory.ALBUMS
+                MusicType.ARTISTS -> HomeCategory.ARTISTS
+                MusicType.GENRES -> HomeCategory.GENRES
+                MusicType.PLAYLISTS -> return
+            },
+        )
     }
 
-    fun consumeTabRequest() {
-        _tabRequest.value = null
-    }
-
-    /**
-     * A marker to re-create all library tabs, usually initiated by a settings change. When this
-     * flag is true, all tabs (and their respective ViewPager2 fragments) will be re-created from
-     * scratch.
-     */
-    val recreateTabs: Event<Unit>
+    /** Asks the search page to open the keyboard. */
+    val searchFocusRequest: Event<Unit>
         field = MutableEvent<Unit>()
+
+    fun requestSearchFocus() {
+        searchFocusRequest.put(Unit)
+    }
 
     private val _isFastScrolling = MutableStateFlow(false)
     /** A marker for whether the user is fast-scrolling in the home view or not. */
@@ -247,8 +265,13 @@ constructor(
         when (type) {
             MusicType.SONGS -> {
                 songInstructions.put(instructions)
+                val sorted: List<Song> = homeGenerator.songs()
                 songList.value =
-                    songFilter.apply(homeGenerator.songs(), stats.value, System.currentTimeMillis())
+                    songFilter.apply(
+                        __songSortOverride?.songs(sorted) ?: sorted,
+                        stats.value,
+                        System.currentTimeMillis(),
+                    )
             }
             MusicType.ALBUMS -> {
                 albumInstructions.put(instructions)
@@ -269,10 +292,7 @@ constructor(
         }
     }
 
-    override fun invalidateTabs() {
-        currentTabTypes = homeGenerator.tabs()
-        recreateTabs.put(Unit)
-    }
+    override fun invalidateTabs() {}
 
     /**
      * Apply a new [Sort] to [songList].
@@ -285,6 +305,11 @@ constructor(
     }
 
     fun applySongSort(sort: Sort) {
+        if (__songSortOverride != null) {
+            __songSortOverride = sort
+            invalidateMusic(MusicType.SONGS, UpdateInstructions.Replace(0))
+            return
+        }
         listSettings.songSort = sort
     }
 
@@ -325,13 +350,13 @@ constructor(
     }
 
     /**
-     * Update [currentTabType] to reflect a new ViewPager2 position
+     * Update [currentTabType] to reflect the list now shown.
      *
-     * @param pagerPos The new position of the ViewPager2 instance.
+     * @param type The [MusicType] of the shown list.
      */
-    fun synchronizeTabPosition(pagerPos: Int) {
-        L.d("Updating current tab to ${currentTabTypes[pagerPos]}")
-        _currentTabType.value = currentTabTypes[pagerPos]
+    fun synchronizeTab(type: MusicType) {
+        L.d("Updating current tab to $type")
+        _currentTabType.value = type
     }
 
     /**

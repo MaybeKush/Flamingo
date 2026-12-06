@@ -59,11 +59,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
     }
 
-    /** Swaps the wavy slider for a waveform when peaks are available. */
+    /** Sets the waveform peaks, without them it just shows a flat dotted line. */
     fun setWaveform(peaks: FloatArray?) {
         binding.seekBarWaveform.peaks = peaks
-        binding.seekBarWaveform.visibility = if (peaks != null) VISIBLE else GONE
-        binding.seekBarSlider.visibility = if (peaks != null) INVISIBLE else VISIBLE
     }
 
     /** Enables/disables wavy active-track rendering to match playback state. */

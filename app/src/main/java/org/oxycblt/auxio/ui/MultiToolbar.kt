@@ -36,6 +36,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private var outAnimators: List<SpringAnimation>? = null
     private var inAnimators: List<SpringAnimation>? = null
     private var currentlyVisible = 0
+    var onVisibleChanged: (() -> Unit)? = null
+    val visibleId: Int
+        get() = getChildAt(currentlyVisible).id
+
     private val outScaleSpring = Spatial.FAST
     private val outAlphaSpring = Effect.FAST
     private val inScaleSpring = Spatial.DEFAULT
@@ -57,6 +61,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         if (index == currentlyVisible) return false
         L.d("Switching toolbar visibility from $currentlyVisible -> $index")
         animateToolbarsVisibility(currentlyVisible, index).also { currentlyVisible = index }
+        onVisibleChanged?.invoke()
         return true
     }
 

@@ -25,6 +25,7 @@ import android.view.WindowInsets
 import androidx.annotation.AttrRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
 /**
@@ -58,6 +59,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         super.addItemDecoration(decor)
     }
 
+    override fun onScrolled(dx: Int, dy: Int) {
+        super.onScrolled(dx, dy)
+        if (dy == 0) return
+        // MainFragment listens here to hide the nav bar and player while scrolling down
+        (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(dy)
+    }
+
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         // Update the RecyclerView's padding such that the bottom insets are applied
         // while still preserving bottom padding.
@@ -76,4 +84,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         super.onRestoreInstanceState(state)
         savedState = state
     }
+}
+
+/** Gets the vertical scroll amount of any [AuxioRecyclerView] in the window. */
+fun interface ScrollHook {
+    fun onScroll(dy: Int)
 }

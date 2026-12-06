@@ -20,23 +20,33 @@ package org.oxycblt.auxio.list.recycler
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 
 /** Remembers a list's zoom level in prefs and reports changes. */
 class ZoomController(
     context: Context,
-    private val key: String,
+    key: String,
+    private val max: Int = ListZoom.MAX,
     private val onZoom: (Int) -> Unit,
 ) {
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+    // v2 because the levels were remapped when grids were added
+    private val key: String = "${key}_v2"
 
-    var level: Int = ListZoom.clamp(prefs.getInt(key, ListZoom.DEFAULT))
+    var level: Int = ListZoom.clamp(prefs.getInt(this.key, ListZoom.DEFAULT)).coerceAtMost(max)
         private set
 
     fun step(delta: Int) {
-        val next: Int = ListZoom.clamp(level + delta)
+        val next: Int = ListZoom.clamp(level + delta).coerceAtMost(max)
         if (next == level) return
         level = next
         prefs.edit().putInt(key, next).apply()
         onZoom(next)
     }
+}
+
+/** Matches the column count of a grid layout to a zoom level. */
+fun RecyclerView.applyZoomSpan(level: Int) {
+    (layoutManager as? GridLayoutManager)?.spanCount = ListZoom.spanCount(level)
 }

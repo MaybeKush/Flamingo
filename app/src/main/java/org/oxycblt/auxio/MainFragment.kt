@@ -20,6 +20,7 @@ package org.oxycblt.auxio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -39,10 +40,12 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -57,18 +60,22 @@ import kotlin.math.min
 import org.oxycblt.auxio.databinding.FragmentMainBinding
 import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.Show
+import org.oxycblt.auxio.detail.TagEditDialog
+import org.oxycblt.auxio.home.HomeCategory
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.Outer
 import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.list.ListViewModel
+import org.oxycblt.auxio.list.recycler.ScrollHook
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.OpenPanel
+import org.oxycblt.auxio.playback.PagerQueue
 import org.oxycblt.auxio.playback.PlaybackBottomSheetBehavior
 import org.oxycblt.auxio.playback.PlaybackSettings
-import org.oxycblt.auxio.playback.PagerQueue
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
@@ -86,6 +93,8 @@ import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.lazyReflectedMethod
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
+import org.oxycblt.auxio.util.share
+import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.auxio.util.unlikelyToBeNull
 import org.oxycblt.musikr.Album
@@ -120,12 +129,25 @@ class MainFragment :
     private var navContentHeight = 0
     private var bluetoothPermissionLauncher: ActivityResultLauncher<String>? = null
     private var locateLift = 0f
-    private var __onHome = true
+    // How far scrolling down has pushed the nav bar and player off screen, in px
+    private var __hideOffset = 0f
+    private val scrollHook = ScrollHook { dy ->
+        __hideOffset =
+            (__hideOffset + dy.coerceIn(-MAX_SCROLL_STEP, MAX_SCROLL_STEP)).coerceAtLeast(0f)
+    }
+    private var __destId = R.id.home_fragment
+    private var __page = R.id.home_fragment
     private val navDestinationListener =
         NavController.OnDestinationChangedListener { _, destination, _ ->
+            __destId = destination.id
+            __hideOffset = 0f
+            // Swiping between pages would fight swipes inside detail screens
+            binding?.mainExploreContainer?.onPageSwipe =
+                if (destination.id in PAGE_IDS) ::onPageSwipe else null
+            if (destination.id in PAGE_IDS) __page = destination.id
             syncNavSelection()
             rootBackCallback?.refresh()
-            __onHome = destination.id == R.id.home_fragment
+            categoryBackCallback?.refresh()
             updateActionRow()
         }
     private var elevationNormal = 0f
@@ -137,6 +159,7 @@ class MainFragment :
     @Inject lateinit var gestureSettings: GestureSettings
     @Inject lateinit var playbackSettings: PlaybackSettings
     private var rootBackCallback: RootBackPressedCallback? = null
+    private var categoryBackCallback: CategoryBackPressedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -174,6 +197,7 @@ class MainFragment :
             SelectionBackPressedCallback(listModel).also { selectionBackCallback = it }
         speedDialBackCallback = SpeedDialBackPressedCallback()
         rootBackCallback = RootBackPressedCallback()
+        categoryBackCallback = CategoryBackPressedCallback()
 
         navigationListener = DialogAwareNavigationListener(::onExploreNavigate)
 
@@ -212,9 +236,10 @@ class MainFragment :
         binding.actionPlay.setOnClickListener { playbackModel.play(homeModel.songList.value) }
         binding.actionLocate.setOnClickListener { homeModel.requestLocate() }
         binding.actionSearch.setOnClickListener {
-            onNavItemSelected(R.id.nav_search)
-            syncNavSelection()
+            openPage(R.id.search_fragment, false)
+            homeModel.requestSearchFocus()
         }
+        setupSelectionRow(binding)
         binding.actionSelect.setOnClickListener {
             listModel.selectAll(
                 when (homeModel.currentTabType.value) {
@@ -230,10 +255,8 @@ class MainFragment :
             PopupMenu(requireContext(), it).apply {
                 menu.add(0, R.id.action_sort, 0, R.string.lbl_sort)
                 menu.add(0, R.id.action_filter, 1, R.string.lbl_filter_songs)
-                menu.add(0, R.id.action_recently_added, 2, R.string.lbl_recently_added)
-                menu.add(0, R.id.action_most_played, 3, R.string.lbl_most_played)
-                menu.add(0, R.id.action_settings, 4, R.string.set_root_title)
-                menu.add(0, R.id.action_about, 5, R.string.lbl_about)
+                menu.add(0, R.id.action_settings, 2, R.string.set_root_title)
+                menu.add(0, R.id.action_about, 3, R.string.lbl_about)
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         R.id.action_settings -> homeModel.showSettings()
@@ -245,8 +268,22 @@ class MainFragment :
                 show()
             }
         }
+        binding.mainExploreContainer.onPageSwipe = ::onPageSwipe
+        // Same pages as the nav bar, picking one closes the player first
+        mapOf(
+                binding.playerNavHome to R.id.nav_home,
+                binding.playerNavSearch to R.id.nav_search,
+                binding.playerNavPlaylists to R.id.nav_playlists,
+                binding.playerNavSettings to R.id.nav_settings,
+            )
+            .forEach { (button, itemId) ->
+                button?.setOnClickListener {
+                    playbackModel.openMain()
+                    requireBinding().mainNavBar.selectedItemId = itemId
+                }
+            }
         binding.mainNavBar.setOnItemSelectedListener { onNavItemSelected(it.itemId) }
-        binding.mainNavBar.setOnItemReselectedListener { onNavItemSelected(it.itemId) }
+        binding.mainNavBar.setOnItemReselectedListener { onNavItemReselected(it.itemId) }
 
         // Send meaningful accessibility events for bottom sheets
         ViewCompat.setAccessibilityPaneTitle(
@@ -319,6 +356,11 @@ class MainFragment :
         collectImmediately(homeModel.showOuter.flow, ::handleShowOuter)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
         collectImmediately(homeModel.empty) { updateActionRow() }
+        collectImmediately(homeModel.category) {
+            categoryBackCallback?.refresh()
+            updateActionRow()
+        }
+        collectImmediately(listModel.selected, ::updateSelectionRow)
         collectImmediately(homeModel.songList, homeModel.isFastScrolling, ::updateFab)
         collectImmediately(musicModel.indexingState, ::updateIndexerState)
         collectImmediately(listModel.selected, selectionBackCallback::invalidateEnabled)
@@ -338,6 +380,7 @@ class MainFragment :
         // Listener could still reasonably fire even if we clear the binding, attach/detach
         // our pre-draw listener our listener in onStart/onStop respectively.
         binding.playbackSheet.viewTreeObserver.addOnPreDrawListener(this@MainFragment)
+        binding.root.rootView.setTag(R.id.tag_scroll_hook, scrollHook)
         binding.exploreNavHost
             .findNavController()
             .addOnDestinationChangedListener(navDestinationListener)
@@ -353,6 +396,7 @@ class MainFragment :
         requireActivity().onBackPressedDispatcher.apply {
             // Added first so it only runs when nothing else wants the back press
             addCallback(viewLifecycleOwner, requireNotNull(rootBackCallback))
+            addCallback(viewLifecycleOwner, requireNotNull(categoryBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(speedDialBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(selectionBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(detailBackCallback))
@@ -366,6 +410,7 @@ class MainFragment :
         requireNotNull(navigationListener) { "NavigationListener was not available" }
             .release(binding.exploreNavHost.findNavController())
         binding.playbackSheet.viewTreeObserver.removeOnPreDrawListener(this)
+        binding.root.rootView.setTag(R.id.tag_scroll_hook, null)
         binding.exploreNavHost
             .findNavController()
             .removeOnDestinationChangedListener(navDestinationListener)
@@ -375,6 +420,7 @@ class MainFragment :
         super.onDestroyBinding(binding)
         speedDialBackCallback = null
         rootBackCallback = null
+        categoryBackCallback = null
         sheetBackCallback = null
         detailBackCallback = null
         selectionBackCallback = null
@@ -384,8 +430,7 @@ class MainFragment :
     }
 
     // Sits right above the nav bar, or above the mini player when something is playing
-    private fun actionRowShift(binding: FragmentMainBinding): Float {
-        val row: View = binding.mainActionRow
+    private fun actionRowShift(binding: FragmentMainBinding, row: View): Float {
         val pos = IntArray(2)
         row.getLocationOnScreen(pos)
         val restBottom: Float = pos[1] + row.height - row.translationY
@@ -393,7 +438,7 @@ class MainFragment :
         var ceiling: Float = pos[1] - binding.mainNavBar.translationY
         if (binding.playbackSheet.isVisible) {
             binding.playbackSheet.getLocationOnScreen(pos)
-            if (pos[1] > 0) ceiling = min(ceiling, pos[1].toFloat())
+            if (pos[1] > 0) ceiling = min(ceiling, pos[1] - binding.playbackSheet.translationY)
         }
         return ceiling - restBottom - ACTION_ROW_GAP * resources.displayMetrics.density
     }
@@ -428,10 +473,30 @@ class MainFragment :
         }
 
         val playbackOutRatio = 1 - min(playbackRatio * 2, 1f)
+
+        // Scrolling down slides the nav bar and player away, scrolling up brings them back
+        val playerShown: Boolean =
+            binding.playbackSheet.isVisible && playbackModel.song.value != null
+        val hideDistance: Float =
+            max(
+                (if (playerShown) playbackSheetBehavior.peekHeight else binding.mainNavBar.height)
+                    .toFloat(),
+                1f,
+            )
+        if (playbackRatio > 0f) __hideOffset = 0f
+        __hideOffset = __hideOffset.coerceIn(0f, hideDistance)
+        val hideRatio: Float = __hideOffset / hideDistance
+        binding.playbackSheet.translationY = playbackSheetBehavior.peekHeight * hideRatio
+
         binding.mainNavBar.alpha = playbackOutRatio
         binding.mainActionRow.alpha = playbackOutRatio
-        binding.mainActionRow.translationY = actionRowShift(binding) - locateLift
-        binding.mainNavBar.translationY = binding.mainNavBar.height * playbackRatio
+        binding.mainActionRow.translationY =
+            actionRowShift(binding, binding.mainActionRow) - locateLift + hideDistance * hideRatio
+        binding.mainSelectScroller.alpha = playbackOutRatio
+        binding.mainSelectScroller.translationY =
+            actionRowShift(binding, binding.mainSelectScroller) + hideDistance * hideRatio
+        binding.mainNavBar.translationY =
+            binding.mainNavBar.height * playbackRatio + binding.mainNavBar.height * hideRatio
         val playbackInRatio = max(playbackRatio - 0.5f, 0f) * 2
 
         val playbackMaxXScaleDelta = maxScaleXDistance / binding.playbackSheet.width
@@ -500,6 +565,16 @@ class MainFragment :
         // Prevent interactions when the playback panel fully fades out.
         binding.playbackPanelFragment.isInvisible = binding.playbackPanelFragment.alpha == 0f
 
+        // Player nav row follows the panel and gives way to the queue list
+        binding.mainPlayerNav?.apply {
+            val queueFade: Float =
+                if (queueSheetBehavior == null) 1f
+                else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 2, 1f)
+            alpha = min(playbackInRatio, queueFade)
+            isInvisible = alpha == 0f
+            translationY = -(queueSheetBehavior?.bottomInset ?: 0).toFloat()
+        }
+
         binding.queueSheet.apply {
             // Queue sheet (not queue content) should fade out with the playback panel.
             alpha = playbackInRatio
@@ -565,10 +640,7 @@ class MainFragment :
         when (target) {
             SourceTarget.PLAYING_SOURCE -> showPlayingSource()
             SourceTarget.LIBRARY -> {
-                requireBinding()
-                    .exploreNavHost
-                    .findNavController()
-                    .popBackStack(R.id.home_fragment, false)
+                openPage(R.id.home_fragment, true)
                 homeModel.requestTab(MusicType.SONGS)
                 homeModel.requestLocate()
             }
@@ -583,10 +655,20 @@ class MainFragment :
             is Genre -> detailModel.showGenre(parent)
             is Playlist -> detailModel.showPlaylist(parent)
             else -> {
-                val nav = requireBinding().exploreNavHost.findNavController()
-                nav.popBackStack(R.id.home_fragment, false)
+                openPage(R.id.home_fragment, true)
                 homeModel.requestTab(MusicType.SONGS)
             }
+        }
+    }
+
+    /** Back from a Home category shows the category overview. */
+    private inner class CategoryBackPressedCallback : OnBackPressedCallback(false) {
+        fun refresh() {
+            isEnabled = __destId == R.id.home_fragment && homeModel.category.value != null
+        }
+
+        override fun handleOnBackPressed() {
+            homeModel.showCategory(null)
         }
     }
 
@@ -617,24 +699,10 @@ class MainFragment :
     }
 
     private fun onNavItemSelected(itemId: Int): Boolean {
-        val nav = requireBinding().exploreNavHost.findNavController()
-        val tabs = homeModel.currentTabTypes
         when (itemId) {
-            R.id.nav_home -> {
-                nav.popBackStack(R.id.home_fragment, false)
-                if (homeModel.currentTabType.value == MusicType.PLAYLISTS)
-                    homeModel.requestTab(tabs.firstOrNull { it != MusicType.PLAYLISTS } ?: tabs[0])
-            }
-            R.id.nav_search -> {
-                if (nav.currentDestination?.id != R.id.search_fragment) {
-                    nav.popBackStack(R.id.home_fragment, false)
-                    nav.navigate(R.id.search_fragment)
-                }
-            }
-            R.id.nav_playlists -> {
-                nav.popBackStack(R.id.home_fragment, false)
-                homeModel.requestTab(MusicType.PLAYLISTS)
-            }
+            R.id.nav_home -> openPage(R.id.home_fragment, false)
+            R.id.nav_search -> openPage(R.id.search_fragment, false)
+            R.id.nav_playlists -> openPage(R.id.playlists_fragment, false)
             R.id.nav_settings -> {
                 homeModel.showSettings()
                 return false
@@ -643,14 +711,54 @@ class MainFragment :
         return true
     }
 
+    // Clicking the current page again takes the user to what it shows by default
+    private fun onNavItemReselected(itemId: Int) {
+        when (itemId) {
+            R.id.nav_home -> {
+                openPage(R.id.home_fragment, true)
+                homeModel.showCategory(HomeCategory.ALL_SONGS)
+            }
+            R.id.nav_search -> {
+                openPage(R.id.search_fragment, true)
+                homeModel.requestSearchFocus()
+            }
+            R.id.nav_playlists -> openPage(R.id.playlists_fragment, true)
+        }
+    }
+
+    // Pages follow the order of the nav bar, going past the last one opens settings
+    private fun onPageSwipe(direction: Int) {
+        val index: Int = PAGE_ORDER.indexOf(__page) + direction
+        if (index < 0) return
+        if (index >= PAGE_ORDER.size) {
+            homeModel.showSettings()
+            return
+        }
+        openPage(PAGE_ORDER[index], false)
+    }
+
+    // Every page keeps its own back stack, so going back to one restores where it was left
+    private fun openPage(destId: Int, reset: Boolean) {
+        val nav: NavController = requireBinding().exploreNavHost.findNavController()
+        if (__page != destId) {
+            val options: NavOptions =
+                NavOptions.Builder()
+                    .setLaunchSingleTop(true)
+                    .setRestoreState(!reset)
+                    .setPopUpTo(R.id.home_fragment, false, true)
+                    .build()
+            nav.navigate(destId, null, options)
+        }
+        if (reset) nav.popBackStack(destId, false)
+    }
+
     private fun syncNavSelection() {
         val binding = binding ?: return
         val itemId =
             when (binding.exploreNavHost.findNavController().currentDestination?.id) {
                 R.id.search_fragment -> R.id.nav_search
-                R.id.home_fragment ->
-                    if (homeModel.currentTabType.value == MusicType.PLAYLISTS) R.id.nav_playlists
-                    else R.id.nav_home
+                R.id.playlists_fragment -> R.id.nav_playlists
+                R.id.home_fragment -> R.id.nav_home
                 else -> return
             }
         binding.mainNavBar.menu.findItem(itemId).isChecked = true
@@ -697,7 +805,66 @@ class MainFragment :
 
     // No point in any of these buttons with an empty library
     private fun updateActionRow() {
-        binding?.mainActionRow?.isVisible = __onHome && !homeModel.empty.value
+        val binding = binding ?: return
+        val selecting: Boolean = listModel.selected.value.isNotEmpty()
+        val onPage: Boolean = __destId == R.id.home_fragment || __destId == R.id.playlists_fragment
+        val overview: Boolean = __destId == R.id.home_fragment && homeModel.category.value == null
+        binding.mainActionRow.isVisible =
+            onPage && !overview && !homeModel.empty.value && !selecting
+        binding.mainSelectScroller.isVisible = selecting
+    }
+
+    private fun setupSelectionRow(binding: FragmentMainBinding) {
+        binding.selClose.setOnClickListener { listModel.dropSelection() }
+        binding.selPlay.setOnClickListener { playbackModel.play(listModel.takeSelection()) }
+        binding.selShuffle.setOnClickListener { playbackModel.shuffle(listModel.takeSelection()) }
+        binding.selPlayNext.setOnClickListener {
+            playbackModel.playNext(listModel.takeSelection())
+            requireContext().showToast(R.string.lng_play_next)
+        }
+        binding.selQueueAdd.setOnClickListener {
+            playbackModel.addToQueue(listModel.takeSelection())
+            requireContext().showToast(R.string.lng_queue_added)
+        }
+        binding.selPlaylistAdd.setOnClickListener {
+            musicModel.addToPlaylist(listModel.takeSelection())
+        }
+        binding.selRate.setOnClickListener {
+            val songs: List<Song> = listModel.peekSelection()
+            val labels: Array<String> =
+                arrayOf(getString(R.string.lbl_rating_none)) + (1..5).map { "★ $it" }.toTypedArray()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lbl_rate_selection)
+                .setItems(labels) { _, rating ->
+                    homeModel.rateAll(songs, rating)
+                    listModel.dropSelection()
+                }
+                .show()
+        }
+        binding.selShare.setOnClickListener { requireContext().share(listModel.takeSelection()) }
+        binding.selEditTags.setOnClickListener {
+            val song: Song = singleSelectedSong() ?: return@setOnClickListener
+            TagEditDialog.newInstance(song)
+                .show(requireActivity().supportFragmentManager, "tag_edit")
+        }
+        binding.selDetails.setOnClickListener {
+            val song: Song = singleSelectedSong() ?: return@setOnClickListener
+            listModel.openMenu(R.menu.song, song, homeModel.playWith)
+        }
+    }
+
+    private fun singleSelectedSong(): Song? = listModel.selected.value.singleOrNull() as? Song
+
+    // Actions that only make sense for one song are disabled on multiple selections
+    private fun updateSelectionRow(selected: List<Music>) {
+        val binding = binding ?: return
+        if (selected.isNotEmpty()) __hideOffset = 0f
+        updateActionRow()
+        val single: Boolean = selected.singleOrNull() is Song
+        binding.selEditTags.isEnabled = single
+        binding.selEditTags.alpha = if (single) 1f else 0.38f
+        binding.selDetails.isEnabled = single
+        binding.selDetails.alpha = if (single) 1f else 0.38f
     }
 
     private fun updateFabVisibility(
@@ -779,10 +946,8 @@ class MainFragment :
         songs: List<Song>,
         isFastScrolling: Boolean,
     ) =
-        binding.exploreNavHost.findNavController().currentDestination?.id != R.id.home_fragment ||
-            sheetRising == true ||
-            songs.isEmpty() ||
-            isFastScrolling
+        binding.exploreNavHost.findNavController().currentDestination?.id !=
+            R.id.playlists_fragment || sheetRising == true || songs.isEmpty() || isFastScrolling
 
     private fun forceHideAllFabs() {
         val binding = requireBinding()
@@ -832,9 +997,10 @@ class MainFragment :
 
     private fun updateUpNext(pager: PagerQueue) {
         val next: Song? = pager.queue.getOrNull(pager.index + 1)
+        val context: Context = requireContext()
         requireBinding().queueTitle?.text =
             if (next == null) getString(R.string.lbl_queue)
-            else getString(R.string.lbl_up_next, next.name.resolve(requireContext()))
+            else "${next.name.resolve(context)} - ${next.artists.resolveNames(context)}"
     }
 
     private fun updateSong(song: Song?) {
@@ -1056,7 +1222,12 @@ class MainFragment :
     }
 
     private companion object {
+        val PAGE_IDS: Set<Int> =
+            setOf(R.id.home_fragment, R.id.search_fragment, R.id.playlists_fragment)
+        val PAGE_ORDER: List<Int> =
+            listOf(R.id.home_fragment, R.id.search_fragment, R.id.playlists_fragment)
         const val ACTION_ROW_GAP = 8
+        const val MAX_SCROLL_STEP = 150
 
         val FAB_HIDE_FROM_USER_FIELD: Method by
             lazyReflectedMethod(

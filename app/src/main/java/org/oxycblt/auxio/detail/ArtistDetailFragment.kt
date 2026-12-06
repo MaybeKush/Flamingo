@@ -138,7 +138,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         val name = artist.name.resolve(context)
         binding.detailNormalToolbar.title = name
 
-        binding.detailCover.bind(artist)
+        binding.detailCover.bindFlat(artist)
         binding.detailType.text = context.getString(R.string.lbl_artist)
         binding.detailName.text = name
 

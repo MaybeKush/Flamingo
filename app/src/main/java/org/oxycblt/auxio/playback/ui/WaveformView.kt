@@ -43,11 +43,12 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                     this@WaveformView,
                     com.google.android.material.R.attr.colorOutline,
                 )
-            alpha = 110
+            alpha = 150
         }
     private val __bar = RectF()
-    private val barWidth = resources.displayMetrics.density * 3f
-    private val gap = resources.displayMetrics.density * 2f
+    private val barWidth = resources.displayMetrics.density * 5f
+    private val gap = resources.displayMetrics.density * 3f
+    private val emptyPeaks = FloatArray(1)
 
     var peaks: FloatArray? = null
         set(value) {
@@ -67,7 +68,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     var onScrubEnd: ((Float) -> Unit)? = null
 
     override fun onDraw(canvas: Canvas) {
-        val data = peaks ?: return
+        val data = peaks ?: emptyPeaks
         val count = ((width + gap) / (barWidth + gap)).toInt().coerceAtLeast(1)
         val mid = height / 2f
         for (i in 0 until count) {
@@ -81,8 +82,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             val played = (left + barWidth / 2f) / width <= progress
             canvas.drawRoundRect(
                 __bar,
-                barWidth / 2f,
-                barWidth / 2f,
+                barWidth / 3f,
+                barWidth / 3f,
                 if (played) __playedPaint else __restPaint,
             )
         }

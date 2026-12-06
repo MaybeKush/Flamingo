@@ -37,12 +37,16 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentSearchBinding
 import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.Show
+import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.PlainDivider
 import org.oxycblt.auxio.list.PlainHeader
 import org.oxycblt.auxio.list.menu.Menu
+import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.list.recycler.PinchZoomListener
+import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.music.PlaylistDecision
@@ -82,7 +86,13 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
     override val listModel: ListViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
+    private val homeModel: HomeViewModel by activityViewModels()
     private val searchAdapter = SearchAdapter(this)
+    private val searchZoom by lazy {
+        ZoomController(requireContext(), "list_zoom_search", ListZoom.GRID_FROM - 1) {
+            searchAdapter.zoom = it
+        }
+    }
     private var getContentLauncher: ActivityResultLauncher<String>? = null
     private var pendingImportTarget: Playlist? = null
     private var imm: InputMethodManager? = null
@@ -139,13 +149,6 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 // Run the search with the updated text as the query
                 searchModel.search(text?.toString()?.trim())
             }
-
-            if (!launchedKeyboard) {
-                // Auto-open the keyboard when this view is shown
-                L.d("Keyboard is not shown yet")
-                showKeyboard(this)
-                launchedKeyboard = true
-            }
         }
 
         val filters = searchModel.filters
@@ -171,8 +174,10 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             }
         }
 
+        searchAdapter.zoom = searchZoom.level
         binding.searchRecycler.apply {
             adapter = searchAdapter
+            addOnItemTouchListener(PinchZoomListener(context) { searchZoom.step(it) })
             (layoutManager as GridLayoutManager).setFullWidthLookup {
                 val item =
                     searchModel.searchResults.value.getOrElse(it) {
@@ -185,6 +190,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         // --- VIEWMODEL SETUP ---
 
         collectImmediately(searchModel.searchResults, ::updateSearchResults)
+        collect(homeModel.searchFocusRequest.flow, ::handleFocusRequest)
         collectImmediately(listModel.selected, ::updateSelection)
         collect(listModel.menu.flow, ::handleMenu)
         collect(musicModel.playlistDecision.flow, ::handlePlaylistDecision)
@@ -243,6 +249,13 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 binding.searchAppbar.expandWithScrollingRecycler()
             }
         }
+    }
+
+    // Search is only a page now, the keyboard comes up when the user taps search again
+    private fun handleFocusRequest(request: Unit?) {
+        if (request == null) return
+        homeModel.searchFocusRequest.consume()
+        showKeyboard(requireBinding().searchEditText)
     }
 
     private fun handleShow(show: Show?) {

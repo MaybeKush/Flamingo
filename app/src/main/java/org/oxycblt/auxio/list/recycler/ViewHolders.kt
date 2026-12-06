@@ -22,6 +22,8 @@ import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.ViewGroup
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
@@ -56,6 +58,16 @@ import org.oxycblt.musikr.Song
  */
 class SongViewHolder private constructor(private val binding: ItemSongBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    private val layout =
+        ItemLayoutSwitcher(
+            binding.root,
+            R.id.song_album_cover,
+            R.id.song_name,
+            R.id.song_info,
+            R.id.song_extra,
+            R.id.song_menu,
+        )
+
     /**
      * Bind new data to this instance.
      *
@@ -67,22 +79,30 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
         listener: SelectableListListener<Song>,
         zoom: Int = ListZoom.DEFAULT,
         stats: SongStats? = null,
+        showMenu: Boolean = true,
     ) {
         listener.bind(song, this, menuButton = binding.songMenu)
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
-        applyZoom(song, zoom, stats)
+        applyZoom(song, zoom, stats, showMenu)
     }
 
-    private fun applyZoom(song: Song, zoom: Int, stats: SongStats?) {
+    private fun applyZoom(song: Song, zoom: Int, stats: SongStats?, showMenu: Boolean) {
         val context = binding.context
-        val coverPx = (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
-        binding.songAlbumCover.layoutParams =
-            binding.songAlbumCover.layoutParams.apply {
-                width = coverPx
-                height = coverPx
-            }
-        val detailed = zoom >= ListZoom.DETAILED_FROM
+        layout.fit(zoom)
+        val grid = ListZoom.isGrid(zoom)
+        if (!grid) {
+            val coverPx =
+                (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
+            binding.songAlbumCover.layoutParams =
+                binding.songAlbumCover.layoutParams.apply {
+                    width = coverPx
+                    height = coverPx
+                }
+        }
+        binding.songMenu.isVisible = showMenu && !grid
+        binding.songInfo.isVisible = ListZoom.showInfo(zoom)
+        val detailed = ListZoom.isDetailed(zoom)
         binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
         binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
         binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
@@ -139,14 +159,21 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
  */
 class AlbumViewHolder private constructor(private val binding: ItemParentBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    private val layout = parentLayout(binding)
+
     /**
      * Bind new data to this instance.
      *
      * @param album The new [Album] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(album: Album, listener: SelectableListListener<Album>, zoom: Int = ListZoom.DEFAULT) {
-        applyParentZoom(binding, zoom)
+    fun bind(
+        album: Album,
+        listener: SelectableListListener<Album>,
+        zoom: Int = ListZoom.DEFAULT,
+        showMenu: Boolean = true,
+    ) {
+        applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(album, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(album)
         binding.parentName.text = album.name.resolve(binding.context)
@@ -193,6 +220,8 @@ class AlbumViewHolder private constructor(private val binding: ItemParentBinding
  */
 class ArtistViewHolder private constructor(private val binding: ItemParentBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    private val layout = parentLayout(binding)
+
     /**
      * Bind new data to this instance.
      *
@@ -203,8 +232,9 @@ class ArtistViewHolder private constructor(private val binding: ItemParentBindin
         artist: Artist,
         listener: SelectableListListener<Artist>,
         zoom: Int = ListZoom.DEFAULT,
+        showMenu: Boolean = true,
     ) {
-        applyParentZoom(binding, zoom)
+        applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(artist, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(artist)
         binding.parentName.text = artist.name.resolve(binding.context)
@@ -264,14 +294,21 @@ class ArtistViewHolder private constructor(private val binding: ItemParentBindin
  */
 class GenreViewHolder private constructor(private val binding: ItemParentBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    private val layout = parentLayout(binding)
+
     /**
      * Bind new data to this instance.
      *
      * @param genre The new [Genre] to bind.
      * @param listener An [SelectableListListener] to bind interactions to.
      */
-    fun bind(genre: Genre, listener: SelectableListListener<Genre>, zoom: Int = ListZoom.DEFAULT) {
-        applyParentZoom(binding, zoom)
+    fun bind(
+        genre: Genre,
+        listener: SelectableListListener<Genre>,
+        zoom: Int = ListZoom.DEFAULT,
+        showMenu: Boolean = true,
+    ) {
+        applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(genre, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(genre)
         binding.parentName.text = genre.name.resolve(binding.context)
@@ -323,6 +360,8 @@ class GenreViewHolder private constructor(private val binding: ItemParentBinding
  */
 class PlaylistViewHolder private constructor(private val binding: ItemParentBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    private val layout = parentLayout(binding)
+
     /**
      * Bind new data to this instance.
      *
@@ -333,8 +372,9 @@ class PlaylistViewHolder private constructor(private val binding: ItemParentBind
         playlist: Playlist,
         listener: SelectableListListener<Playlist>,
         zoom: Int = ListZoom.DEFAULT,
+        showMenu: Boolean = true,
     ) {
-        applyParentZoom(binding, zoom)
+        applyParentZoom(binding, layout, zoom, showMenu)
         listener.bind(playlist, this, menuButton = binding.parentMenu)
         binding.parentImage.bind(playlist)
         binding.parentName.text = playlist.name.resolve(binding.context)
@@ -454,14 +494,98 @@ class DividerViewHolder private constructor(divider: MaterialDivider) :
     }
 }
 
-private fun applyParentZoom(binding: ItemParentBinding, zoom: Int) {
-    val coverPx: Int =
-        (ListZoom.coverDp(zoom) * binding.context.resources.displayMetrics.density).toInt()
-    binding.parentImage.layoutParams =
-        binding.parentImage.layoutParams.apply {
-            width = coverPx
-            height = coverPx
-        }
+private fun parentLayout(binding: ItemParentBinding) =
+    ItemLayoutSwitcher(
+        binding.root,
+        R.id.parent_image,
+        R.id.parent_name,
+        R.id.parent_info,
+        0,
+        R.id.parent_menu,
+    )
+
+private fun applyParentZoom(
+    binding: ItemParentBinding,
+    layout: ItemLayoutSwitcher,
+    zoom: Int,
+    showMenu: Boolean,
+) {
+    layout.fit(zoom)
+    if (!ListZoom.isGrid(zoom)) {
+        val coverPx: Int =
+            (ListZoom.coverDp(zoom) * binding.context.resources.displayMetrics.density).toInt()
+        binding.parentImage.layoutParams =
+            binding.parentImage.layoutParams.apply {
+                width = coverPx
+                height = coverPx
+            }
+    }
+    binding.parentMenu.isVisible = showMenu && !ListZoom.isGrid(zoom)
+    binding.parentInfo.isVisible = ListZoom.showInfo(zoom)
     binding.parentName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
     binding.parentInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+}
+
+/** Rearranges an item between a row (list) and a cover-on-top cell (grid) depending on zoom. */
+private class ItemLayoutSwitcher(
+    private val root: ConstraintLayout,
+    coverId: Int,
+    nameId: Int,
+    infoId: Int,
+    extraId: Int,
+    menuId: Int,
+) {
+    private val density: Float = root.resources.displayMetrics.density
+    private val listStart: Int = root.paddingStart
+    private val listTop: Int = root.paddingTop
+    private val listEnd: Int = root.paddingEnd
+    private val listBottom: Int = root.paddingBottom
+    private val listSet: ConstraintSet = ConstraintSet().also { it.clone(root) }
+    private val gridSet: ConstraintSet =
+        ConstraintSet().also {
+            val parent: Int = ConstraintSet.PARENT_ID
+            it.clone(root)
+            it.clear(coverId, ConstraintSet.BOTTOM)
+            it.connect(coverId, ConstraintSet.END, parent, ConstraintSet.END)
+            it.constrainWidth(coverId, 0)
+            it.constrainHeight(coverId, 0)
+            it.setDimensionRatio(coverId, "1:1")
+
+            it.clear(nameId, ConstraintSet.TOP)
+            it.clear(nameId, ConstraintSet.START)
+            it.clear(nameId, ConstraintSet.END)
+            it.connect(
+                nameId,
+                ConstraintSet.TOP,
+                coverId,
+                ConstraintSet.BOTTOM,
+                (4 * density).toInt(),
+            )
+            it.connect(nameId, ConstraintSet.START, parent, ConstraintSet.START)
+            it.connect(nameId, ConstraintSet.END, parent, ConstraintSet.END)
+
+            it.clear(infoId, ConstraintSet.START)
+            it.clear(infoId, ConstraintSet.END)
+            it.connect(infoId, ConstraintSet.START, parent, ConstraintSet.START)
+            it.connect(infoId, ConstraintSet.END, parent, ConstraintSet.END)
+
+            if (extraId != 0) it.setVisibility(extraId, ConstraintSet.GONE)
+            it.setVisibility(menuId, ConstraintSet.GONE)
+        }
+    private var __grid: Boolean? = null
+
+    fun fit(zoom: Int) {
+        val grid: Boolean = ListZoom.isGrid(zoom)
+        if (grid != __grid) {
+            (if (grid) gridSet else listSet).applyTo(root)
+            __grid = grid
+        }
+        val gap: Int = (6 * density).toInt()
+        val tiny: Int = (2 * density).toInt()
+        when {
+            grid -> root.setPaddingRelative(gap, gap, gap, gap)
+            zoom == ListZoom.MIN -> root.setPaddingRelative(listStart, tiny, listEnd, tiny)
+            else -> root.setPaddingRelative(listStart, listTop, listEnd, listBottom)
+        }
+    }
 }
