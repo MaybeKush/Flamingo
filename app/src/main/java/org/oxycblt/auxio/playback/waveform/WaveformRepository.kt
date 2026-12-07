@@ -33,6 +33,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -83,17 +86,18 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
                 readCache(cacheFile)?.let {
                     return@withContext it
                 }
-                val levels: FloatArray =
-                    decode(song, this@withContext, onProgress) ?: return@withContext null
+                val decoded: Decoded = decode(song, onProgress) ?: return@withContext null
                 // Skipped tracks bail out here, a half-done waveform never gets cached
                 ensureActive()
-                runCatching {
-                    cacheDir.mkdirs()
-                    cacheFile.writeBytes(
-                        ByteArray(BUCKETS) { (levels[it] * 255f).toInt().toByte() },
-                    )
-                }
-                levels
+                // One with holes is still shown, it just gets another try next time
+                if (decoded.complete)
+                    runCatching {
+                        cacheDir.mkdirs()
+                        cacheFile.writeBytes(
+                            ByteArray(BUCKETS) { (decoded.levels[it] * 255f).toInt().toByte() },
+                        )
+                    }
+                decoded.levels
             }
         }
 
@@ -106,13 +110,91 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
         return FloatArray(BUCKETS) { (bytes[it].toInt() and 0xFF) / 255f }
     }
 
-    // One straight pass over the file. Only a few frames at the start of each bucket get decoded,
-    // the rest are skipped with advance(), coz seeking + flushing per bucket was the slow part
-    private fun decode(
+    private class Decoded(val levels: FloatArray, val complete: Boolean)
+
+    // Shared by the segment decoders, each one only touches its own buckets (plus a frame or two
+    // of spill over)
+    private class Loudness {
+        private val sumSquares = DoubleArray(BUCKETS)
+        private val counts = LongArray(BUCKETS)
+
+        @Synchronized
+        fun add(bucket: Int, sum: Double, count: Long) {
+            sumSquares[bucket] += sum
+            counts[bucket] += count
+        }
+
+        @Synchronized
+        fun levels(): FloatArray =
+            FloatArray(BUCKETS) {
+                if (counts[it] == 0L) 0f
+                else {
+                    // Absolute loudness (dBFS), no per-track normalizing so quiet parts stay low
+                    val db: Double = 10 * log10(max(sumSquares[it] / counts[it], 1e-10))
+                    ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0.0, 1.0).toFloat()
+                }
+            }
+    }
+
+    private fun probeDurationUs(song: Song): Long? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, song.uri, null)
+            for (i in 0 until extractor.trackCount) {
+                val format: MediaFormat = extractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") != true) continue
+                val durationUs: Long =
+                    if (format.containsKey(MediaFormat.KEY_DURATION))
+                        format.getLong(MediaFormat.KEY_DURATION)
+                    else song.durationMs * 1000
+                return durationUs.takeIf { it > 0 }
+            }
+            return null
+        } catch (e: Exception) {
+            return null
+        } finally {
+            extractor.release()
+        }
+    }
+
+    // The file is cut in a few parts decoded side by side. Reading the file is what takes the time
+    // (skipping frames still reads them), so more readers = faster
+    private suspend fun decode(song: Song, onProgress: ((FloatArray) -> Unit)?): Decoded? =
+        coroutineScope {
+            val durationUs: Long = probeDurationUs(song) ?: return@coroutineScope null
+            val segments: Int = if (durationUs >= SEGMENT_MIN_US) SEGMENTS else 1
+            val loudness = Loudness()
+            val results: List<Boolean> =
+                (0 until segments)
+                    .map { index ->
+                        async(Dispatchers.IO) {
+                            decodeSegment(
+                                song,
+                                index * BUCKETS / segments,
+                                (index + 1) * BUCKETS / segments,
+                                durationUs,
+                                loudness,
+                                this,
+                                onProgress,
+                            )
+                        }
+                    }
+                    .awaitAll()
+            val levels: FloatArray = loudness.levels()
+            if (levels.max() <= 0f) null else Decoded(levels, results.all { it })
+        }
+
+    // Only a few frames at the start of each bucket get decoded, the rest are skipped with
+    // advance(), coz seeking + flushing per bucket was the slow part. False if it broke halfway
+    private fun decodeSegment(
         song: Song,
+        startBucket: Int,
+        endBucket: Int,
+        durationUs: Long,
+        loudness: Loudness,
         scope: CoroutineScope,
         onProgress: ((FloatArray) -> Unit)?,
-    ): FloatArray? {
+    ): Boolean {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -127,35 +209,22 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
                     break
                 }
             }
-            if (track < 0 || format == null) return null
+            if (track < 0 || format == null) return false
             extractor.selectTrack(track)
-            val durationUs =
-                if (format.containsKey(MediaFormat.KEY_DURATION))
-                    format.getLong(MediaFormat.KEY_DURATION)
-                else song.durationMs * 1000
-            if (durationUs <= 0) return null
+            if (startBucket > 0)
+                extractor.seekTo(
+                    startBucket * durationUs / BUCKETS,
+                    MediaExtractor.SEEK_TO_PREVIOUS_SYNC,
+                )
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
-            val sumSquares = DoubleArray(BUCKETS)
-            val counts = LongArray(BUCKETS)
             val seen = IntArray(BUCKETS)
             val info = MediaCodec.BufferInfo()
             var floatPcm = false
 
             fun bucketOf(timeUs: Long): Int =
                 (timeUs * BUCKETS / durationUs).toInt().coerceIn(0, BUCKETS - 1)
-
-            fun levelsNow(): FloatArray =
-                FloatArray(BUCKETS) {
-                    if (counts[it] == 0L) 0f
-                    else {
-                        // Absolute loudness (dBFS), no per-track normalizing so quiet parts stay
-                        // low
-                        val db: Double = 10 * log10(max(sumSquares[it] / counts[it], 1e-10))
-                        ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0.0, 1.0).toFloat()
-                    }
-                }
 
             // Returns true once the decoder reported the end of the stream
             fun drain(): Boolean {
@@ -179,25 +248,24 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
                             val buffer = codec.getOutputBuffer(out)!!
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
+                            var sum = 0.0
+                            val count: Int
                             if (floatPcm) {
                                 val floats = buffer.asFloatBuffer()
-                                var sum = 0.0
                                 for (i in 0 until floats.limit()) {
                                     val v = floats.get(i).toDouble()
                                     sum += v * v
                                 }
-                                sumSquares[bucket] += sum
-                                counts[bucket] += floats.limit().toLong()
+                                count = floats.limit()
                             } else {
                                 val shorts = buffer.asShortBuffer()
-                                var sum = 0.0
                                 for (i in 0 until shorts.limit()) {
                                     val v = shorts.get(i) / 32768.0
                                     sum += v * v
                                 }
-                                sumSquares[bucket] += sum
-                                counts[bucket] += shorts.limit().toLong()
+                                count = shorts.limit()
                             }
+                            loudness.add(bucket, sum, count.toLong())
                         }
                     }
                     val ended: Boolean = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -208,19 +276,21 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
 
             var currentBucket = -1
             var fedInBucket = 0
-            var lastReported = -1
+            var lastReported: Int = startBucket
             while (true) {
-                if (!scope.isActive) return null
+                if (!scope.isActive) return false
                 val time: Long = extractor.sampleTime
                 if (time < 0) break
                 val bucket: Int = bucketOf(time)
+                // Next part's job
+                if (bucket >= endBucket) break
                 if (bucket != currentBucket) {
                     currentBucket = bucket
                     fedInBucket = 0
                     // Show what we have so far every few buckets
                     if (onProgress != null && bucket - lastReported >= PROGRESS_EVERY) {
                         lastReported = bucket
-                        onProgress(levelsNow())
+                        onProgress(loudness.levels())
                     }
                 }
                 if (fedInBucket >= FEED_FRAMES) {
@@ -249,12 +319,9 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
                 codec.queueInputBuffer(endIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             tries = 0
             while (tries++ < 40 && scope.isActive && !drain()) Thread.sleep(5)
-
-            val levels: FloatArray = levelsNow()
-            if (levels.max() <= 0f) return null
-            return levels
+            return true
         } catch (e: Exception) {
-            return null
+            return false
         } finally {
             try {
                 codec?.stop()
@@ -271,6 +338,9 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
         private const val WARMUP_FRAMES = 2
         private const val PROGRESS_EVERY = 10
         private const val FLOOR_DB = -45.0
+        private const val SEGMENTS = 4
+        // Under this one reader is enough
+        private const val SEGMENT_MIN_US = 40_000_000L
         private val UNSAFE_CHARS = Regex("[^A-Za-z0-9-]")
     }
 }

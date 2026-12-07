@@ -154,6 +154,17 @@ class PlaylistDetailFragment :
             return true
         }
 
+        if (item.itemId == R.id.action_album_art) {
+            val playlist: Playlist = detailModel.currentPlaylist.value ?: return true
+            val activity = requireActivity()
+            CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
+                savePlaylistCover(activity.applicationContext, playlist, bytes).also {
+                    if (it) musicModel.refresh()
+                }
+            }
+            return true
+        }
+
         return false
     }
 

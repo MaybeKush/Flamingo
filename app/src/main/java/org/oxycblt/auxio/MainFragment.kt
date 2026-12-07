@@ -44,6 +44,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.marginBottom
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
@@ -69,6 +70,7 @@ import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.Show
 import org.oxycblt.auxio.detail.TagEditDialog
 import org.oxycblt.auxio.detail.coverSearchTerm
+import org.oxycblt.auxio.detail.savePlaylistCover
 import org.oxycblt.auxio.detail.saveSongCover
 import org.oxycblt.auxio.home.HomeCategory
 import org.oxycblt.auxio.home.HomeViewModel
@@ -102,6 +104,7 @@ import org.oxycblt.auxio.util.getDimen
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.lazyReflectedMethod
 import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.share
 import org.oxycblt.auxio.util.showToast
@@ -627,7 +630,12 @@ class MainFragment :
                 else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 3, 1f)
             alpha = min(playbackInRatio, queueFade) * (1f - lyricsRatio)
             isInvisible = alpha == 0f
-            translationY = -(queueSheetBehavior?.bottomInset ?: 0).toFloat()
+            // The expanded sheet hangs below the screen by the status bar height, so lift the row
+            // by however much it still overflows above the gesture area
+            val gestureInset: Int = binding.root.realBottomGestureInset(binding.root.height / 8)
+            val maxBottom: Int = binding.root.height - gestureInset - marginBottom
+            val overflow: Int = binding.playbackSheet.top + bottom - maxBottom
+            translationY = -max(queueSheetBehavior?.bottomInset ?: 0, overflow).toFloat()
         }
 
         binding.queueSheet.apply {
@@ -937,8 +945,17 @@ class MainFragment :
         binding.selClose.setOnClickListener { listModel.dropSelection() }
         binding.selDelete.setOnClickListener { deleteSelection() }
         binding.selAlbumArt.setOnClickListener {
-            val song: Song = singleSelectedSong() ?: return@setOnClickListener
             val activity = requireActivity()
+            val playlist: Playlist? = listModel.selected.value.singleOrNull() as? Playlist
+            if (playlist != null) {
+                CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
+                    savePlaylistCover(activity.applicationContext, playlist, bytes).also {
+                        if (it) musicModel.refresh()
+                    }
+                }
+                return@setOnClickListener
+            }
+            val song: Song = singleSelectedSong() ?: return@setOnClickListener
             CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
                 saveSongCover(activity.applicationContext, song, bytes).also {
                     if (it) musicModel.refresh()
@@ -971,8 +988,9 @@ class MainFragment :
         val single: Boolean = selected.singleOrNull() is Song
         binding.selEditTags.isEnabled = single
         binding.selEditTags.alpha = if (single) 1f else 0.38f
-        binding.selAlbumArt.isEnabled = single
-        binding.selAlbumArt.alpha = if (single) 1f else 0.38f
+        val artOk: Boolean = selected.singleOrNull().let { it is Song || it is Playlist }
+        binding.selAlbumArt.isEnabled = artOk
+        binding.selAlbumArt.alpha = if (artOk) 1f else 0.38f
         val onlySongs: Boolean = selected.all { it is Song }
         binding.selDelete.isEnabled = onlySongs
         binding.selDelete.alpha = if (onlySongs) 1f else 0.38f
