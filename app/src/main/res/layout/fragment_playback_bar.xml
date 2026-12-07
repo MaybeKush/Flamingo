@@ -45,6 +45,49 @@
         app:layout_constraintTop_toBottomOf="@+id/playback_song"
         tools:text="Artist Name" />
 
+    <!-- Next or previous song, fades in while swiping -->
+    <org.oxycblt.auxio.image.CoverView
+        android:id="@+id/playback_peek_cover"
+        style="@style/Widget.Auxio.Image.Small"
+        android:layout_margin="@dimen/spacing_small"
+        android:alpha="0"
+        android:clickable="false"
+        android:visibility="invisible"
+        app:enablePlaybackIndicator="false"
+        app:enableSelectionBadge="false"
+        app:layout_constraintBottom_toTopOf="@+id/playback_progress_container"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/playback_peek_song"
+        style="@style/Widget.Auxio.TextView.Primary.Compact"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_small"
+        android:layout_marginEnd="@dimen/spacing_tiny"
+        android:alpha="0"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toTopOf="@+id/playback_peek_info"
+        app:layout_constraintEnd_toStartOf="@+id/playback_controls_wrapper"
+        app:layout_constraintStart_toEndOf="@+id/playback_peek_cover"
+        app:layout_constraintTop_toTopOf="@+id/playback_peek_cover"
+        app:layout_constraintVertical_chainStyle="packed" />
+
+    <TextView
+        android:id="@+id/playback_peek_info"
+        style="@style/Widget.Auxio.TextView.Secondary.Compact"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_small"
+        android:layout_marginEnd="@dimen/spacing_tiny"
+        android:alpha="0"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@+id/playback_peek_cover"
+        app:layout_constraintEnd_toStartOf="@+id/playback_controls_wrapper"
+        app:layout_constraintStart_toEndOf="@+id/playback_peek_cover"
+        app:layout_constraintTop_toBottomOf="@+id/playback_peek_song" />
+
     <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
         android:id="@+id/playback_controls_wrapper"
         android:layout_width="wrap_content"

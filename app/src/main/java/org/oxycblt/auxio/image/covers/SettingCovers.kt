@@ -87,6 +87,14 @@ fun Context.fetchedCoversDir() = filesDir.resolve("override_covers/fetched").app
 
 fun Context.playlistCoversDir() = filesDir.resolve("playlist_covers").apply { mkdirs() }
 
+fun Context.songCoversDir() = filesDir.resolve("song_covers").apply { mkdirs() }
+
+private val UNSAFE_NAME_CHARS = Regex("[^A-Za-z0-9-]")
+
+fun coverFileKey(uid: String): String = uid.replace(UNSAFE_NAME_CHARS, "_")
+
 /** The user-picked cover of a playlist, if one was saved. Might not exist. */
-fun Context.playlistCoverFile(uid: String) =
-    playlistCoversDir().resolve("${uid.replace(Regex("[^A-Za-z0-9-]"), "_")}.jpg")
+fun Context.playlistCoverFile(uid: String) = playlistCoversDir().resolve("${coverFileKey(uid)}.jpg")
+
+/** The user-picked cover of a song, shown right away while the library catches up. */
+fun Context.songCoverFile(uid: String) = songCoversDir().resolve("${coverFileKey(uid)}.jpg")

@@ -704,6 +704,24 @@ public class BackportBottomSheetBehavior<V extends View> extends CoordinatorLayo
     return !ignoreEvents;
   }
 
+  // MODIFICATION: lets the player content drag the sheet down from anywhere on it
+  public void dragSheetBy(@NonNull View child, int dy) {
+    int top = child.getTop();
+    int newTop = Math.max(getExpandedOffset(), Math.min(collapsedOffset, top + dy));
+    if (newTop == top) return;
+    ViewCompat.offsetTopAndBottom(child, newTop - top);
+    setStateInternal(STATE_DRAGGING);
+    dispatchOnSlide(child.getTop());
+  }
+
+  // MODIFICATION: counterpart of dragSheetBy, settles collapsed or expanded
+  public void releaseSheet(@NonNull View child, float velocityY, boolean cancelled) {
+    int range = Math.max(1, collapsedOffset - getExpandedOffset());
+    float moved = (child.getTop() - getExpandedOffset()) / (float) range;
+    boolean collapse = !cancelled && (velocityY > 1200f || (moved > 0.3f && velocityY > -600f));
+    startSettling(child, collapse ? STATE_COLLAPSED : STATE_EXPANDED, false);
+  }
+
   @Override
   public boolean onStartNestedScroll(
       @NonNull CoordinatorLayout coordinatorLayout,

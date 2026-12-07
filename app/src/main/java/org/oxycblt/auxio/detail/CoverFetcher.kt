@@ -25,18 +25,27 @@ import org.json.JSONObject
 
 class CoverFetcher {
     // Blocking, call off the main thread
-    fun search(term: String): List<String> {
+    fun search(term: String): List<Option> {
         val query = URLEncoder.encode(term, "UTF-8")
         val body =
-            get("https://itunes.apple.com/search?media=music&entity=album&limit=8&term=$query")
+            get("https://itunes.apple.com/search?media=music&entity=album&limit=12&term=$query")
         val results = JSONObject(String(body)).getJSONArray("results")
-        val urls = ArrayList<String>()
+        val options = ArrayList<Option>()
         for (i in 0 until results.length()) {
             val small = results.getJSONObject(i).optString("artworkUrl100")
-            if (small.isNotEmpty()) urls.add(small.replace("100x100bb", "1000x1000bb"))
+            if (small.isNotEmpty())
+                options.add(
+                    Option(
+                        small.replace("100x100bb", "300x300bb"),
+                        small.replace("100x100bb", "1000x1000bb"),
+                    ),
+                )
         }
-        return urls
+        return options
     }
+
+    /** One search result: a small [thumb] for the grid and the [full] size image. */
+    class Option(val thumb: String, val full: String)
 
     fun download(url: String): ByteArray = get(url)
 

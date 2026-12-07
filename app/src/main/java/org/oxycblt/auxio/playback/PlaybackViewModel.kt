@@ -69,6 +69,9 @@ constructor(
     /** How open the lyrics panel is, 0..1. Read per frame by the main sheets, so not a flow. */
     @Volatile var lyricsProgress = 0f
 
+    /** Set by the player while it exists, closes the full lyrics. Used by back. */
+    var closeLyrics: (() -> Unit)? = null
+
     /** The currently playing song. */
     val song: StateFlow<Song?>
         field = MutableStateFlow<Song?>(null)

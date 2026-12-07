@@ -31,6 +31,7 @@ import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.applyRowZoom
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.music.shownAlbum
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Album
@@ -163,7 +164,7 @@ private class ArtistSongViewHolder private constructor(private val binding: Item
         binding.songMenu.isVisible = false
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
-        binding.songInfo.text = song.album.name.resolve(binding.context)
+        binding.songInfo.text = song.shownAlbum(binding.context) ?: ""
         applyRowZoom(zoom, binding.songAlbumCover, binding.songName, binding.songInfo)
     }
 

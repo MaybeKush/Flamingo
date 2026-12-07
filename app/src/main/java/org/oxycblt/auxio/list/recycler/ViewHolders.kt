@@ -40,6 +40,7 @@ import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.music.areNamesTheSame
+import org.oxycblt.auxio.music.artistLine
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.formatDurationMs
@@ -118,17 +119,16 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
             __styledMenu = showMenu
         }
         val artists = song.artists.resolveNames(context)
-        binding.songInfo.text =
-            if (detailed) "$artists - ${song.album.name.resolve(context)}" else artists
+        binding.songInfo.text = if (detailed) song.artistLine(context) else artists
         if (detailed) {
-            val ext = song.path.name?.substringAfterLast('.', "") ?: ""
             val parts = mutableListOf<String>()
-            if (stats != null && stats.rating > 0) parts.add("★${stats.rating}")
             if (stats != null && stats.playCount > 0) parts.add("▶${stats.playCount}")
             parts.add(song.durationMs.formatDurationMs(false))
-            parts.add(ext)
             binding.songExtra.text = parts.joinToString(" | ")
-        }
+            val rating: Int = stats?.rating ?: 0
+            binding.songRating.isVisible = rating > 0
+            binding.songRating.text = "★".repeat(rating)
+        } else binding.songRating.isVisible = false
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {

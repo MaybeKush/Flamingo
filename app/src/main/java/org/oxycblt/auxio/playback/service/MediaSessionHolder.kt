@@ -46,6 +46,7 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.music.service.MediaSessionUID
 import org.oxycblt.auxio.music.service.toMediaDescription
+import org.oxycblt.auxio.music.shownAlbum
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.playback.state.QueueChange
@@ -54,7 +55,6 @@ import org.oxycblt.auxio.util.newBroadcastPendingIntent
 import org.oxycblt.auxio.util.newMainPendingIntent
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
-import org.oxycblt.musikr.tag.Name
 import timber.log.Timber as L
 
 /**
@@ -223,11 +223,12 @@ private constructor(
         // several times.
         val title = song.name.resolve(context)
         val artist = song.artists.resolveNames(context)
-        val album = song.album.name.resolve(context)
+        val shownAlbum: String? = song.shownAlbum(context)
+        val album: String = shownAlbum ?: ""
         // Scrobblers read these two, "Unknown album" would end up as a real album on their side
-        val scrobbleAlbum = if (song.album.name is Name.Unknown) "" else album
+        val scrobbleAlbum = album
         val scrobbleAlbumArtist =
-            if (song.album.name is Name.Unknown) "" else song.album.artists.resolveNames(context)
+            if (shownAlbum == null) "" else song.album.artists.resolveNames(context)
         val builder =
             MediaMetadataCompat.Builder()
                 .putText(MediaMetadataCompat.METADATA_KEY_TITLE, title)

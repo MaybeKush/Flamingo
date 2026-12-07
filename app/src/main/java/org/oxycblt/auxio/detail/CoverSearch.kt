@@ -23,7 +23,9 @@ import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.ImageView
+import android.widget.ScrollView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -31,9 +33,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.CoverOverrides
 import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.music.shownAlbum
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
@@ -69,7 +73,7 @@ class CoverSearch(private val activity: FragmentActivity) {
     private fun search(term: String, onPicked: suspend (ByteArray) -> Boolean) {
         if (term.isEmpty()) return
         activity.lifecycleScope.launch {
-            val urls: List<String> =
+            val options: List<CoverFetcher.Option> =
                 withContext(Dispatchers.IO) {
                     try {
                         CoverFetcher().search(term)
@@ -77,65 +81,114 @@ class CoverSearch(private val activity: FragmentActivity) {
                         emptyList()
                     }
                 }
-            if (urls.isEmpty()) {
+            if (options.isEmpty()) {
                 context.showToast(R.string.lng_cover_none)
                 return@launch
             }
-            choose(urls, 0, onPicked)
+            showGrid(options, onPicked)
         }
     }
 
-    private fun choose(urls: List<String>, index: Int, onPicked: suspend (ByteArray) -> Boolean) {
+    // Every result as a tile, tapping one saves it
+    private fun showGrid(
+        options: List<CoverFetcher.Option>,
+        onPicked: suspend (ByteArray) -> Boolean,
+    ) {
+        val dp: Float = activity.resources.displayMetrics.density
+        val margin: Int = (3 * dp).toInt()
+        val cell: Int = ((activity.resources.displayMetrics.widthPixels * 0.78f) / COLUMNS).toInt()
+        val grid =
+            GridLayout(activity).apply {
+                columnCount = COLUMNS
+                setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), 0)
+            }
+        val dialog =
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.lbl_album_art)
+                .setView(ScrollView(activity).apply { addView(grid) })
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+        for (option in options) {
+            val tile =
+                ImageView(activity).apply {
+                    layoutParams =
+                        GridLayout.LayoutParams().apply {
+                            width = cell
+                            height = cell
+                            setMargins(margin, margin, margin, margin)
+                        }
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(0x33FFFFFF)
+                    setOnClickListener {
+                        dialog.dismiss()
+                        save(option.full, onPicked)
+                    }
+                }
+            grid.addView(tile)
+            activity.lifecycleScope.launch {
+                val bytes: ByteArray? =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            CoverFetcher().download(option.thumb)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                if (bitmap != null) tile.setImageBitmap(bitmap)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun save(url: String, onPicked: suspend (ByteArray) -> Boolean) {
         activity.lifecycleScope.launch {
             val bytes: ByteArray? =
                 withContext(Dispatchers.IO) {
                     try {
-                        CoverFetcher().download(urls[index])
+                        CoverFetcher().download(url)
                     } catch (e: Exception) {
                         null
                     }
                 }
-            val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-            if (bytes == null || bitmap == null) {
-                context.showToast(R.string.lng_cover_none)
+            if (bytes == null) {
+                context.showToast(R.string.lng_cover_failed)
                 return@launch
             }
-            val image = ImageView(activity).apply { setImageBitmap(bitmap) }
-            MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.lbl_album_art)
-                .setView(image)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.lbl_next) { _, _ ->
-                    choose(urls, (index + 1) % urls.size, onPicked)
-                }
-                .setPositiveButton(R.string.lbl_save) { _, _ ->
-                    activity.lifecycleScope.launch {
-                        val ok: Boolean = onPicked(bytes)
-                        context.showToast(
-                            if (ok) R.string.lng_cover_saved else R.string.lng_cover_failed,
-                        )
-                    }
-                }
-                .show()
+            val ok: Boolean = onPicked(bytes)
+            context.showToast(if (ok) R.string.lng_cover_saved else R.string.lng_cover_failed)
         }
+    }
+
+    private companion object {
+        const val COLUMNS = 3
     }
 }
 
 /** What to search for when a song's art is wanted. */
 fun coverSearchTerm(context: Context, song: Song): String =
-    "${song.artists.resolveNames(context)} ${song.album.name.resolve(context)}".trim()
+    "${song.artists.resolveNames(context)} ${song.shownAlbum(context) ?: song.name.resolve(context)}"
+        .trim()
 
-/** Writes the image into the song's file as its embedded cover. */
+/**
+ * Shows the image as the song's cover right away, and also writes it into the file as the embedded
+ * cover when the file allows it.
+ */
 suspend fun saveSongCover(context: Context, song: Song, bytes: ByteArray): Boolean =
     withContext(Dispatchers.IO) {
         try {
-            val pfd: ParcelFileDescriptor =
-                context.contentResolver.openFileDescriptor(song.uri, "rw")
-                    ?: return@withContext false
-            TagWriter.writeCover(pfd.detachFd(), bytes, "image/jpeg")
+            CoverOverrides.saveSong(context, song, bytes)
         } catch (e: Exception) {
-            false
+            return@withContext false
         }
+        try {
+            val pfd: ParcelFileDescriptor? =
+                context.contentResolver.openFileDescriptor(song.uri, "rw")
+            if (pfd != null) TagWriter.writeCover(pfd.detachFd(), bytes, "image/jpeg")
+        } catch (e: Exception) {
+            // The override still shows, only the file stays as it was
+        }
+        true
     }
 
 /** Keeps the image as the playlist's own cover, used instead of the stack of song covers. */
@@ -143,6 +196,7 @@ suspend fun savePlaylistCover(context: Context, playlist: Playlist, bytes: ByteA
     withContext(Dispatchers.IO) {
         try {
             context.playlistCoverFile(playlist.uid.toString()).writeBytes(bytes)
+            CoverOverrides.changed()
             true
         } catch (e: Exception) {
             false

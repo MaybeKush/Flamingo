@@ -99,6 +99,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     view.translationX = dx
                     view.alpha = 1f - fade
                 }
+                peek(dx, fade)
             }
 
             override fun onEnd(
@@ -119,8 +120,17 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         .alpha(1f)
                         .setDuration(180)
                         .start()
+                    hidePeek(animated = true)
                     return
                 }
+                // Next song finishes fading in where the old one was
+                if (__peekStep != 0)
+                    for (view in peekViews()) view
+                        .animate()
+                        .translationX(0f)
+                        .alpha(1f)
+                        .setDuration(110)
+                        .start()
                 // Slide out the way it was going, the new song slides in from the other side
                 val sign: Float = if (dx < 0) -1f else 1f
                 for (view in swipedViews()) view
@@ -137,6 +147,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
             }
         }
     private var __enterFrom = 0f
+    private var __peekStep = 0
     private val swipeListener: SwipeTouchListener by lazy {
         SwipeTouchListener(requireContext(), false, swipeHandler)
     }
@@ -146,8 +157,63 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         return listOf(binding.playbackCover, binding.playbackSong, binding.playbackInfo)
     }
 
+    private fun peekViews(): List<View> {
+        val binding = binding ?: return emptyList()
+        return listOf(binding.playbackPeekCover, binding.playbackPeekSong, binding.playbackPeekInfo)
+    }
+
+    // Shows the song a swipe would land on, fading in from the side it's coming from
+    private fun peek(dx: Float, fade: Float) {
+        val binding = binding ?: return
+        if (dx == 0f) return
+        val step: Int = if (dx < 0) 1 else -1
+        if (__peekStep != step) {
+            val pager: PagerQueue = playbackModel.pagerQueue.value
+            val song: Song = pager.queue.getOrNull(pager.index + step) ?: return hidePeek()
+            val context = requireContext()
+            binding.playbackPeekCover.bind(song)
+            binding.playbackPeekSong.text = song.name.resolve(context)
+            binding.playbackPeekInfo.text = song.artists.resolveNames(context)
+            for (view in peekViews()) {
+                view.animate().cancel()
+                view.isVisible = true
+            }
+            __peekStep = step
+        }
+        val half: Float = binding.root.width * 0.5f
+        val shift: Float =
+            if (dx < 0) (dx + half).coerceAtLeast(0f) else (dx - half).coerceAtMost(0f)
+        for (view in peekViews()) {
+            view.translationX = shift
+            view.alpha = fade
+        }
+    }
+
+    private fun hidePeek(animated: Boolean = false) {
+        __peekStep = 0
+        for (view in peekViews()) {
+            view.animate().cancel()
+            if (animated)
+                view
+                    .animate()
+                    .alpha(0f)
+                    .setDuration(150)
+                    .withEndAction {
+                        view.translationX = 0f
+                        view.visibility = View.INVISIBLE
+                    }
+                    .start()
+            else {
+                view.alpha = 0f
+                view.translationX = 0f
+                view.visibility = View.INVISIBLE
+            }
+        }
+    }
+
     private fun resetSwiped() {
         __enterFrom = 0f
+        hidePeek()
         for (view in swipedViews()) view
             .animate()
             .translationX(0f)
@@ -222,7 +288,16 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         binding.playbackSong.text = song.name.resolve(context)
         binding.playbackInfo.text = song.artists.resolveNames(context)
         binding.playbackProgressBar.max = song.durationMs.msToDs().toInt()
-        if (__enterFrom != 0f) {
+        if (__enterFrom != 0f && __peekStep != 0) {
+            // The peek already showed this song, swap it for the real views without a blink
+            __enterFrom = 0f
+            for (view in swipedViews()) {
+                view.animate().cancel()
+                view.translationX = 0f
+                view.alpha = 1f
+            }
+            hidePeek()
+        } else if (__enterFrom != 0f) {
             // Came from a swipe, slide the new song in from the opposite side
             val from: Float = __enterFrom * binding.root.width * 0.5f
             __enterFrom = 0f

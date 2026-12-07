@@ -287,20 +287,14 @@ class ExoPlaybackStateHolder(
         // wrap around the queue, albeit playback will be paused.
         if (player.repeatMode == Player.REPEAT_MODE_ALL || player.hasNextMediaItem()) {
             player.seekToNext()
-            if (!playbackSettings.rememberPause) {
-                player.play()
-            }
         } else {
             player.seekTo(
                 player.currentTimeline.getFirstWindowIndex(player.shuffleModeEnabled),
                 C.TIME_UNSET,
             )
-            // TODO: Dislike the UX implications of this, I feel should I bite the bullet
-            //  and switch to dynamic skip enable/disable?
-            if (!playbackSettings.rememberPause) {
-                player.pause()
-            }
         }
+        // Skipping always starts playback, pause isn't carried over
+        player.play()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }
@@ -313,9 +307,7 @@ class ExoPlaybackStateHolder(
         } else {
             player.seekTo(0)
         }
-        if (!playbackSettings.rememberPause) {
-            player.play()
-        }
+        player.play()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }
@@ -328,9 +320,7 @@ class ExoPlaybackStateHolder(
 
         val trueIndex = indices[index]
         player.seekTo(trueIndex, C.TIME_UNSET) // Handles remaining custom logic
-        if (!playbackSettings.rememberPause) {
-            player.play()
-        }
+        player.play()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }

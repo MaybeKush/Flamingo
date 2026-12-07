@@ -173,9 +173,19 @@ fun Format.resolve(context: Context): String =
         is Format.Unknown -> extension ?: context.getString(R.string.cdc_unknown)
     }
 
-/** "Artist - Album", the album part is left out when it is unknown. */
+/** The album name worth showing, null when it's none, "Unknown album" or the useless "Music". */
+fun Song.shownAlbum(context: Context): String? {
+    if (album.name is Name.Unknown) return null
+    val name: String = album.name.resolve(context).trim()
+    if (name.isEmpty()) return null
+    if (name.equals("Music", true) || name.equals(context.getString(R.string.def_album), true))
+        return null
+    return name
+}
+
+/** "Artist - Album", the album part is left out when it isn't worth showing. */
 fun Song.artistLine(context: Context): String {
     val artists: String = artists.resolveNames(context)
-    if (album.name is Name.Unknown) return artists
-    return "$artists - ${album.name.resolve(context)}"
+    val album: String = shownAlbum(context) ?: return artists
+    return "$artists - $album"
 }

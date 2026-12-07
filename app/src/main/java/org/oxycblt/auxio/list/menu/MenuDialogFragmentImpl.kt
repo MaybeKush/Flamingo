@@ -111,9 +111,7 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                 val song = menu.song
                 val model = musicModel
                 CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
-                    saveSongCover(activity.applicationContext, song, bytes).also {
-                        if (it) model.refresh()
-                    }
+                    saveSongCover(activity.applicationContext, song, bytes)
                 }
             }
             else -> error("Unexpected menu item selected $item")
@@ -365,9 +363,7 @@ class PlaylistMenuDialogFragment : MenuDialogFragment<Menu.ForPlaylist>() {
                 val playlist = menu.playlist
                 val model = musicModel
                 CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
-                    savePlaylistCover(activity.applicationContext, playlist, bytes).also {
-                        if (it) model.refresh()
-                    }
+                    savePlaylistCover(activity.applicationContext, playlist, bytes)
                 }
             }
             R.id.action_share -> requireContext().share(menu.playlist)

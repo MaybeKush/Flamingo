@@ -136,6 +136,10 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
         selected.value = if (selected.value.size == items.size) listOf() else items.toList()
     }
 
+    /** How many items the visible list can select, for the "x / y selected" line. */
+    fun selectableCount(): Int =
+        selectableItems?.invoke()?.count { it !is MusicParent || it.songs.isNotEmpty() } ?: 0
+
     /** Select everything on the visible list, or clear if it's already all selected. */
     fun selectAllShown() {
         val items: List<Music> = selectableItems?.invoke() ?: return

@@ -79,6 +79,7 @@ import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.coordinatorLayoutBehavior
 import org.oxycblt.auxio.util.dampen
 import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.recycler
@@ -124,26 +125,29 @@ class PlaybackPanelFragment :
     private enum class Follow {
         PAGER,
         LYRICS,
+        CLOSE,
         FIRE,
     }
 
     private var __follow = Follow.FIRE
     private var __appliedDx = 0f
+    private var __sheetStartTop = 0
     private val coverSwipeListener: SwipeTouchListener by lazy {
         SwipeTouchListener(requireContext(), false, swipeHandler)
     }
     private val swipeHandler =
         object : SwipeTouchListener.Handler {
-            override val claimsDownDrag: Boolean
-                get() = gestureSettings.actionFor(SwipeDirection.DOWN) != GestureAction.CLOSE_PLAYER
-
             override fun onStart(direction: SwipeDirection): Boolean {
                 val binding: FragmentPlaybackPanelBinding = binding ?: return false
                 val action: GestureAction = gestureSettings.actionFor(direction)
                 if (action == GestureAction.NONE) return false
-                // Sheet follows the finger on its own for this one
-                if (direction == SwipeDirection.DOWN && action == GestureAction.CLOSE_PLAYER)
-                    return false
+                // The sheet doesn't pick up drags while expanded, so we move it ourselves
+                if (direction == SwipeDirection.DOWN && action == GestureAction.CLOSE_PLAYER) {
+                    val sheet: View = playerSheet() ?: return false
+                    __follow = Follow.CLOSE
+                    __sheetStartTop = sheet.top
+                    return true
+                }
                 val pager = binding.playbackPager
                 val step: Int =
                     when {
@@ -179,6 +183,11 @@ class PlaybackPanelFragment :
                     }
                     Follow.LYRICS ->
                         lyricsPanel?.setProgress(-dy / (binding.playbackContent.height * 0.4f))
+                    Follow.CLOSE -> {
+                        val sheet: View = playerSheet() ?: return
+                        sheetBehavior(sheet)
+                            ?.dragSheetBy(sheet, dy.toInt() - (sheet.top - __sheetStartTop))
+                    }
                     Follow.FIRE -> {}
                 }
             }
@@ -208,6 +217,10 @@ class PlaybackPanelFragment :
                         val panel: LyricsPanel? = lyricsPanel
                         panel?.settle(!cancelled && (panel.progress > 0.35f || -vy > 1000f))
                     }
+                    Follow.CLOSE -> {
+                        val sheet: View = playerSheet() ?: return
+                        sheetBehavior(sheet)?.releaseSheet(sheet, vy, cancelled)
+                    }
                     Follow.FIRE -> {
                         val far: Float =
                             ViewConfiguration.get(requireContext()).scaledTouchSlop * 6f
@@ -218,6 +231,11 @@ class PlaybackPanelFragment :
         }
 
     override fun swipeFollower(): SwipeTouchListener = coverSwipeListener
+
+    private fun playerSheet(): View? = binding?.root?.rootView?.findViewById(R.id.playback_sheet)
+
+    private fun sheetBehavior(sheet: View): PlaybackBottomSheetBehavior<*>? =
+        sheet.coordinatorLayoutBehavior as? PlaybackBottomSheetBehavior<*>
 
     private fun followTexts(binding: FragmentPlaybackPanelBinding, dx: Float) {
         val fade: Float = (abs(dx) / (binding.playbackContent.width * 0.5f)).coerceAtMost(1f)
@@ -409,6 +427,7 @@ class PlaybackPanelFragment :
     private fun setupLyrics(binding: FragmentPlaybackPanelBinding) {
         val panel = LyricsPanel(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
         panel.onClose = { toggleLyrics(false) }
+        playbackModel.closeLyrics = { toggleLyrics(false) }
         panel.onPlayPause = { playbackModel.togglePlaying() }
         panel.onProgress = { playbackModel.lyricsProgress = it }
         panel.onOpenChanged = { binding.playbackLyrics.isChecked = it }
@@ -568,6 +587,7 @@ class PlaybackPanelFragment :
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
         playbackModel.lyricsProgress = 0f
+        playbackModel.closeLyrics = null
         lyricsPanel = null
         __lyricsJob?.cancel()
         equalizerLauncher = null

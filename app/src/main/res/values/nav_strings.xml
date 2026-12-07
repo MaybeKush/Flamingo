@@ -22,6 +22,7 @@
     <string name="fmt_sleep_minutes">%d min</string>
     <string name="fmt_sleep_left">Sleep timer, %d min left</string>
     <string name="lbl_select_all">All</string>
+    <string name="fmt_selected_of">%1$d / %2$d selected</string>
     <string name="lbl_save_queue">Save queue</string>
     <string name="lbl_remove">Remove</string>
     <string name="lbl_remove_duplicates">Remove duplicates</string>

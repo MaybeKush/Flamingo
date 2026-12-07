@@ -137,6 +137,7 @@ class MainFragment :
     private var detailBackCallback: DetailBackPressedCallback? = null
     private var selectionBackCallback: SelectionBackPressedCallback? = null
     private var speedDialBackCallback: SpeedDialBackPressedCallback? = null
+    private var lyricsBackCallback: OnBackPressedCallback? = null
     private var navigationListener: DialogAwareNavigationListener? = null
     private var lastInsets: WindowInsets? = null
     private var navContentHeight = 0
@@ -236,6 +237,12 @@ class MainFragment :
         val selectionBackCallback =
             SelectionBackPressedCallback(listModel).also { selectionBackCallback = it }
         speedDialBackCallback = SpeedDialBackPressedCallback()
+        lyricsBackCallback =
+            object : OnBackPressedCallback(false) {
+                override fun handleOnBackPressed() {
+                    playbackModel.closeLyrics?.invoke()
+                }
+            }
         rootBackCallback = RootBackPressedCallback()
         categoryBackCallback = CategoryBackPressedCallback()
 
@@ -442,6 +449,8 @@ class MainFragment :
             addCallback(viewLifecycleOwner, requireNotNull(selectionBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(detailBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(sheetBackCallback))
+            // Added last so it wins, back leaves the lyrics before anything else
+            addCallback(viewLifecycleOwner, requireNotNull(lyricsBackCallback))
         }
     }
 
@@ -460,6 +469,7 @@ class MainFragment :
     override fun onDestroyBinding(binding: FragmentMainBinding) {
         super.onDestroyBinding(binding)
         speedDialBackCallback = null
+        lyricsBackCallback = null
         rootBackCallback = null
         categoryBackCallback = null
         sheetBackCallback = null
@@ -615,6 +625,7 @@ class MainFragment :
 
         // Full size lyrics have no queue, it fades away as they open
         val lyricsRatio: Float = playbackModel.lyricsProgress
+        lyricsBackCallback?.isEnabled = lyricsRatio > 0f && playbackInRatio > 0.9f
         if (lyricsRatio > 0f) {
             queueSheetBehavior?.isDraggable = false
             __lyricsLockedQueue = true
@@ -628,7 +639,7 @@ class MainFragment :
             val queueFade: Float =
                 if (queueSheetBehavior == null) 1f
                 else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 3, 1f)
-            alpha = min(playbackInRatio, queueFade) * (1f - lyricsRatio)
+            alpha = min(playbackInRatio, queueFade)
             isInvisible = alpha == 0f
             // The expanded sheet hangs below the screen by the status bar height, so lift the row
             // by however much it still overflows above the gesture area
@@ -949,17 +960,13 @@ class MainFragment :
             val playlist: Playlist? = listModel.selected.value.singleOrNull() as? Playlist
             if (playlist != null) {
                 CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
-                    savePlaylistCover(activity.applicationContext, playlist, bytes).also {
-                        if (it) musicModel.refresh()
-                    }
+                    savePlaylistCover(activity.applicationContext, playlist, bytes)
                 }
                 return@setOnClickListener
             }
             val song: Song = singleSelectedSong() ?: return@setOnClickListener
             CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
-                saveSongCover(activity.applicationContext, song, bytes).also {
-                    if (it) musicModel.refresh()
-                }
+                saveSongCover(activity.applicationContext, song, bytes)
             }
         }
     }
@@ -985,6 +992,9 @@ class MainFragment :
         val binding = binding ?: return
         if (selected.isNotEmpty()) __hideOffset = 0f
         updateActionRow()
+        val total: Int = maxOf(listModel.selectableCount(), selected.size)
+        binding.selCount.text = getString(R.string.fmt_selected_of, selected.size, total)
+        binding.selAll.isChecked = total > 0 && selected.size == total
         val single: Boolean = selected.singleOrNull() is Song
         binding.selEditTags.isEnabled = single
         binding.selEditTags.alpha = if (single) 1f else 0.38f

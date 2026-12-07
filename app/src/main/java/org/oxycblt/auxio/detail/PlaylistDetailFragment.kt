@@ -158,9 +158,7 @@ class PlaylistDetailFragment :
             val playlist: Playlist = detailModel.currentPlaylist.value ?: return true
             val activity = requireActivity()
             CoverSearch(activity).show(playlist.name.resolve(activity)) { bytes ->
-                savePlaylistCover(activity.applicationContext, playlist, bytes).also {
-                    if (it) musicModel.refresh()
-                }
+                savePlaylistCover(activity.applicationContext, playlist, bytes)
             }
             return true
         }

@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.playback.queue
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -81,7 +82,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
 
         overlay =
-            QueueOverlay(requireContext(), binding.queueRecycler, queueModel::setStopMarker).also {
+            QueueOverlay(requireContext(), binding.queueRecycler, ::dragStopMarker).also {
                 binding.queueRecycler.addItemDecoration(it)
                 binding.queueRecycler.addOnItemTouchListener(it)
             }
@@ -109,7 +110,14 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueStopToggle.setOnClickListener {
             val size = queueModel.queue.value.size
             if (queueModel.stopMarker.value >= 0) queueModel.setStopMarker(-1)
-            else queueModel.setStopMarker(min(queueModel.index.value + 1, size))
+            else {
+                // Comes back where it was last left, but never behind the playing song
+                val remembered: Int = stopPrefs().getInt(KEY_STOP_GAP, -1)
+                val first: Int = min(queueModel.index.value + 1, size)
+                queueModel.setStopMarker(
+                    if (remembered < 0) first else remembered.coerceIn(first, size),
+                )
+            }
         }
         binding.queueSelectionRemove.setOnClickListener {
             __selected.sortedDescending().forEach { queueModel.removeQueueDataItem(it) }
@@ -243,6 +251,14 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             .show()
     }
 
+    private fun stopPrefs() =
+        requireContext().getSharedPreferences("flamingo_queue", Context.MODE_PRIVATE)
+
+    private fun dragStopMarker(gap: Int) {
+        stopPrefs().edit().putInt(KEY_STOP_GAP, gap).apply()
+        queueModel.setStopMarker(gap)
+    }
+
     private fun updateStopMarker(gap: Int) {
         val binding = requireBinding()
         val on: Boolean = gap >= 0
@@ -308,5 +324,9 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 binding.queueRecycler.scrollToPosition(min(queue.lastIndex, offset))
             }
         }
+    }
+
+    private companion object {
+        const val KEY_STOP_GAP = "stop_marker_gap"
     }
 }

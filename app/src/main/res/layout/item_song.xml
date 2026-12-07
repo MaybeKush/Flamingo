@@ -52,10 +52,22 @@
         android:alpha="0.6"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintEnd_toStartOf="@+id/song_rating"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toBottomOf="@+id/song_info"
-        tools:text="3:30 | mp3" />
+        tools:text="3:30 | ▶5" />
+
+    <TextView
+        android:id="@+id/song_rating"
+        style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/spacing_mid_medium"
+        android:textColor="?attr/colorPrimary"
+        android:visibility="gone"
+        app:layout_constraintBaseline_toBaselineOf="@+id/song_extra"
+        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        tools:text="★★★★" />
 
     <org.oxycblt.auxio.ui.RippleFixMaterialButton
         android:id="@+id/song_menu"

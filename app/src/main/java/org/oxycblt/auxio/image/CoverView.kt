@@ -121,6 +121,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private var currentShapeAppearance: ShapeAppearanceModel
     private var __errorImage: Image? = null
     private var __errorRes = 0
+    private var __rebind: (() -> Unit)? = null
+    private val __onCoverChanged: () -> Unit = { __rebind?.invoke() }
 
     init {
         // Obtain some StyledImageView attributes to use later when theming the custom view.
@@ -274,9 +276,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        CoverOverrides.listen(__onCoverChanged)
         invalidateRootAlpha()
         invalidatePlaybackIndicatorAlpha(playbackIndicator ?: return)
         invalidateSelectionIndicatorAlpha(selectionBadge ?: return)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        CoverOverrides.unlisten(__onCoverChanged)
     }
 
     override fun setEnabled(enabled: Boolean) {
@@ -352,7 +360,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      */
     fun bind(song: Song) =
         bindImpl(
-            { song.cover },
+            { CoverOverrides.forSong(context, song) ?: song.cover },
             context.getString(R.string.desc_album_cover, song.album.name),
             R.drawable.ic_album_24,
             squareishShapeAppearance,
@@ -366,21 +374,20 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     fun bind(album: Album) {
         bindImpl(
             {
-                // Generally it's not desirable for many albums to show all of their covers since
-                // unlike artists/genres they don't really change. Therefore just pick the most
-                // "prominent" cover (the one with the most instances) and load that like you
-                // would a song instead.
-                album.covers.covers
-                    .groupBy { it.id }
-                    .maxByOrNull { it.value.size }
-                    ?.value
-                    ?.firstOrNull()
+                album.songs.firstNotNullOfOrNull { CoverOverrides.forSong(context, it) }
+                    ?: bestCover(album)
             },
             context.getString(R.string.desc_album_cover, album.name),
             R.drawable.ic_album_24,
             squareishShapeAppearance,
         )
     }
+
+    // Generally it's not desirable for many albums to show all of their covers since unlike
+    // artists/genres they don't really change. Pick the most "prominent" cover (the one with the
+    // most instances) and load that like you would a song instead.
+    private fun bestCover(album: Album): Cover? =
+        album.covers.covers.groupBy { it.id }.maxByOrNull { it.value.size }?.value?.firstOrNull()
 
     /**
      * Bind an [Artist]'s image to this view.
@@ -506,6 +513,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // prep proper shape to use if necessary. be safe and do it now
         // idk if doing it at layout time will cause issues
         updateShapeAppearance(shapeAppearanceModel)
+        __rebind = { bindWait(img, desc, errorRes, shapeAppearanceModel) }
         bindWait(img, desc, errorRes, shapeAppearanceModel)
     }
 
