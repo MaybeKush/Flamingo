@@ -25,7 +25,6 @@
     <string name="lbl_version">Versão</string>
     <string name="lbl_code">Código fonte</string>
     <string name="lbl_licenses">Licenças</string>
-    <string name="lbl_author_name">Desenvolvido por Alexander Capehart</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Definições</string>
     <string name="set_ui">Aparência e sensação</string>
@@ -162,7 +161,6 @@
     <string name="lbl_indexing">A carregar música</string>
     <string name="lbl_observing">A monitorizar a biblioteca de música</string>
     <string name="lbl_equalizer">Equalizador</string>
-    <string name="info_app_desc">Um reprodutor de música simples e racional para Android.</string>
     <string name="set_display">Mostrar</string>
     <string name="set_lib_tabs">Abas da biblioteca</string>
     <string name="set_lib_tabs_desc">Altere a visibilidade e a ordem das abas da biblioteca</string>
@@ -208,7 +206,6 @@
     <string name="lng_observing">A Monitorizar alterações na sua biblioteca de músicas…</string>
     <string name="set_observing_desc">Recarrega a biblioteca de músicas sempre que ela mudar (requer notificação fixa)</string>
     <string name="lbl_reset">Repor</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lng_widget">Vêr e controlar a reprodução da música</string>
     <string name="set_black_mode_desc">Utilizar tema preto escuro puro</string>
     <string name="set_hide_collaborators_desc">Mostrar apenas artistas que foram creditados diretamente no álbum (funciona melhor em músicas com metadados completos)</string>
@@ -220,7 +217,7 @@
     <string name="set_reindex">Recarregar música</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="set_rescan">Procurar músicas novamente</string>
-    <string name="desc_auxio_icon">Ícone do Auxio</string>
+    <string name="desc_auxio_icon">Ícone do Flamingo</string>
     <string name="lbl_shuffle_shortcut_long">Misturar tudo</string>
     <string name="set_play_in_list_with">Ao tocar da biblioteca</string>
     <string name="lbl_singles">Singles</string>
@@ -286,10 +283,7 @@
     <string name="lbl_demos">Demos</string>
     <string name="lbl_replaygain_track">Ajuste de faixa ReplayGain</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_donate">Doar</string>
-    <string name="lbl_supporters">Apoiadores</string>
     <string name="lng_playlist_exported">Lista de reprodução exportada</string>
-    <string name="lng_supporters_promo">Doe para o projeto para ter o seu nome adicionado aqui!</string>
     <string name="set_remember_pause">Lembrar pausa</string>
     <string name="set_remember_pause_desc">Continuar a reproduzir/pausado quando ao pular ou editar a fila</string>
     <string name="lbl_empty_playlist">Lista de reprodução vazia</string>
@@ -305,7 +299,7 @@
     <string name="lbl_replaygain_album">Ajuste do álbum ReplayGain</string>
     <string name="lbl_path_style_relative">Relativo</string>
     <string name="lbl_windows_paths">Usar caminhos compatíveis com Windows</string>
-    <string name="lng_tasker_start">Inicia o Auxio usando o estado gravado anteriormente. Se nenhum estado gravado estiver disponível, todas as músicas serão baralhadas. A reprodução começará imediatamente.\n\nAVISO: Tenha cuidado ao controlar este serviço, se fechá-lo e tentar usá-lo novamente, provavelmente irá travar a app.</string>
+    <string name="lng_tasker_start">Inicia o Flamingo usando o estado gravado anteriormente. Se nenhum estado gravado estiver disponível, todas as músicas serão baralhadas. A reprodução começará imediatamente.\n\nAVISO: Tenha cuidado ao controlar este serviço, se fechá-lo e tentar usá-lo novamente, provavelmente irá travar a app.</string>
     <string name="lbl_start_playback">Iniciar reprodução</string>
     <string name="def_album">Álbum desconhecido</string>
     <string name="lbl_feedback">Opinião</string>
@@ -321,7 +315,6 @@
     <string name="lng_empty_genres">Os seus gêneros aparecerão aqui.</string>
     <string name="lng_empty_playlists">As suas listas de reprodução aparecerão aqui.</string>
     <string name="set_with_hidden_desc">Ignorar ficheiros e pastas que estão ocultos (por exemplo, .cache)</string>
-    <string name="lbl_email">Envie um e-mail</string>
     <string name="lbl_github">Crie um problema no GitHub</string>
     <string name="lng_file_picker">Carrega músicas a partir das pastas que selecionou. Mais lento, porém mais confiável. Requer a app do gestão de ficheiros original instalado.</string>
     <string name="lng_system_database">Carrega as músicas que o Android deteta. Mais rápido, porém menos confiável. Não suporta a recursos que dependem do sistema de ficheiros, como cover.jpg.</string>

@@ -39,6 +39,12 @@ interface HomeSettings : Settings<HomeSettings.Listener> {
     var homeTabs: Array<Tab>
     /** Whether to hide artists considered "collaborators" from the home UI. */
     val shouldHideCollaborators: Boolean
+    /** What the home button shows, null for the main menu. */
+    val homeCategory: HomeCategory?
+    /** The folder it opens when set to Folders, null for the list of them. */
+    val homeFolder: String?
+
+    fun setHome(category: HomeCategory?, folder: String?)
 
     interface Listener {
         /** Called when the [homeTabs] configuration changes. */
@@ -46,6 +52,9 @@ interface HomeSettings : Settings<HomeSettings.Listener> {
 
         /** Called when the [shouldHideCollaborators] configuration changes. */
         fun onHideCollaboratorsChanged() {}
+
+        /** Called when the [homeCategory] configuration changes. */
+        fun onHomeCategoryChanged() {}
     }
 }
 
@@ -68,6 +77,23 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
 
     override val shouldHideCollaborators: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_hide_collaborators), false)
+
+    // 0 is the main menu, the rest are one past their category
+    override val homeCategory: HomeCategory?
+        get() =
+            HomeCategory.entries.getOrNull(
+                sharedPreferences.getInt(getString(R.string.set_key_home_button), 1) - 1,
+            )
+
+    override val homeFolder: String?
+        get() = sharedPreferences.getString(getString(R.string.set_key_home_folder), null)
+
+    override fun setHome(category: HomeCategory?, folder: String?) {
+        sharedPreferences.edit {
+            putInt(getString(R.string.set_key_home_button), category?.let { it.ordinal + 1 } ?: 0)
+            putString(getString(R.string.set_key_home_folder), folder)
+        }
+    }
 
     override fun migrate() {
         if (sharedPreferences.contains(OLD_KEY_LIB_TABS)) {
@@ -98,6 +124,8 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
                 L.d("Dispatching collaborator setting change")
                 listener.onHideCollaboratorsChanged()
             }
+            getString(R.string.set_key_home_button),
+            getString(R.string.set_key_home_folder) -> listener.onHomeCategoryChanged()
         }
     }
 

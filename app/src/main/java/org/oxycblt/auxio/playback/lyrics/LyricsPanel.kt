@@ -29,9 +29,9 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.SeekBar
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
@@ -42,7 +42,7 @@ import org.oxycblt.musikr.Song
  * Full player lyrics. Covers the whole player (the controls are hidden under it), keeps a compact
  * strip with the song, play/pause and progress at the bottom. Swipe down or tap the strip to leave.
  */
-class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(context) {
+class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameLayout(context) {
     val lyricsView = LyricsView(context, onSeek)
     var onClose: () -> Unit = {}
     var onPlayPause: () -> Unit = {}
@@ -64,7 +64,7 @@ class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(contex
     private val title: TextView
     private val info: TextView
     private val playPause: MaterialButton
-    private val progressBar: LinearProgressIndicator
+    private val progressBar: SeekBar
     private val host: View
     private val romanizeButton: ImageButton
     private val emptyActions: View
@@ -80,6 +80,7 @@ class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(contex
     private var __vy = 0f
     private var __dragging = false
     private var __fromList = false
+    private var __seeking = false
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_lyrics_panel, this, true)
@@ -116,6 +117,21 @@ class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(contex
         }
         findViewById<View>(R.id.lyrics_strip).setOnClickListener { onClose() }
         playPause.setOnClickListener { onPlayPause() }
+        progressBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {}
+
+                override fun onStartTrackingTouch(bar: SeekBar) {
+                    __seeking = true
+                }
+
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    __seeking = false
+                    // The bar counts in tenths of a second
+                    onSeek(bar.progress * 100L)
+                }
+            },
+        )
         // Swallow taps so nothing leaks to the player underneath
         isClickable = true
         visibility = GONE
@@ -153,7 +169,7 @@ class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(contex
     }
 
     fun setPositionDs(positionDs: Long) {
-        progressBar.progress = positionDs.toInt()
+        if (!__seeking) progressBar.progress = positionDs.toInt()
         lyricsView.setPosition(positionDs * 100)
     }
 

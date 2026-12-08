@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.playback.lyrics
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -45,7 +46,9 @@ constructor(
     private var cached: Lyrics? = null
 
     val hasAllFilesAccess: Boolean
-        get() = Environment.isExternalStorageManager()
+        // Older Android only needs the normal storage permission
+        get() =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
     private val overrideDir: File by lazy { File(context.filesDir, "lyrics").apply { mkdirs() } }
     private val failedOnline = mutableSetOf<String>()

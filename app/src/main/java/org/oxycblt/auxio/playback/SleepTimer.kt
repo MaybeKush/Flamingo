@@ -32,8 +32,11 @@ import org.oxycblt.auxio.playback.state.PlaybackStateManager
 class SleepTimer @Inject constructor(private val playbackManager: PlaybackStateManager) {
     private val handler = Handler(Looper.getMainLooper())
     private var __endAtMs = 0L
+    private var __finishSong = false
+    // Queue spot that gets to play out after time is up
+    private var __lastIndex: Int? = null
 
-    /** Millis left until playback pauses, null if no timer is running. */
+    /** Millis left until playback pauses, 0 while the last song plays out, null if off. */
     val remainingMs: StateFlow<Long?>
         field = MutableStateFlow<Long?>(null)
 
@@ -42,17 +45,37 @@ class SleepTimer @Inject constructor(private val playbackManager: PlaybackStateM
             override fun run() {
                 val left = __endAtMs - SystemClock.elapsedRealtime()
                 if (left <= 0) {
-                    remainingMs.value = null
-                    playbackManager.playing(false)
+                    if (__finishSong) playOut() else stop()
                     return
                 }
                 remainingMs.value = left
                 handler.postDelayed(this, 1000)
             }
+
+            private fun playOut() {
+                val last: Int = __lastIndex ?: playbackManager.index
+                __lastIndex = last
+                val song = playbackManager.currentSong
+                if (song == null || !playbackManager.progression.isPlaying) {
+                    stop()
+                    return
+                }
+                val songLeft: Long =
+                    song.durationMs - playbackManager.progression.calculateElapsedPositionMs()
+                // Stops a hair early so the next one never starts
+                if (playbackManager.index != last || songLeft <= END_MARGIN_MS) {
+                    stop()
+                    return
+                }
+                remainingMs.value = 0L
+                handler.postDelayed(this, (songLeft - END_MARGIN_MS).coerceIn(50L, 500L))
+            }
         }
 
-    fun start(minutes: Int) {
+    fun start(minutes: Int, finishSong: Boolean) {
         handler.removeCallbacks(tick)
+        __finishSong = finishSong
+        __lastIndex = null
         __endAtMs = SystemClock.elapsedRealtime() + minutes * 60_000L
         tick.run()
     }
@@ -60,5 +83,14 @@ class SleepTimer @Inject constructor(private val playbackManager: PlaybackStateM
     fun cancel() {
         handler.removeCallbacks(tick)
         remainingMs.value = null
+    }
+
+    private fun stop() {
+        remainingMs.value = null
+        playbackManager.playing(false)
+    }
+
+    private companion object {
+        const val END_MARGIN_MS = 250L
     }
 }

@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.playback.state
 
 import javax.inject.Inject
+import org.oxycblt.auxio.home.folderKey
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.MusicRepository
@@ -52,6 +53,8 @@ interface PlaybackCommand {
         fun song(song: Song, shuffle: ShuffleMode): PlaybackCommand?
 
         fun songFromAll(song: Song, shuffle: ShuffleMode): PlaybackCommand?
+
+        fun songFromFolder(song: Song, shuffle: ShuffleMode): PlaybackCommand?
 
         fun songFromAlbum(song: Song, shuffle: ShuffleMode): PlaybackCommand?
 
@@ -104,6 +107,13 @@ constructor(
         newCommand(song, null, listOf(song), shuffle)
 
     override fun songFromAll(song: Song, shuffle: ShuffleMode) = newCommand(song, shuffle)
+
+    override fun songFromFolder(song: Song, shuffle: ShuffleMode): PlaybackCommand? {
+        val library = musicRepository.library ?: return null
+        val folder: String = song.folderKey()
+        val songs: List<Song> = library.songs.filter { it.folderKey() == folder }
+        return newCommand(song, null, songs, listSettings.songSort, shuffle)
+    }
 
     override fun songFromAlbum(song: Song, shuffle: ShuffleMode) =
         newCommand(song, song.album, listSettings.albumSongSort, shuffle)

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="MissingTranslation">
-    <string name="info_app_desc">Простой и рациональный музыкальный проигрыватель.</string>
     <string name="lng_widget">Настройки воспроизведения</string>
     <string name="lbl_retry">Повторить попытку</string>
     <string name="lbl_genres">Жанры</string>
@@ -34,7 +33,6 @@
     <string name="lbl_version">Версия</string>
     <string name="lbl_code">Исходный код</string>
     <string name="lbl_licenses">Лицензии</string>
-    <string name="lbl_author_name">Разработано Александром Кейпхартом</string>
     <string name="set_root_title">Настройки</string>
     <string name="set_ui">Внешний вид</string>
     <string name="set_theme">Тема</string>
@@ -82,7 +80,7 @@
     <string name="desc_tab_handle">Переместить вкладку</string>
     <string name="desc_clear_search">Очистить поисковый запрос</string>
     <string name="desc_music_location_delete">Удалить папку</string>
-    <string name="desc_auxio_icon">Иконка Auxio</string>
+    <string name="desc_auxio_icon">Иконка Flamingo</string>
     <string name="desc_no_cover">Обложка альбома</string>
     <string name="desc_album_cover">Обложка альбома %s</string>
     <string name="desc_artist_image">Фото исполнителя %s</string>
@@ -224,7 +222,6 @@
     </plurals>
     <string name="set_separators_warning">Предупреждение: Использование этой настройки может привести к тому, что некоторые теги будут неправильно интерпретироваться как имеющие несколько значений. Вы можете решить эту проблему, добавив к нежелательным символам-разделителям обратную косую черту (\\).</string>
     <string name="fmt_selected">%d выбрано</string>
-    <string name="lbl_wiki">Вики</string>
     <string name="lbl_reset">Сбросить</string>
     <string name="fmt_list">%1$s,%2$s</string>
     <string name="set_play_song_from_genre">Играть жанр</string>
@@ -295,17 +292,13 @@
     <string name="lbl_replaygain_album">Подстройка ReplayGain альбома</string>
     <string name="lbl_replaygain_track">Подстройка ReplayGain песни</string>
     <string name="lbl_author">Автор</string>
-    <string name="lbl_donate">Пожертвовать</string>
-    <string name="lbl_supporters">Сторонники</string>
-    <string name="lng_supporters_promo">Сделайте пожертвование проекту, чтобы ваше имя было добавлено сюда!</string>
     <string name="set_remember_pause_desc">Оставлять воспроизведение/паузу во время пропуска или редактирования очереди</string>
     <string name="set_remember_pause">Запоминать паузу</string>
     <string name="set_replay_gain_mode_off">Откл.</string>
-    <string name="lng_tasker_start">Запускать Auxio, используя ранее сохранённое состояние. если сохранённое состояние недоступно, все песни будут перетасованы. Воспроизведение начнётся немедленно. \n \nПредупреждение: будьте осторожны при управлении этой службой, если вы закроете её, а затем попытаетесь использовать снова, вы, вероятно, приведёте к сбою приложения.</string>
+    <string name="lng_tasker_start">Запускать Flamingo, используя ранее сохранённое состояние. если сохранённое состояние недоступно, все песни будут перетасованы. Воспроизведение начнётся немедленно. \n \nПредупреждение: будьте осторожны при управлении этой службой, если вы закроете её, а затем попытаетесь использовать снова, вы, вероятно, приведёте к сбою приложения.</string>
     <string name="lbl_start_playback">Начать воспроизведение</string>
     <string name="lbl_more">Больше</string>
     <string name="lbl_feedback">Отзывы</string>
-    <string name="lbl_email">Отправить электронное письмо</string>
     <string name="cnt_mp4">MPEG-4, содержащий %s</string>
     <string name="def_album">Неизвестный альбом</string>
     <string name="lng_empty_artists">Здесь появятся ваши исполнители.</string>

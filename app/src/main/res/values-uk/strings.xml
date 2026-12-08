@@ -60,7 +60,6 @@
     <string name="lbl_compilation_remix">Збірка реміксів</string>
     <string name="lbl_bitrate">Бітрейт</string>
     <string name="lbl_observing">Моніторинг музичної бібліотеки</string>
-    <string name="info_app_desc">Простий і раціональний музичний плеєр для Android.</string>
     <string name="lbl_indexing">Завантаження музики</string>
     <string name="lbl_album">Альбом</string>
     <string name="lbl_singles">Сингли</string>
@@ -119,7 +118,6 @@
     <string name="lbl_ep_live">Концертний мініальбом</string>
     <string name="lbl_library_counts">Статистика бібліотеки</string>
     <string name="lng_indexing">Завантаження музичної бібліотеки…</string>
-    <string name="lbl_author_name">Розроблено Олександром Кейпхартом</string>
     <string name="fmt_lib_artist_count">Завантажено виконавців: %d</string>
     <string name="set_theme_auto">Автоматично</string>
     <string name="set_accent">Кольоровий акцент</string>
@@ -193,7 +191,6 @@
     <string name="clr_cyan">Блакитний</string>
     <string name="clr_teal">Зеленувато-блакитний</string>
     <string name="clr_purple">Фіолетовий</string>
-    <string name="lbl_wiki">Вікі</string>
     <string name="desc_change_repeat">Змінити режим повтору</string>
     <string name="desc_tab_handle">Перемістити дану вкладку</string>
     <string name="desc_clear_search">Очистити пошуковий запит</string>
@@ -217,7 +214,7 @@
     <string name="desc_skip_prev">Перейти до попередньої пісні</string>
     <string name="clr_red">Червоний</string>
     <string name="cdc_mp4">Звук MPEG-4</string>
-    <string name="desc_auxio_icon">Іконка Auxio</string>
+    <string name="desc_auxio_icon">Іконка Flamingo</string>
     <string name="clr_pink">Рожевий</string>
     <string name="clr_orange">Помаранчевий</string>
     <string name="clr_brown">Коричневий</string>
@@ -292,11 +289,8 @@
     <string name="lbl_export_playlist">Експортувати список відтворення</string>
     <string name="err_export_failed">Неможливо експортувати список відтворення в цей файл</string>
     <string name="lbl_import_playlist">Імпортувати список відтворення</string>
-    <string name="lbl_donate">Пожертвувати</string>
-    <string name="lbl_supporters">Прибічники</string>
     <string name="lbl_replaygain_track">Налаштування треку ReplayGain</string>
     <string name="lbl_replaygain_album">Налаштування альбому ReplayGain</string>
-    <string name="lng_supporters_promo">Пожертвуйте на проєкт, щоб ваше ім\'я було додано сюди!</string>
     <string name="lbl_author">Автор</string>
     <string name="set_remember_pause_desc">Залишати відтворення/паузу під час пропуску або редагування черги</string>
     <string name="set_remember_pause">Запам\'ятовувати паузу</string>
@@ -306,7 +300,6 @@
     <string name="lbl_more">Більше</string>
     <string name="lbl_feedback">Зворотній зв\'язок</string>
     <string name="lbl_github">Зробіть випуск на GitHub</string>
-    <string name="lbl_email">Надіслати електронний лист</string>
     <string name="def_album">Невідомий альбом</string>
     <string name="cnt_mp4">MPEG-4, що містить %s</string>
     <string name="cdc_unknown">Невідомий</string>

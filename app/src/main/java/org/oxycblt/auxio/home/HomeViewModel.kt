@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.home
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,6 +35,7 @@ import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.search.songsMatching
 import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.StatsRepository
 import org.oxycblt.auxio.stats.statsKey
@@ -59,7 +61,8 @@ constructor(
     private val playbackSettings: PlaybackSettings,
     homeGeneratorFactory: HomeGenerator.Factory,
     private val statsRepository: StatsRepository,
-) : ViewModel(), HomeGenerator.Invalidator {
+    private val homeSettings: HomeSettings,
+) : ViewModel(), HomeGenerator.Invalidator, HomeSettings.Listener {
     /** Ratings, play counts and last played times by song key. */
     val stats: StateFlow<Map<String, SongStats>> = statsRepository.stats
 
@@ -75,15 +78,20 @@ constructor(
         private set
 
     /** A sort that only the current category uses, never saved. */
-    private var __songSortOverride: Sort? = null
+    private var __songSortOverride: Sort? = homeSettings.homeCategory?.sort()
+    private var __folder: String? = homePlace().folder
 
     /** The current [Sort] used for [songList]. */
     val songSort: Sort
         get() = __songSortOverride ?: listSettings.songSort
 
     /** The [PlaySong] instructions to use when playing a [Song]. */
-    val playWith
-        get() = playbackSettings.playInListWith
+    val playWith: PlaySong
+        get() {
+            val with: PlaySong = playbackSettings.playInListWith
+            // "All songs" means all of the folder in there
+            return if (with == PlaySong.FromAll && __folder != null) PlaySong.FromFolder else with
+        }
 
     /** A list of [Album]s, sorted by the preferred [Sort], to be shown in the home view. */
     val albumList: StateFlow<List<Album>>
@@ -143,6 +151,16 @@ constructor(
     val empty: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    /**
+     * What the playlist page or folder on screen is filtered by, null while its search is closed.
+     */
+    val listQuery: StateFlow<String?>
+        field = MutableStateFlow<String?>(null)
+
+    fun searchList(query: String?) {
+        listQuery.value = query
+    }
+
     /** Instructions for how to update [genreList] in the UI. */
     val playlistInstructions: Event<UpdateInstructions>
         field = MutableEvent<UpdateInstructions>()
@@ -157,26 +175,84 @@ constructor(
     /** The [MusicType] of the list currently shown. */
     val currentTabType: StateFlow<MusicType> = _currentTabType
 
-    private val _category = MutableStateFlow<HomeCategory?>(HomeCategory.ALL_SONGS)
-    /** The category shown on the Home page, null for the overview. */
-    val category: StateFlow<HomeCategory?> = _category
+    private val _place = MutableStateFlow(homePlace())
+    /** What the Home page is showing. */
+    val place: StateFlow<HomePlace> = _place
+
+    /** Every folder with songs in it. */
+    val folders: StateFlow<List<Folder>>
+        field = MutableStateFlow(listOf<Folder>())
 
     /** Show a category on the Home page, null shows the overview. */
     fun showCategory(category: HomeCategory?) {
-        val sort: Sort? =
-            when (category) {
-                HomeCategory.MOST_PLAYED -> Sort(Sort.Mode.ByPlayCount, Sort.Direction.DESCENDING)
-                HomeCategory.RECENTLY_PLAYED ->
-                    Sort(Sort.Mode.ByLastPlayed, Sort.Direction.DESCENDING)
-                HomeCategory.RECENTLY_ADDED ->
-                    Sort(Sort.Mode.ByDateAdded, Sort.Direction.DESCENDING)
-                else -> null
-            }
-        if (sort != __songSortOverride) {
+        show(HomePlace(category))
+    }
+
+    fun showFolder(key: String) {
+        show(HomePlace(HomeCategory.FOLDERS, key))
+    }
+
+    private fun show(target: HomePlace) {
+        if (target == _place.value) return
+        listQuery.value = null
+        val sort: Sort? = target.category?.sort()
+        if (sort != __songSortOverride || target.folder != __folder) {
             __songSortOverride = sort
+            __folder = target.folder
             invalidateMusic(MusicType.SONGS, UpdateInstructions.Replace(0))
         }
-        _category.value = category
+        _place.value = target
+    }
+
+    /** [songList], narrowed down if the folder on screen is being searched. */
+    fun shownSongs(context: Context): List<Song> {
+        val query: String? = listQuery.value
+        if (query == null || __folder == null) return songList.value
+        return songList.value.songsMatching(context, query)
+    }
+
+    /** The folder [queue] was made from, null if it isn't exactly one. */
+    fun folderOfQueue(queue: List<Song>): String? {
+        val key: String = queue.firstOrNull()?.folderKey() ?: return null
+        val folder: Folder = folders.value.find { it.key == key } ?: return null
+        // With only one folder that's just All songs
+        if (folders.value.size == 1 || folder.count != queue.size) return null
+        return key.takeIf { queue.all { it.folderKey() == key } }
+    }
+
+    private fun homePlace(): HomePlace {
+        val category: HomeCategory? = homeSettings.homeCategory
+        return HomePlace(
+            category,
+            homeSettings.homeFolder.takeIf { category == HomeCategory.FOLDERS },
+        )
+    }
+
+    /** Show whatever the home button is set to. */
+    fun showHome() {
+        show(homePlace())
+    }
+
+    override fun onHomeCategoryChanged() {
+        showHome()
+    }
+
+    val homeCategory: HomeCategory?
+        get() = homeSettings.homeCategory
+
+    val homeFolder: String?
+        get() = homeSettings.homeFolder
+
+    fun setHome(category: HomeCategory?, folder: String?) {
+        homeSettings.setHome(category, folder)
+    }
+
+    /** Asks to switch over to the Playlists page. */
+    val playlistsRequest: Event<Unit>
+        field = MutableEvent<Unit>()
+
+    fun requestPlaylists() {
+        playlistsRequest.put(Unit)
     }
 
     private val _actionRequest = MutableStateFlow(0)
@@ -248,6 +324,7 @@ constructor(
 
     init {
         homeGenerator.attach()
+        homeSettings.registerListener(this)
         viewModelScope.launch {
             // Plays and ratings come in bursts, re-sort once they settle
             stats.collectLatest {
@@ -272,6 +349,7 @@ constructor(
             this is Sort.Mode.ByLastPlayed
 
     override fun onCleared() {
+        homeSettings.unregisterListener(this)
         homeGenerator.release()
     }
 
@@ -283,7 +361,11 @@ constructor(
         when (type) {
             MusicType.SONGS -> {
                 songInstructions.put(instructions)
-                val sorted: List<Song> = homeGenerator.songs()
+                val all: List<Song> = homeGenerator.songs()
+                folders.value = all.intoFolders()
+                val key: String? = __folder
+                val sorted: List<Song> =
+                    if (key == null) all else all.filter { it.folderKey() == key }
                 songList.value =
                     songFilter.apply(
                         __songSortOverride?.songs(sorted) ?: sorted,
@@ -410,8 +492,6 @@ sealed interface Outer {
 enum class SourceTarget {
     /** The list the queue is playing from. */
     PLAYING_SOURCE,
-    /** The song in the main library list. */
-    LIBRARY,
 }
 
 private const val STATS_RESORT_DELAY_MS = 300L

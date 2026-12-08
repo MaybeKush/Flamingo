@@ -64,7 +64,6 @@
     <string name="lbl_reset">പുനഃസജ്ജമാക്കുക</string>
     <string name="clr_brown">തവിട്ട്</string>
     <string name="fmt_list">%1$s, %2$s</string>
-    <string name="info_app_desc">ആൻഡ്രോയിഡിനുള്ള ലളിതവും യുക്തിസഹവുമായ സംഗീത കളിക്കാരൻ.</string>
     <string name="lbl_indexer">സംഗീതം ലോഡ് ചെയ്യുന്നു</string>
     <string name="lbl_indexing">സംഗീതം ലോഡ് ചെയ്യുന്നു</string>
     <string name="lbl_observing">സംഗീത ഗ്രന്ഥശാല നിരീക്ഷിക്കുന്നു</string>
@@ -83,7 +82,6 @@
     <string name="lbl_artist_details">കലാകാരനിലേക്ക് പോകുക</string>
     <string name="lbl_song_detail">സവിശേഷതകൾ കാണുക</string>
     <string name="lbl_sort_dsc">അവരോഹണം</string>
-    <string name="lbl_wiki">വിക്കി</string>
     <string name="lbl_live_group">തത്സമയം</string>
     <string name="lbl_compilation_live">തത്സമയ സമാഹാരം</string>
     <string name="lbl_song">ഗീതം</string>

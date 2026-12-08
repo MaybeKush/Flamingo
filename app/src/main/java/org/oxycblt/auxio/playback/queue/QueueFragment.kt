@@ -18,17 +18,11 @@
  
 package org.oxycblt.auxio.playback.queue
 
-import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.ViewGroup
-import android.widget.PopupMenu
 import android.widget.Toast
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -46,30 +40,21 @@ import kotlin.math.max
 import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentQueueBinding
-import org.oxycblt.auxio.detail.CoverSearch
-import org.oxycblt.auxio.detail.TagEditDialog
-import org.oxycblt.auxio.detail.coverSearchTerm
-import org.oxycblt.auxio.detail.saveSongCover
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.EditClickListListener
-import org.oxycblt.auxio.list.ListViewModel
+import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.music.MusicViewModel
-import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackViewModel
-import org.oxycblt.auxio.playback.ui.rateOnHold
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.confirmRemove
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
-import org.oxycblt.auxio.util.requestDelete
-import org.oxycblt.auxio.util.share
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Song
@@ -85,17 +70,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private val queueModel: QueueViewModel by viewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val musicModel: MusicViewModel by activityViewModels()
-    private val listModel: ListViewModel by activityViewModels()
-    private val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
-        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-            if (it.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-            setSelection(setOf())
-            musicModel.refresh()
-        }
     private val queueAdapter = QueueAdapter(this, ::longSelect)
     private var __selected: Set<Int> = setOf()
     private var __anchor = RecyclerView.NO_POSITION
     private var __placed = false
+    private var __group: QueueGroupDrag? = null
     private var touchHelper: ItemTouchHelper? = null
     private var overlay: QueueOverlay? = null
     private val homeModel: HomeViewModel by activityViewModels()
@@ -122,7 +101,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             queueAdapter.zoom = queueZoom.level
             addOnItemTouchListener(PinchZoomListener(context) { queueZoom.step(it) })
             touchHelper =
-                ItemTouchHelper(QueueDragCallback(queueModel)).also {
+                ItemTouchHelper(QueueDragCallback(queueModel, { __group }, ::dropGroup)).also {
                     it.attachToRecyclerView(this)
                 }
         }
@@ -162,10 +141,6 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             )
         }
 
-        binding.queueSelectionAll.setOnClickListener {
-            val all = queueModel.queue.value.indices.toSet()
-            setSelection(if (__selected.size == all.size) setOf() else all)
-        }
         binding.queueOpenQueues.setOnClickListener {
             QueuesDialog().show(childFragmentManager, "queues")
         }
@@ -181,63 +156,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 )
             }
         }
-        binding.queueSelectionClose.setOnClickListener { setSelection(setOf()) }
-        binding.queueSelectionDelete.setOnClickListener {
-            val songs: List<Song> = selectedSongs()
-            if (songs.isEmpty()) return@setOnClickListener
-            requireContext()
-                .confirmRemove(
-                    R.string.lng_remove_from_queue,
-                    songs.size,
-                    onRemove = ::removeSelected,
-                    onDeleteFiles = { deleteLauncher.requestDelete(requireContext(), songs) },
-                )
-        }
-        binding.queueSelectionRate.setOnClickListener {
-            val songs: List<Song> = selectedSongs()
-            val labels: Array<String> =
-                arrayOf(getString(R.string.lbl_rating_none)) + (1..5).map { "★ $it" }.toTypedArray()
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.lbl_rate_selection)
-                .setItems(labels) { _, rating ->
-                    homeModel.rateAll(songs, rating)
-                    setSelection(setOf())
-                }
-                .show()
-        }
-        binding.queueSelectionRate.rateOnHold(
-            requireActivity().onBackPressedDispatcher,
-            { homeModel.commonRating(selectedSongs()) },
-        ) { rating ->
-            homeModel.rateAll(selectedSongs(), rating)
-            setSelection(setOf())
-        }
-        binding.queueSelectionMore.setOnClickListener {
-            val songs: List<Song> = selectedSongs()
-            val song: Song? = songs.singleOrNull()
-            if (song != null) listModel.openMenu(R.menu.song, song, PlaySong.ByItself)
-            else listModel.openMenu(R.menu.selection, songs)
-            setSelection(setOf())
-        }
         binding.queueSelectionRemove.setOnClickListener { removeSelected() }
-        binding.queueSelectionShare.setOnClickListener {
-            requireContext().share(selectedSongs())
-            setSelection(setOf())
-        }
-        binding.queueSelectionTags.setOnClickListener {
-            val song: Song = selectedSongs().singleOrNull() ?: return@setOnClickListener
-            TagEditDialog.newInstance(song)
-                .show(requireActivity().supportFragmentManager, "tag_edit")
-            setSelection(setOf())
-        }
-        binding.queueSelectionArt.setOnClickListener {
-            val song: Song = selectedSongs().singleOrNull() ?: return@setOnClickListener
-            val activity = requireActivity()
-            CoverSearch(activity).show(coverSearchTerm(activity, song)) { bytes ->
-                saveSongCover(activity.applicationContext, song, bytes)
-            }
-            setSelection(setOf())
-        }
         binding.queueSelectionNext.setOnClickListener {
             playbackModel.playNext(selectedSongs())
             setSelection(setOf())
@@ -250,39 +169,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             queueModel.shuffleItems(__selected)
             setSelection(setOf())
         }
-        binding.queueSelectionMix.setOnClickListener {
-            playbackModel.mixIntoQueue(selectedSongs())
+        binding.queueSelectionPlaylist.setOnClickListener {
+            musicModel.addToPlaylist(selectedSongs())
             setSelection(setOf())
         }
-        binding.queueSelectionPlaylist.setOnClickListener { view ->
-            PopupMenu(requireContext(), view).apply {
-                menu.add(0, 1, 0, R.string.lbl_new_playlist)
-                menu.add(0, 2, 1, R.string.lbl_existing_playlist)
-                setOnMenuItemClickListener {
-                    val songs = selectedSongs()
-                    if (it.itemId == 1) musicModel.createPlaylist(songs = songs)
-                    else musicModel.addToPlaylist(songs)
-                    setSelection(setOf())
-                    true
-                }
-                show()
-            }
-        }
-        binding.queueSelectionQueue.setOnClickListener { view ->
-            PopupMenu(requireContext(), view).apply {
-                menu.add(0, 1, 0, R.string.lbl_new_queue)
-                menu.add(0, 2, 1, R.string.lbl_existing_queue)
-                setOnMenuItemClickListener {
-                    if (it.itemId == 1) {
-                        slots.addNewQueue(selectedSongs())
-                        requireContext().showToast(R.string.lng_queue_new_made)
-                        setSelection(setOf())
-                    } else pickQueue()
-                    true
-                }
-                show()
-            }
-        }
+        binding.queueSelectionQueue.setOnClickListener { pickQueue() }
 
         // --- VIEWMODEL SETUP ----
         collectImmediately(
@@ -297,27 +188,24 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private fun arrangeSelectionButtons(binding: FragmentQueueBinding) {
-        val top = binding.queueSelectionPlaylist.parent as ViewGroup
-        val bottom = binding.queueSelectionArt.parent as ViewGroup
         LayoutArea.QUEUE_SELECTION.arrange(
             requireContext(),
             mapOf(
                 "playlist" to binding.queueSelectionPlaylist,
                 "queue" to binding.queueSelectionQueue,
                 "next" to binding.queueSelectionNext,
-                "mix" to binding.queueSelectionMix,
                 "remove" to binding.queueSelectionRemove,
-                "delete" to binding.queueSelectionDelete,
                 "shuffle" to binding.queueSelectionShuffle,
-                "art" to binding.queueSelectionArt,
-                "tags" to binding.queueSelectionTags,
-                "rate" to binding.queueSelectionRate,
-                "share" to binding.queueSelectionShare,
-                "more" to binding.queueSelectionMore,
             ),
-            top,
-            bottom,
+            binding.queueSelectionBar,
         )
+    }
+
+    val hasSelection: Boolean
+        get() = __selected.isNotEmpty()
+
+    fun dropSelection() {
+        if (binding != null) setSelection(setOf())
     }
 
     /** Scrolls the playing song to second place, with just the one before it above. */
@@ -341,6 +229,8 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
 
     override fun onDestroyBinding(binding: FragmentQueueBinding) {
         __placed = false
+        __group?.cancel()
+        __group = null
         super.onDestroyBinding(binding)
         touchHelper = null
         overlay = null
@@ -359,7 +249,50 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     override fun onPickUp(viewHolder: RecyclerView.ViewHolder) {
+        if (__group?.started != true) __group = groupFor(viewHolder)
         requireNotNull(touchHelper) { "ItemTouchHelper was not available" }.startDrag(viewHolder)
+    }
+
+    // Grabbing one of several picked songs drags the lot
+    private fun groupFor(viewHolder: RecyclerView.ViewHolder): QueueGroupDrag? {
+        if (__selected.size < 2 || viewHolder.bindingAdapterPosition !in __selected) return null
+        return QueueGroupDrag(
+            requireBinding().queueRecycler,
+            queueAdapter,
+            viewHolder,
+            __selected,
+            queueModel.queue.value,
+            queueModel.index.value,
+            queueModel.added.value,
+            queueModel.stopMarker.value,
+        ) { held, size, gap ->
+            overlay?.update(setOf(held), size, gap)
+        }
+    }
+
+    private fun dropGroup() {
+        val group: QueueGroupDrag = __group ?: return
+        __group = null
+        if (!group.started || binding == null) return
+        val positions: Set<Int> = __selected
+        queueModel.gatherItems(positions, group.finish())
+        queueAdapter.preview(queueModel.index.value, setOf(), queueModel.added.value)
+        setSelection(setOf())
+        // Might have landed where it already was, so unfold either way
+        queueAdapter.update(queueModel.queue.value, UpdateInstructions.Diff, queueAdapter::rebind)
+    }
+
+    private fun cancelGroup() {
+        val group: QueueGroupDrag = __group ?: return
+        __group = null
+        if (!group.started) return
+        group.cancel()
+        restoreRows()
+        queueAdapter.update(queueModel.queue.value, UpdateInstructions.Replace(0))
+    }
+
+    private fun restoreRows() {
+        queueAdapter.preview(queueModel.index.value, __selected, queueModel.added.value)
     }
 
     // Holding another song while selecting grabs everything between it and the last pick
@@ -393,14 +326,10 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private fun pickQueue() {
+        val songs: List<Song> = selectedSongs()
+        // So the playing one is listed too
+        slots.refresh()
         val infos = slots.infos.value
-        if (infos.isEmpty()) {
-            // Nothing stored yet, the playing queue is the only one
-            slots.refresh()
-            playbackModel.addToQueue(selectedSongs())
-            setSelection(setOf())
-            return
-        }
         val names: Array<String> =
             infos
                 .map {
@@ -409,16 +338,21 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 }
                 .toTypedArray()
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.lbl_existing_queue)
+            .setTitle(R.string.lbl_queues)
             .setItems(names) { _, which ->
                 val info = infos[which]
-                slots.addToQueueSlot(info.id, selectedSongs())
+                slots.addToQueueSlot(info.id, songs)
                 Toast.makeText(
                         requireContext(),
                         getString(R.string.lng_queue_added_to, info.name),
                         Toast.LENGTH_SHORT,
                     )
                     .show()
+                setSelection(setOf())
+            }
+            .setNeutralButton(R.string.lbl_new_queue) { _, _ ->
+                slots.addNewQueue(songs)
+                requireContext().showToast(R.string.lng_queue_new_made)
                 setSelection(setOf())
             }
             .show()
@@ -448,20 +382,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private fun setSelection(positions: Set<Int>) {
+        cancelGroup()
         __selected = positions
         queueAdapter.setSelection(positions)
         val binding = requireBinding()
         binding.queueSelectionBar.isVisible = positions.isNotEmpty()
-        val total: Int = queueModel.queue.value.size
-        binding.queueSelectionCount.text =
-            getString(R.string.fmt_selected_of, positions.size, total)
-        binding.queueSelectionAll.isChecked = total > 0 && positions.size == total
-        // Tags and art work on one song at a time
-        val single: Boolean = positions.size == 1
-        binding.queueSelectionTags.isEnabled = single
-        binding.queueSelectionTags.alpha = if (single) 1f else 0.38f
-        binding.queueSelectionArt.isEnabled = single
-        binding.queueSelectionArt.alpha = if (single) 1f else 0.38f
         // The playing song stays put, so shuffling needs two others
         binding.queueSelectionShuffle.isVisible = (positions - queueModel.index.value).size >= 2
         overlay?.update(positions, queueModel.queue.value.size, queueModel.stopMarker.value)
@@ -475,10 +400,22 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private fun updateQueue(queue: List<Song>, index: Int, isPlaying: Boolean) {
-        val instructions = queueModel.queueInstructions.consume()
+        var instructions = queueModel.queueInstructions.consume()
+        val group: QueueGroupDrag? = __group
+        if (group?.started == true) {
+            // The song changing shouldn't unfold the drag
+            if (instructions == null) return
+            // But an edited queue calls it off
+            group.cancel()
+            __group = null
+            restoreRows()
+            instructions = UpdateInstructions.Replace(0)
+        }
         // Positions shift when the queue is edited
         if (instructions != null && __selected.isNotEmpty()) setSelection(setOf())
-        queueAdapter.update(queue, instructions)
+        // Diffed rows keep their old look, redo it once they've landed
+        val diffed: Boolean = instructions == null || instructions == UpdateInstructions.Diff
+        queueAdapter.update(queue, instructions, if (diffed) queueAdapter::rebind else null)
         overlay?.update(__selected, queue.size, queueModel.stopMarker.value)
         queueAdapter.setPosition(index, isPlaying, instructions == null)
 

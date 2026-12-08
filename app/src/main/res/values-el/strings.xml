@@ -93,7 +93,6 @@
     <string name="lbl_name">Όνομα</string>
     <string name="lbl_duration">Διάρκεια</string>
     <string name="fmt_lib_total_duration">Συνολική διάρκεια: %s</string>
-    <string name="info_app_desc">Μια απλή, λογική εφαρμογή αναπαραγωγής μουσικής για Android.</string>
     <string name="lbl_indexer">Φόρτωση μουσικής</string>
     <string name="lng_widget">Προβολή και έλεγχος αναπαραγωγής μουσικής</string>
     <string name="lbl_album">Άλμπουμ</string>

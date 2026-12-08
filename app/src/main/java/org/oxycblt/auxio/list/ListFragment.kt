@@ -20,7 +20,9 @@ package org.oxycblt.auxio.list
 
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
+import org.oxycblt.auxio.ui.heroFrom
 import org.oxycblt.musikr.Music
+import org.oxycblt.musikr.MusicParent
 
 /**
  * A Fragment containing a selectable list.
@@ -43,6 +45,7 @@ abstract class ListFragment<in T : Music, VB : ViewBinding> :
             listModel.select(item)
         } else {
             // Delegate to the concrete implementation when we don't select the item.
+            if (item is MusicParent) listModel.hero = heroFrom(item.uid, viewHolder.itemView)
             onRealClick(item)
         }
     }

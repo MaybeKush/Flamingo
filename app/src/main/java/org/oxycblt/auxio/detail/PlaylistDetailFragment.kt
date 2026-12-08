@@ -39,6 +39,7 @@ import java.io.File
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
+import org.oxycblt.auxio.databinding.ViewListSearchBinding
 import org.oxycblt.auxio.detail.list.PlaylistDetailListAdapter
 import org.oxycblt.auxio.detail.list.PlaylistDragCallback
 import org.oxycblt.auxio.image.CoverOverrides
@@ -51,7 +52,10 @@ import org.oxycblt.auxio.music.PlaylistMessage
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.playback.formatDurationMs
+import org.oxycblt.auxio.search.ListSearch
+import org.oxycblt.auxio.search.songsMatching
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
+import org.oxycblt.auxio.ui.morph
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
@@ -88,13 +92,14 @@ class PlaylistDetailFragment :
     private var editNavigationListener: DialogAwareNavigationListener? = null
     private var getContentLauncher: ActivityResultLauncher<String>? = null
     private var pendingImportTarget: Playlist? = null
+    private var __search: ListSearch? = null
+    private var __wasEditing = false
 
     override fun getDetailListAdapter() = playlistListAdapter
 
-    override fun displayedItems(): List<Music> =
-        detailModel.playlistSongList.value.filterIsInstance<Music>()
+    override fun displayedItems(): List<Music> = shownList().filterIsInstance<Music>()
 
-    override fun getLocateItems(): List<Item> = detailModel.playlistSongList.value
+    override fun getLocateItems(): List<Item> = shownList()
 
     override fun getToolbarParent() = detailModel.currentPlaylist.value
 
@@ -127,6 +132,23 @@ class PlaylistDetailFragment :
             setOnMenuItemClickListener(this@PlaylistDetailFragment)
         }
 
+        val searchBar = ViewListSearchBinding.inflate(layoutInflater, binding.detailToolbar, false)
+        searchBar.root.apply {
+            id = R.id.list_search_toolbar
+            // Same hidden state MultiToolbar gives the ones from the layout
+            alpha = 0f
+            scaleX = 0.9f
+            scaleY = 0.9f
+            isInvisible = true
+        }
+        binding.detailToolbar.addView(searchBar.root)
+        __search = ListSearch(searchBar, R.string.lng_search_playlist, homeModel::searchList)
+        binding.detailSearchButton?.apply {
+            isVisible = true
+            setOnClickListener { homeModel.searchList("") }
+        }
+        binding.detailNormalToolbar.showMenuItem(R.id.action_search)
+
         touchHelper =
             ItemTouchHelper(PlaylistDragCallback(detailModel)).also {
                 it.attachToRecyclerView(binding.detailRecycler)
@@ -142,6 +164,7 @@ class PlaylistDetailFragment :
         )
         collectImmediately(detailModel.playlistSongList, ::updateList)
         collectImmediately(detailModel.editedPlaylist, ::updateEditedList)
+        collectImmediately(homeModel.listQuery, ::updateSearch)
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
         collectImmediately(listModel.selected, ::updateSelection)
@@ -158,6 +181,11 @@ class PlaylistDetailFragment :
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         if (super.onMenuItemClick(item)) {
+            return true
+        }
+
+        if (item.itemId == R.id.action_search) {
+            homeModel.searchList("")
             return true
         }
 
@@ -208,6 +236,8 @@ class PlaylistDetailFragment :
         CoverOverrides.unlisten(__onCoverChanged)
         binding.detailNormalToolbar.setOnMenuItemClickListener(null)
         touchHelper = null
+        __search?.hideKeyboard()
+        __search = null
         binding.detailRecycler.adapter = null
         // Avoid possible race conditions that could cause a bad replace instruction to be consumed
         // during list initialization and crash the app. Could happen if the user is fast enough.
@@ -224,6 +254,8 @@ class PlaylistDetailFragment :
     }
 
     override fun onRealClick(item: Song) {
+        __search?.hideKeyboard()
+        // Search results still play with the whole playlist queued
         playbackModel.play(item, detailModel.playInPlaylistWith)
     }
 
@@ -305,6 +337,7 @@ class PlaylistDetailFragment :
             isEnabled = playable
             setOnClickListener { playbackModel.shuffle(playlist) }
         }
+        binding.detailSearchButton?.isEnabled = editedPlaylist == null
         setToolbarPlaybackButtonsEnabled(playable)
         updatePlayback(
             playbackModel.song.value,
@@ -314,7 +347,24 @@ class PlaylistDetailFragment :
     }
 
     private fun updateList(list: List<Item>) {
-        playlistListAdapter.update(list, detailModel.playlistSongInstructions.consume())
+        playlistListAdapter.update(shownList(list), detailModel.playlistSongInstructions.consume())
+    }
+
+    // No edit header while searching, editing a filtered list would move the wrong songs
+    private fun shownList(list: List<Item> = detailModel.playlistSongList.value): List<Item> {
+        val query: String = homeModel.listQuery.value ?: return list
+        return list.filterIsInstance<Song>().songsMatching(requireContext(), query)
+    }
+
+    private fun updateSearch(query: String?) {
+        val binding = requireBinding()
+        __search?.show(query)
+        // Out of the way of the results
+        if (query != null) binding.detailAppbar?.setExpanded(false)
+        playlistListAdapter.update(shownList(), null) {
+            if (query != null) binding.detailRecycler.scrollToPosition(0)
+        }
+        updateMultiToolbar()
     }
 
     // Art goes edge to edge, the picked one or else the first song's
@@ -337,7 +387,13 @@ class PlaylistDetailFragment :
     }
 
     private fun updateEditedList(editedPlaylist: List<Song>?) {
-        playlistListAdapter.setEditing(editedPlaylist != null)
+        val editing: Boolean = editedPlaylist != null
+        if (editing == __wasEditing) {
+            playlistListAdapter.setEditing(editing)
+        } else {
+            __wasEditing = editing
+            requireBinding().detailRecycler.morph { playlistListAdapter.setEditing(editing) }
+        }
         listModel.dropSelection()
 
         if (editedPlaylist != null) {
@@ -502,6 +558,7 @@ class PlaylistDetailFragment :
                     L.d("Currently editing playlist, showing edit toolbar")
                     R.id.detail_edit_toolbar
                 }
+                homeModel.listQuery.value != null -> R.id.list_search_toolbar
                 else -> {
                     L.d("Using normal toolbar")
                     R.id.detail_normal_toolbar

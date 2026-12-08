@@ -58,6 +58,10 @@
             app:title="@string/set_import_covers" />
 
         <Preference
+            app:key="@string/set_key_data_folder"
+            app:title="@string/set_data_folder" />
+
+        <Preference
             app:key="@string/set_key_backup_create"
             app:summary="@string/set_backup_create_desc"
             app:title="@string/set_backup_create" />

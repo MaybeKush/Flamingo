@@ -97,11 +97,11 @@
     <!-- Poweramp-like dark rounded rectangle buttons for the player -->
     <style name="Widget.Flamingo.SelectionButton" parent="">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">62dp</item>
+        <item name="android:layout_height">52dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center_horizontal</item>
-        <item name="android:paddingTop">11dp</item>
-        <item name="android:drawablePadding">5dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:drawablePadding">3dp</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:maxLines">1</item>

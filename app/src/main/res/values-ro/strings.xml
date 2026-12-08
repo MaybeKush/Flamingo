@@ -25,7 +25,6 @@
     <string name="lbl_version">Versiune</string>
     <string name="lbl_code">Cod sursă</string>
     <string name="lbl_licenses">Licențe</string>
-    <string name="lbl_author_name">Dezvoltat de Alexander Capehart</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Setări</string>
     <string name="set_ui">Aspect și caracteristici</string>
@@ -68,7 +67,6 @@
         <item quantity="other">%d de albume</item>
     </plurals>
     <string name="fmt_lib_total_duration">Durată totală: %s</string>
-    <string name="info_app_desc">Un player muzical simplu și rațional pentru Android.</string>
     <string name="lbl_album_live">Album live</string>
     <string name="lbl_album_remix">Album cu remixuri</string>
     <string name="lbl_single_live">Single live</string>
@@ -133,7 +131,6 @@
     <string name="set_play_song_from_artist">Redă de la artist</string>
     <string name="set_play_song_from_genre">Redă după gen</string>
     <string name="lbl_reset">Resetează</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lng_widget">Vizualizează și controlează redarea muzicii</string>
     <string name="set_lib_tabs_desc">Schimbă vizibilitatea și ordinea taburilor din bibliotecă</string>
     <string name="set_lib_tabs">Taburi din bibliotecă</string>
@@ -215,9 +212,7 @@
     <string name="desc_artist_image">Imagine artist pentru %s</string>
     <string name="lng_playlist_imported">Playlist importat</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_donate">Donează</string>
     <string name="lng_playlist_exported">Playlist exportat</string>
-    <string name="lng_supporters_promo">Donează proiectului ca să ai numele adăugat aici!</string>
     <string name="set_headset_autoplay">Redare automată la conectarea căștilor</string>
     <string name="err_no_app">N-a fost găsită nicio aplicație care poate face asta</string>
     <string name="fmt_editing">Se editează %s</string>

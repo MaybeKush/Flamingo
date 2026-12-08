@@ -18,9 +18,12 @@
     <string name="desc_rate">Rate song</string>
     <string name="lbl_no_rating">No rating</string>
     <string name="lbl_sleep_timer">Sleep timer</string>
-    <string name="lbl_sleep_cancel">Cancel timer</string>
+    <string name="lbl_sleep_disable">Disable</string>
+    <string name="lbl_sleep_off">Sleep Timer: disabled</string>
+    <string name="lbl_sleep_finishing">Sleep Timer: last song</string>
+    <string name="lbl_sleep_finish_song">Play last song to end</string>
     <string name="fmt_sleep_minutes">%d min</string>
-    <string name="fmt_sleep_left">Sleep timer, %d min left</string>
+    <string name="fmt_sleep_running">Sleep Timer: %d min left</string>
     <string name="lbl_select_all">All</string>
     <string name="fmt_selected_of">%1$d / %2$d selected</string>
     <string name="lbl_save_queue">Save queue</string>
@@ -38,8 +41,6 @@
     <string name="lbl_lyrics_search">Lyrics</string>
     <string name="lbl_stop_marker">Stop marker</string>
     <string name="lbl_new_queue">New queue</string>
-    <string name="lbl_existing_queue">Existing queue</string>
-    <string name="lbl_existing_playlist">Existing playlist</string>
     <string name="lbl_next_short">Next</string>
     <string name="lbl_rate_short">Rate</string>
     <string name="lbl_queue_short">Queue</string>
@@ -97,7 +98,6 @@
     <string name="lbl_set_cover">Album art</string>
     <string name="lng_delete_failed">Can\'t delete these songs</string>
     <string name="lng_remove_from_playlist">Remove %s from this playlist?</string>
-    <string name="lng_remove_from_queue">Remove %s from the queue?</string>
     <string name="lbl_delete_files_instead">Delete the actual files instead</string>
     <string name="lbl_lyrics_loading">Loading lyrics…</string>
     <string name="lbl_lyrics_find">Find lyrics</string>
@@ -163,14 +163,6 @@
     <string name="layout_parent_menu">Artist and genre menu</string>
     <string name="layout_playlist_menu">Playlist menu</string>
     <string name="layout_selection_menu">Selection menu</string>
-    <string name="layout_sleep">Sleep timer choices</string>
-    <string name="layout_min_5">5 minutes</string>
-    <string name="layout_min_10">10 minutes</string>
-    <string name="layout_min_15">15 minutes</string>
-    <string name="layout_min_30">30 minutes</string>
-    <string name="layout_min_45">45 minutes</string>
-    <string name="layout_min_60">60 minutes</string>
-    <string name="layout_min_90">90 minutes</string>
     <string name="lbl_sel_playlist">Playlist</string>
     <string name="lbl_sel_queue">Queue</string>
     <string name="lbl_sel_next">Play next</string>
@@ -198,4 +190,15 @@
     <string name="fmt_bulk_cancelled">Cancelled at %1$d of %2$d, %3$d new</string>
     <string name="fmt_bulk_unreachable">Can\'t reach the lyrics server. Stopped at %1$d of %2$d, %3$d new</string>
     <string name="lng_bulk_not_ready">Music is still loading</string>
+    <string name="set_duck">Lower volume for notifications</string>
+    <string name="set_duck_desc">Also applies to navigation voices</string>
+    <string name="lng_search_playlist">Search this playlist…</string>
+    <string name="lng_search_playlists">Search playlists…</string>
+    <string name="layout_detail_search">Search (playlists)</string>
+
+    <string name="set_home_button">Home button shows</string>
+    <string name="lbl_main_menu">Main menu</string>
+    <string name="lbl_folders">Folders</string>
+    <string name="lng_search_folder">Search this folder</string>
+    <string name="fmt_home_folder">Folder: %1$s</string>
 </resources>

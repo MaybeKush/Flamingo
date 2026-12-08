@@ -43,6 +43,7 @@ import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
+import org.oxycblt.auxio.search.playlistsMatching
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
@@ -98,6 +99,7 @@ class PlaylistListFragment :
         binding.homeNoMusicMsg.text = getString(R.string.lng_empty_playlists)
 
         collectImmediately(homeModel.playlistList, ::updatePlaylists)
+        collectImmediately(homeModel.listQuery) { playlistAdapter.update(shownPlaylists(), null) }
         collectImmediately(
             homeModel.empty,
             homeModel.playlistList,
@@ -149,7 +151,10 @@ class PlaylistListFragment :
         homeModel.setFastScrolling(isFastScrolling)
     }
 
-    override fun displayedItems(): List<Music> = homeModel.playlistList.value
+    override fun displayedItems(): List<Music> = shownPlaylists()
+
+    private fun shownPlaylists(): List<Playlist> =
+        homeModel.playlistList.value.playlistsMatching(requireContext(), homeModel.listQuery.value)
 
     override fun onRealClick(item: Playlist) {
         detailModel.showPlaylist(item)
@@ -160,7 +165,7 @@ class PlaylistListFragment :
     }
 
     private fun updatePlaylists(playlists: List<Playlist>) {
-        playlistAdapter.update(playlists, homeModel.playlistInstructions.consume())
+        playlistAdapter.update(shownPlaylists(), homeModel.playlistInstructions.consume())
     }
 
     private fun updateNoMusicIndicator(

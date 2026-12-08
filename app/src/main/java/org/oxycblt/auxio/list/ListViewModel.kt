@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.oxycblt.auxio.list.menu.Menu
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.PlaySong
+import org.oxycblt.auxio.ui.HeroSource
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.Album
@@ -127,6 +128,9 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
         else range.forEach { if (!next.contains(it)) next.add(it) }
         selected.value = next
     }
+
+    /** Set by the row that was tapped, picked up by the page it opens. */
+    var hero: HeroSource? = null
 
     /** What the visible list can select all of, set by the list fragment that is on screen. */
     var selectableItems: (() -> List<Music>)? = null

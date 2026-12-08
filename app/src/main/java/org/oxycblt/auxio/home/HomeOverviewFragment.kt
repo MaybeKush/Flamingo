@@ -47,7 +47,11 @@ class HomeOverviewFragment : Fragment() {
         recycler.layoutManager = LinearLayoutManager(requireContext())
         val categories: List<HomeCategory> =
             LayoutArea.HOME_CATEGORIES.order(requireContext(), HomeCategory.entries) { it.name }
-        recycler.adapter = CategoryAdapter(categories) { homeModel.showCategory(it) }
+        recycler.adapter =
+            CategoryAdapter(categories) {
+                if (it == HomeCategory.PLAYLISTS) homeModel.requestPlaylists()
+                else homeModel.showCategory(it)
+            }
         return recycler
     }
 

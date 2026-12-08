@@ -144,7 +144,8 @@ private class ExtractStepImpl(
                 if (pending.isNotEmpty()) {
                     cache.writeAll(pending)
                 }
-                cache.cleanup(exclude)
+                // Nothing found is usually lost folder access, don't wipe the cache over it
+                if (exclude.isNotEmpty()) cache.cleanup(exclude)
             }
 
         return scope.merge(extractTask, parsedTask, finalizedTask)

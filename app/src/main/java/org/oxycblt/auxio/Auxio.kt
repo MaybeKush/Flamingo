@@ -19,6 +19,7 @@
 package org.oxycblt.auxio
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -29,6 +30,7 @@ import kotlin.concurrent.thread
 import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.list.sort.ShuffleSeed
+import org.oxycblt.auxio.migrate.DataFolder
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.queue.QueueSlotsManager
 import org.oxycblt.auxio.ui.UISettings
@@ -47,6 +49,12 @@ class Auxio : Application() {
     @Inject lateinit var uiSettings: UISettings
     @Inject lateinit var homeSettings: HomeSettings
     @Inject lateinit var queueSlots: QueueSlotsManager
+    @Inject lateinit var dataFolder: DataFolder
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        DataFolder.applyRestore(this)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -66,6 +74,7 @@ class Auxio : Application() {
         uiSettings.migrate()
         homeSettings.migrate()
         queueSlots.attach()
+        dataFolder.attach()
         ShuffleSeed.init(this)
         // Adding static shortcuts in a dynamic manner is better than declaring them
         // manually, as it will properly handle the difference between debug and release

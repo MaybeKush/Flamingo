@@ -10,7 +10,6 @@
     <string name="set_theme_night">Escuro</string>
     <string name="set_play_in_list_with">Cando se está a reproducir dende a biblioteca</string>
     <string name="lbl_artist">Artista</string>
-    <string name="info_app_desc">Un reproductor de música simple e racional para android.</string>
     <string name="lbl_singles">Sinxelo</string>
     <string name="lbl_compilations">Compilacións</string>
     <string name="lbl_compilation">Compilación</string>
@@ -64,7 +63,6 @@
     <string name="lng_search_library">Buscando a túa biblioteca…</string>
     <string name="set_theme_auto">Automático</string>
     <string name="lbl_code">Código fonte</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_theme">Tema</string>
     <string name="set_display">Pantalla</string>
     <string name="lbl_version">Versión</string>
@@ -119,7 +117,6 @@
     <string name="lbl_sample_rate">Frecuencia de mostraxe</string>
     <string name="lbl_about">Acerca de</string>
     <string name="lng_observing">Monitorizando cambios na túa biblioteca…</string>
-    <string name="lbl_author_name">Desenvolvido por Alexander Capehart</string>
     <string name="set_ui">Aspecto e sensación</string>
     <string name="set_round_mode">Modo redondo</string>
     <string name="set_round_mode_desc">Habilita as esquinas redondeadas en elementos adicionais da interface de usuario (require que as portadas dos álbums estean redondeadas)</string>
@@ -163,7 +160,7 @@
     <string name="desc_queue_bar">Abrir a cola</string>
     <string name="desc_clear_search">Borrar o historial de busca</string>
     <string name="desc_music_location_delete">Quitar cartafol</string>
-    <string name="desc_auxio_icon">Icona de Auxio</string>
+    <string name="desc_auxio_icon">Icona de Flamingo</string>
     <string name="desc_no_cover">Portada de álbum</string>
     <string name="desc_album_cover">Portada de álbum para %s</string>
     <string name="desc_artist_image">Imaxe de artista para %s</string>

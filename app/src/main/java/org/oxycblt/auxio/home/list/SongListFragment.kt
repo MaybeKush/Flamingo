@@ -103,6 +103,7 @@ class SongListFragment :
         collectImmediately(homeModel.stats) { songAdapter.stats = it }
         collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(homeModel.songList, ::updateSongs)
+        collectImmediately(homeModel.listQuery, ::updateQuery)
         collectImmediately(homeModel.empty, musicModel.indexingState, ::updateNoMusicIndicator)
         collectImmediately(listModel.selected, ::updateSelection)
         collectImmediately(
@@ -123,7 +124,7 @@ class SongListFragment :
     }
 
     override fun getPopupData(pos: Int): FastScrollRecyclerView.PopupProvider.PopupData? {
-        val song = homeModel.songList.value.getOrNull(pos) ?: return null
+        val song = songAdapter.currentList.getOrNull(pos) ?: return null
         // Change how we display the popup depending on the current sort mode.
         // Note: We don't use the more correct individual artist name here, as sorts are largely
         // based off the names of the parent objects and not the child objects.
@@ -172,7 +173,7 @@ class SongListFragment :
         homeModel.setFastScrolling(isFastScrolling)
     }
 
-    override fun displayedItems(): List<Music> = homeModel.songList.value
+    override fun displayedItems(): List<Music> = songAdapter.currentList
 
     override fun onRealClick(item: Song) {
         playbackModel.play(item, homeModel.playWith)
@@ -183,7 +184,14 @@ class SongListFragment :
     }
 
     private fun updateSongs(songs: List<Song>) {
-        songAdapter.update(songs, homeModel.songInstructions.consume())
+        songAdapter.update(
+            homeModel.shownSongs(requireContext()),
+            homeModel.songInstructions.consume(),
+        )
+    }
+
+    private fun updateQuery(query: String?) {
+        songAdapter.update(homeModel.shownSongs(requireContext()), null)
     }
 
     private fun updateNoMusicIndicator(empty: Boolean, indexingState: IndexingState?) {
@@ -210,7 +218,7 @@ class SongListFragment :
         // Old requests are stale, only act on fresh ones
         if (SystemClock.elapsedRealtime() - request > 1500) return
         val song = playbackModel.song.value ?: return
-        val pos = homeModel.songList.value.indexOf(song)
+        val pos = homeModel.shownSongs(requireContext()).indexOf(song)
         if (pos == -1) return
         val recycler = requireBinding().homeRecycler
         (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(

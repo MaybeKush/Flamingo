@@ -92,6 +92,7 @@ class ExoPlaybackStateHolder(
     private val restoreScope = CoroutineScope(Dispatchers.IO + saveJob)
     private var currentSaveJob: Job? = null
     private var openAudioEffectSession = false
+    private val focus = PlaybackFocus(context, player, playbackSettings)
 
     var sessionOngoing = false
         private set
@@ -100,6 +101,7 @@ class ExoPlaybackStateHolder(
         playbackManager.registerStateHolder(this)
         musicRepository.addUpdateListener(this)
         player.addListener(this)
+        focus.attach()
         replayGainProcessor.attach()
         playbackSettings.registerListener(this)
         imageSettings.registerListener(this)
@@ -110,6 +112,7 @@ class ExoPlaybackStateHolder(
         playbackManager.unregisterStateHolder(this)
         musicRepository.removeUpdateListener(this)
         player.removeListener(this)
+        focus.release()
         replayGainProcessor.release()
         imageSettings.unregisterListener(this)
         playbackSettings.unregisterListener(this)
@@ -229,6 +232,7 @@ class ExoPlaybackStateHolder(
     }
 
     override fun playing(playing: Boolean) {
+        if (!playing) focus.forgetResume()
         player.playWhenReady = playing
     }
 
@@ -718,7 +722,8 @@ class ExoPlaybackStateHolder(
                             .setUsage(C.USAGE_MEDIA)
                             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                             .build(),
-                        true,
+                        // PlaybackFocus does this
+                        false,
                     )
                     .build()
 

@@ -23,7 +23,6 @@
     <string name="lbl_version">Versão</string>
     <string name="lbl_code">Código-fonte</string>
     <string name="lbl_licenses">Licenças</string>
-    <string name="lbl_author_name">Desenvolvido por Alexander Capehart</string>
     <string name="set_root_title">Configurações</string>
     <string name="set_ui">Visualização e aparência</string>
     <string name="set_theme">Tema</string>
@@ -78,7 +77,6 @@
     <string name="set_rewind_prev">Retroceder antes de voltar para a faixa anterior</string>
     <string name="set_reindex">Recarregar músicas</string>
     <string name="set_rewind_prev_desc">Retroceder a música antes de voltar para a anterior</string>
-    <string name="info_app_desc">Um reprodutor de música simples e funcional para Android.</string>
     <string name="lng_indexing">Carregando a sua biblioteca de músicas…</string>
     <string name="lbl_date">Data</string>
     <string name="lbl_duration">Duração</string>
@@ -189,7 +187,7 @@
     <string name="lbl_live_group">Ao vivo</string>
     <string name="desc_exit">Parar reprodução</string>
     <string name="fmt_sample_rate">%d Hz</string>
-    <string name="desc_auxio_icon">Ícone do Auxio</string>
+    <string name="desc_auxio_icon">Ícone do Flamingo</string>
     <string name="fmt_db_pos">+%.1f dB</string>
     <string name="fmt_db_neg">-%.1f dB</string>
     <string name="fmt_bitrate">%d kbps</string>
@@ -221,7 +219,6 @@
     <string name="set_hide_collaborators">Ocultar artistas colaboradores</string>
     <string name="set_hide_collaborators_desc">Exibir apenas artistas que foram creditados diretamente no álbum (funciona melhor em músicas com metadados completos)</string>
     <string name="fmt_selected">%d selecionadas</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_reset">Redefinir</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="set_play_song_from_genre">Reproduzir a partir do gênero</string>
@@ -268,9 +265,6 @@
     <string name="err_export_failed">Não foi possível exportar a playlist para este arquivo</string>
     <string name="lbl_demos">Demos</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_donate">Doar</string>
-    <string name="lbl_supporters">Apoiadores</string>
-    <string name="lng_supporters_promo">Doe para o projeto para ter o seu nome adicionado aqui!</string>
     <string name="set_remember_pause">Lembrar pausa</string>
     <string name="set_remember_pause_desc">Manter reproduzindo/pausado ao pular ou editar a fila</string>
     <string name="lbl_empty_playlist">Playlist vazia</string>
@@ -299,9 +293,8 @@
     <string name="set_play_song_by_itself">Reproduzir música sozinha</string>
     <string name="desc_selection_image">Imagem de seleção</string>
     <string name="lbl_start_playback">Iniciar a reprodução</string>
-    <string name="lng_tasker_start">Inicia o Auxio usando o estado salvo anteriormente. Se nenhum estado salvo estiver disponível, todas as músicas serão reproduzidas aleatoriamente. \n \nAVISO: Tenha cuidado ao controlar este serviço. Se você fechá-lo e então tentar usá-lo novamente, a execução do aplicativo pode ser interrompida.</string>
+    <string name="lng_tasker_start">Inicia o Flamingo usando o estado salvo anteriormente. Se nenhum estado salvo estiver disponível, todas as músicas serão reproduzidas aleatoriamente. \n \nAVISO: Tenha cuidado ao controlar este serviço. Se você fechá-lo e então tentar usá-lo novamente, a execução do aplicativo pode ser interrompida.</string>
     <string name="lbl_more">Mais</string>
-    <string name="lbl_email">Envie um e-mail</string>
     <string name="lbl_github">Crie uma issue no GitHub</string>
     <string name="cnt_mp4">MPEG-4 contendo %s</string>
     <string name="cdc_alac">Apple Lossless Audio Codec (ALAC)</string>

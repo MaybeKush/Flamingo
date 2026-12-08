@@ -258,6 +258,7 @@ constructor(
     private fun playWithImpl(song: Song, with: PlaySong, shuffle: ShuffleMode) {
         when (with) {
             is PlaySong.FromAll -> playFromAllImpl(song, shuffle)
+            is PlaySong.FromFolder -> playImpl(commandFactory.songFromFolder(song, shuffle))
             is PlaySong.FromAlbum -> playFromAlbumImpl(song, shuffle)
             is PlaySong.FromArtist -> playFromArtistImpl(song, with.which, shuffle)
             is PlaySong.FromGenre -> playFromGenreImpl(song, with.which, shuffle)

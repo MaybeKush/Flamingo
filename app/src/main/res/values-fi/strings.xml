@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="info_app_desc">Yksinkertainen ja rationaalinen musiikkisoitin Androidille.</string>
     <string name="lbl_indexer">Musiikki latautuu</string>
     <string name="lbl_indexing">Ladataan musiikkia</string>
     <string name="lbl_retry">Yritä uudelleen</string>
@@ -93,7 +92,7 @@
     <string name="desc_exit">Pysäytä toisto</string>
     <string name="desc_queue_bar">Avaa jono</string>
     <string name="desc_music_location_delete">Poista kansio</string>
-    <string name="desc_auxio_icon">Auxion kuvake</string>
+    <string name="desc_auxio_icon">Flamingon kuvake</string>
     <string name="desc_album_cover">Albumin %s kansi</string>
     <string name="desc_genre_image">Tyylilajin %s kuva</string>
     <string name="desc_playlist_image">Soittolistan %s kuva</string>
@@ -136,7 +135,6 @@
     </plurals>
     <string name="lbl_observing">Tarkkaillaan musiikkikirjastoa</string>
     <string name="lbl_code">Lähdekoodi</string>
-    <string name="lbl_author_name">Kehittänyt Alexander Capehart</string>
     <string name="fmt_lib_total_duration">Kesto yhteensä: %s</string>
     <string name="lbl_album_live">Live-albumi</string>
     <string name="lbl_album_remix">Remix-albumi</string>
@@ -163,7 +161,6 @@
     <string name="lbl_mixes">DJ-mixaukset</string>
     <string name="set_root_title">Asetukset</string>
     <string name="lbl_sort">Järjestä</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="clr_grey">Harmaa</string>
     <string name="set_ui_desc">Muuta sovelluksen teemaa ja värejä</string>
     <string name="set_theme">Teema</string>
@@ -248,11 +245,8 @@
     <string name="lbl_selection">Valinta</string>
     <string name="lbl_imported_playlist">Tuotu soittolista</string>
     <string name="lbl_author">Tekijä</string>
-    <string name="lbl_donate">Lahjoita</string>
-    <string name="lbl_supporters">Tukijat</string>
     <string name="lng_playlist_imported">Soittolista tuotu</string>
     <string name="lng_playlist_exported">Soittolista viety</string>
-    <string name="lng_supporters_promo">Lahjoita projektille saadaksesi nimesi näkyviin tähän!</string>
     <string name="def_album_count">Ei albumeja</string>
     <string name="lbl_empty_playlist">Tyhjä soittolista</string>
     <string name="lbl_import_playlist">Tuo soittolista</string>
@@ -294,10 +288,9 @@
     <string name="set_separators_desc">Valitse merkit, jotka erottavat tagiarvot toisistaan</string>
     <string name="set_pre_amp_warning">Varoitus: Esivahvistuksen asettaminen korkeaan positiiviseen arvoon saattaa johtaa säröilyyn joissain kappaleissa.</string>
     <string name="lbl_github">Ilmoita viasta GitHubissa</string>
-    <string name="lbl_email">Lähetä sähköpostia</string>
     <string name="lbl_more">Lisää</string>
     <string name="lbl_feedback">Palaute</string>
-    <string name="lng_tasker_start">Käynnistää Auxion käyttämällä aiemmin tallennettua tilaa. Jos tallennettua tilaa ei ole saatavilla, kaikki kappaleet sekoitetaan. Toisto alkaa välittömästi.\n\nVaroitus: Ole varovainen tämän palvelun hallinnassa. Jos suljet sen ja yrität sitten käyttää sitä uudelleen, sovellus todennäköisesti kaatuu.</string>
+    <string name="lng_tasker_start">Käynnistää Flamingon käyttämällä aiemmin tallennettua tilaa. Jos tallennettua tilaa ei ole saatavilla, kaikki kappaleet sekoitetaan. Toisto alkaa välittömästi.\n\nVaroitus: Ole varovainen tämän palvelun hallinnassa. Jos suljet sen ja yrität sitten käyttää sitä uudelleen, sovellus todennäköisesti kaatuu.</string>
     <string name="set_pre_amp_without">Säätö ilman tunnisteita</string>
     <string name="set_pre_amp_desc">Esivahvistinta käytetään olemassa olevaan säätöön toiston aikana</string>
     <string name="set_pre_amp_with">Säätö tunnisteilla</string>

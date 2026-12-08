@@ -23,6 +23,7 @@ import android.os.Bundle
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -40,6 +41,7 @@ class EqualizerDialog : DialogFragment() {
 
     private val sliders = mutableListOf<Slider>()
     private lateinit var chips: ChipGroup
+    private lateinit var __controls: LinearLayout
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
@@ -55,9 +57,15 @@ class EqualizerDialog : DialogFragment() {
             MaterialSwitch(context).apply {
                 text = getString(R.string.lbl_equalizer)
                 isChecked = settings.enabled
-                setOnCheckedChangeListener { _, checked -> settings.enabled = checked }
+                setOnCheckedChangeListener { _, checked ->
+                    settings.enabled = checked
+                    dimControls()
+                }
             },
         )
+        __controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(__controls)
+        sliders.clear()
 
         chips = ChipGroup(context).apply { isSingleSelection = true }
         EqualizerSettings.PRESETS.keys.forEach { name ->
@@ -68,31 +76,47 @@ class EqualizerDialog : DialogFragment() {
                     isChecked = name == settings.presetName
                     setOnClickListener {
                         settings.applyPreset(name)
-                        settings.enabled = true
                         syncSliders()
                     }
                 },
             )
         }
-        root.addView(
+        __controls.addView(
             HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 addView(chips)
             },
         )
 
-        addSlider(root, getString(R.string.lbl_preamp)) { v -> settings.setPreamp(v) }
+        addSlider(__controls, getString(R.string.lbl_preamp)) { v -> settings.setPreamp(v) }
         EqualizerSettings.BAND_HZ.forEachIndexed { i, hz ->
             val label = if (hz >= 1000) "${hz / 1000} kHz" else "${hz.toInt()} Hz"
-            addSlider(root, label) { v -> settings.setBand(i, v) }
+            addSlider(__controls, label) { v -> settings.setBand(i, v) }
         }
         syncSliders()
+        dimControls()
 
         return MaterialAlertDialogBuilder(context)
             .setTitle(R.string.lbl_equalizer)
             .setView(root)
             .setPositiveButton(R.string.lbl_ok, null)
+            .setNeutralButton(R.string.lbl_reset, null)
             .create()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Set here so pressing it doesn't close the dialog
+        (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+            settings.applyPreset("Flat")
+            settings.setPreamp(0f)
+            syncSliders()
+            (chips.getChildAt(0) as Chip).isChecked = true
+        }
+    }
+
+    private fun dimControls() {
+        __controls.alpha = if (settings.enabled) 1f else 0.4f
     }
 
     private fun addSlider(root: LinearLayout, label: String, onChange: (Float) -> Unit) {
@@ -114,7 +138,6 @@ class EqualizerDialog : DialogFragment() {
                 addOnChangeListener { _, value, fromUser ->
                     if (!fromUser) return@addOnChangeListener
                     onChange(value)
-                    settings.enabled = true
                     if (settings.presetName == null) chips.clearCheck()
                 }
             }

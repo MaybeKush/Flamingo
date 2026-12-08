@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lbl_retry">再試行</string>
-    <string name="info_app_desc">Android 用のシンプルで合理的な音楽プレーヤー。</string>
     <string name="lbl_artists">アーティスト</string>
     <string name="lbl_genres">ジャンル</string>
     <string name="lbl_duration">曲の長さ</string>
@@ -80,7 +79,7 @@
     <string name="desc_play_pause">再生またはポーズ</string>
     <string name="desc_remove_song">再生待ちの曲を除去</string>
     <string name="desc_music_location_delete">フォルダを除去</string>
-    <string name="desc_auxio_icon">Auxio アイコン</string>
+    <string name="desc_auxio_icon">Flamingo アイコン</string>
     <string name="desc_no_cover">アルバムカバー</string>
     <string name="desc_album_cover">%s のアルバムカバー</string>
     <string name="desc_genre_image">%s のジャンル画像</string>
@@ -108,7 +107,6 @@
     <string name="lbl_album_details">アルバムに移動</string>
     <string name="lbl_props">曲のプロパティ</string>
     <string name="lng_queue_added">再生待ちに追加</string>
-    <string name="lbl_author_name">開発者 アレクサンダー・ケイプハート (Alexander Capehart)</string>
     <string name="desc_artist_image">%s のアーティスト画像</string>
     <string name="lbl_compilations">オムニバス</string>
     <string name="lbl_compilation">オムニバス</string>
@@ -129,9 +127,8 @@
     <string name="fmt_db_neg">-%.1f デシベル</string>
     <string name="fmt_lib_album_count">読み込みが完了したアルバム数: %d</string>
     <string name="lbl_reset">リセット</string>
-    <string name="lbl_about">Auxioについて</string>
+    <string name="lbl_about">Flamingoについて</string>
     <string name="lbl_code">ソースコード</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_version">バージョン</string>
     <string name="set_headset_autoplay_desc">ヘッドセット接続時に常時再生開始 (動作しない機種あり)</string>
     <string name="set_headset_autoplay">ヘッドセット自動再生</string>
@@ -257,8 +254,6 @@
     <string name="set_square_covers">フォーススクエアのアルバムカバー</string>
     <string name="set_square_covers_desc">すべてのアルバム カバーを 1:1 のアスペクト比にトリミングします</string>
     <string name="lbl_windows_paths">Windows互換パスを使用する</string>
-    <string name="lbl_donate">寄付</string>
-    <string name="lbl_supporters">サポーター</string>
     <string name="lbl_demo">デモ</string>
     <string name="lbl_demos">デモ</string>
     <string name="def_album_count">アルバムがありません</string>
@@ -272,10 +267,8 @@
     <string name="lbl_export">エクスポート</string>
     <string name="lbl_export_playlist">プレイリストをエクスポート</string>
     <string name="lbl_feedback">フィードバック</string>
-    <string name="lbl_email">メールを送信</string>
     <string name="lng_playlist_imported">プレイリストをインポートしました</string>
     <string name="lng_playlist_exported">プレイリストをエクスポートしました</string>
-    <string name="lng_supporters_promo">プロジェクトに寄付して、ここにあなたの名前を追加します！</string>
     <string name="set_replay_gain_mode_off">オフ</string>
     <string name="err_import_failed">このファイルからプレイリストをインポートできません</string>
     <string name="err_export_failed">このファイルにプレイリストをエクスポートできません</string>
@@ -307,7 +300,7 @@
     <string name="set_cover_mode_save_space">スペースの節約</string>
     <string name="cdc_alac">アップルロスレスオーディオコーデック（ALAC）</string>
     <string name="lbl_more">さらに</string>
-    <string name="lng_tasker_start">事前に保存した状態でAuxioを起動します。保存状態がない場合は、すべての曲がシャッフルされます。再生はすぐに開始されます\n\n警告: このサービスの操作には注意してください。このサービスを終了してから再度使用しようとすると、アプリがクラッシュする可能性があります</string>
+    <string name="lng_tasker_start">事前に保存した状態でFlamingoを起動します。保存状態がない場合は、すべての曲がシャッフルされます。再生はすぐに開始されます\n\n警告: このサービスの操作には注意してください。このサービスを終了してから再度使用しようとすると、アプリがクラッシュする可能性があります</string>
     <string name="lbl_sort_mode">並べ替える</string>
     <string name="lbl_path_style_absolute">絶対的</string>
     <string name="lbl_path_style_relative">相対的</string>

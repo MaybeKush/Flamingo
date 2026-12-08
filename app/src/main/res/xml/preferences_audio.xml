@@ -29,6 +29,12 @@
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
+            app:key="@string/set_key_duck"
+            app:summary="@string/set_duck_desc"
+            app:title="@string/set_duck" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
             app:key="@string/set_key_seek_buttons"
             app:summary="@string/set_seek_buttons_desc"
             app:title="@string/set_seek_buttons" />

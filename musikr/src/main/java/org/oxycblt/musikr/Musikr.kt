@@ -148,6 +148,7 @@ private class MusikrImpl(
 private class LibraryResultImpl(private val config: Config, override val library: MutableLibrary) :
     LibraryResult {
     override suspend fun cleanup() {
+        if (library.songs.isEmpty()) return
         config.storage.covers.cleanup(library.songs.mapNotNull { it.cover })
     }
 }

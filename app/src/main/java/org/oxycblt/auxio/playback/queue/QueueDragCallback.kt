@@ -18,8 +18,11 @@
  
 package org.oxycblt.auxio.playback.queue
 
+import android.graphics.Canvas
+import android.view.ViewConfiguration
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.abs
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 
 /**
@@ -28,16 +31,48 @@ import org.oxycblt.auxio.list.recycler.MaterialDragCallback
  *
  * @author Alexander Capehart (OxygenCobalt)
  */
-class QueueDragCallback(private val queueModel: QueueViewModel) : MaterialDragCallback() {
+class QueueDragCallback(
+    private val queueModel: QueueViewModel,
+    private val group: () -> QueueGroupDrag?,
+    private val onReleased: () -> Unit,
+) : MaterialDragCallback() {
     override fun onMove(
         recyclerView: RecyclerView,
         viewHolder: RecyclerView.ViewHolder,
         target: RecyclerView.ViewHolder,
-    ) =
-        queueModel.moveQueueDataItems(
-            viewHolder.bindingAdapterPosition,
-            target.bindingAdapterPosition,
-        )
+    ): Boolean {
+        val from: Int = viewHolder.bindingAdapterPosition
+        val to: Int = target.bindingAdapterPosition
+        val drag: QueueGroupDrag = group() ?: return queueModel.moveQueueDataItems(from, to)
+        if (from < 0 || to < 0) return false
+        // Only the rows move until it's dropped
+        drag.merge()
+        drag.move(from, to)
+        return true
+    }
+
+    override fun onChildDraw(
+        c: Canvas,
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder,
+        dX: Float,
+        dY: Float,
+        actionState: Int,
+        isCurrentlyActive: Boolean,
+    ) {
+        super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+        val drag: QueueGroupDrag = group() ?: return
+        if (drag.started || !isCurrentlyActive) return
+        if (actionState != ItemTouchHelper.ACTION_STATE_DRAG) return
+        // Just touching the handle shouldn't gather them
+        if (abs(dY) < ViewConfiguration.get(recyclerView.context).scaledTouchSlop) return
+        recyclerView.post { drag.merge() }
+    }
+
+    override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        super.clearView(recyclerView, viewHolder)
+        recyclerView.post { onReleased() }
+    }
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
         queueModel.removeQueueDataItem(viewHolder.bindingAdapterPosition)

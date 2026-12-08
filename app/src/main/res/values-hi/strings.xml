@@ -56,7 +56,6 @@
     <string name="lbl_date_added">तिथि जोड़ी गई</string>
     <string name="lbl_indexer">गाने लोड हो रहे है</string>
     <string name="lbl_indexing">गाने लोड हो रहे है</string>
-    <string name="info_app_desc">एंड्रॉयड के लिए एक सीधा साधा,विवेकशील गाने बजाने वाला ऐप।</string>
     <string name="lbl_new_playlist">नई प्लेलिस्ट</string>
     <string name="lbl_play_next">अगला चलाएं</string>
     <string name="set_lib_tabs">लायब्रेरी टैब्स</string>
@@ -113,7 +112,6 @@
     <string name="set_black_mode">ब्लैक थीम</string>
     <string name="lng_widget">संगीत प्लेबैक देखें और नियंत्रित करें</string>
     <string name="lbl_reset">रीसेट</string>
-    <string name="lbl_wiki">विकी</string>
     <string name="lbl_library_counts">लाइब्रेरी के आंकड़े</string>
     <string name="fmt_lib_total_duration">कुल अवधि: %s</string>
     <string name="lbl_equalizer">इक्वलाइज़र</string>
@@ -171,7 +169,6 @@
     <string name="lbl_share">साझा करें</string>
     <string name="lbl_shuffle_shortcut_short">शफल करें</string>
     <string name="lng_playlist_renamed">प्लेलिस्ट का नाम बदला गया</string>
-    <string name="lbl_author_name">अलेक्जेंडर कैपहार्ट द्वारा विकसित</string>
     <string name="set_separators_desc">एकाधिक टैग मानों को निरूपित करने वाले वर्ण कॉन्फ़िगर करें</string>
     <string name="set_separators_comma">अल्पविराम (,)</string>
     <string name="set_separators_slash">स्लैश (/)</string>
@@ -295,13 +292,10 @@
     <string name="lbl_import_playlist">प्लेलिस्ट इम्पोर्ट करें</string>
     <string name="lbl_replaygain_track">रीप्लेगेन ट्रैक एडजस्टमेंट</string>
     <string name="lbl_replaygain_album">रीप्लेगेन एल्बम एडजस्टमेंट</string>
-    <string name="lbl_supporters">समर्थक</string>
     <string name="lbl_author">लेखक</string>
-    <string name="lbl_donate">दान करें</string>
-    <string name="lng_supporters_promo">अपना नाम यहां जुड़वाने के लिए परियोजना में दान करें!</string>
     <string name="set_remember_pause">विराम याद रखें</string>
     <string name="set_remember_pause_desc">कतार छोड़ते या संपादित करते समय चलता/रोका रखिए</string>
     <string name="set_replay_gain_mode_off">बंद</string>
     <string name="lbl_start_playback">प्लेबैक शुरू करें</string>
-    <string name="lng_tasker_start">पहले से सहेजे गए स्टेट का उपयोग करके Auxio को शुरू करता है। यदि कोई सहेजा हुआ स्टेट उपलब्ध नहीं है, तो सभी गाने शफल पर चलेंगे और प्लेबैक तुरंत शुरू हो जाएगा। \n \nचेतावनी: इस सेवा को नियंत्रित करते समय सावधान रहें, यदि आप इसे बंद करके फिर से उपयोग करने का प्रयास करते हैं, तो संभवतः ऐप क्रैश हो जाएगा।</string>
+    <string name="lng_tasker_start">पहले से सहेजे गए स्टेट का उपयोग करके Flamingo को शुरू करता है। यदि कोई सहेजा हुआ स्टेट उपलब्ध नहीं है, तो सभी गाने शफल पर चलेंगे और प्लेबैक तुरंत शुरू हो जाएगा। \n \nचेतावनी: इस सेवा को नियंत्रित करते समय सावधान रहें, यदि आप इसे बंद करके फिर से उपयोग करने का प्रयास करते हैं, तो संभवतः ऐप क्रैश हो जाएगा।</string>
 </resources>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="info_app_desc">Un reproductor de música simple y racional para Android.</string>
     <string name="lng_widget">Ver y controlar la reproducción musical</string>
     <string name="lbl_retry">Reintentar</string>
     <string name="lbl_genres">Géneros</string>
@@ -34,7 +33,6 @@
     <string name="lbl_version">Versión</string>
     <string name="lbl_code">Código fuente</string>
     <string name="lbl_licenses">Licencias</string>
-    <string name="lbl_author_name">Desarrollado por Alexander Capehart</string>
     <string name="set_root_title">Configuración</string>
     <string name="set_ui">Aspecto y comportamiento</string>
     <string name="set_theme">Tema</string>
@@ -80,7 +78,7 @@
     <string name="desc_tab_handle">Mover pestaña</string>
     <string name="desc_clear_search">Borrar búsqueda</string>
     <string name="desc_music_location_delete">Quitar carpeta</string>
-    <string name="desc_auxio_icon">Icono de Auxio</string>
+    <string name="desc_auxio_icon">Icono de Flamingo</string>
     <string name="desc_no_cover">Carátula de álbum</string>
     <string name="desc_album_cover">Carátula de álbum para %s</string>
     <string name="desc_artist_image">Imagen de artista para %s</string>
@@ -222,7 +220,6 @@
     <string name="set_rescan">Volver a escanear la música</string>
     <string name="fmt_selected">%d seleccionados</string>
     <string name="set_play_song_from_genre">Reproducir desde el género</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="lbl_reset">Restablecer</string>
     <string name="set_behavior">Comportamiento</string>
@@ -290,19 +287,15 @@
     <string name="err_export_failed">No se puede exportar la lista de reproducción a este archivo</string>
     <string name="lbl_import_playlist">Importar lista de reproducción</string>
     <string name="lbl_replaygain_track">Ajuste de pista de ganancia de reproducción</string>
-    <string name="lbl_donate">Donar</string>
-    <string name="lbl_supporters">Partidarios</string>
     <string name="lbl_replaygain_album">Ajuste del álbum de ganancia de reproducción</string>
     <string name="lbl_author">Autor</string>
-    <string name="lng_supporters_promo">¡Haz una donación al proyecto para que tu nombre aparezca aquí!</string>
     <string name="set_remember_pause">Recordar la pausa</string>
     <string name="set_remember_pause_desc">Permanecer en reproducción/pausa al saltar o editar la cola</string>
     <string name="set_replay_gain_mode_off">Apagar</string>
     <string name="lbl_start_playback">Iniciar reproducción</string>
-    <string name="lng_tasker_start">Inicia Auxio utilizando el estado previamente guardado. Si no hay ningún estado guardado, todas las canciones se reproducirán aleatoriamente. La reproducción comenzará inmediatamente. \n \nADVERTENCIA: Ten cuidado al controlar este servicio, si lo cierras y luego intentas usarlo de nuevo, probablemente se bloqueará la aplicación.</string>
+    <string name="lng_tasker_start">Inicia Flamingo utilizando el estado previamente guardado. Si no hay ningún estado guardado, todas las canciones se reproducirán aleatoriamente. La reproducción comenzará inmediatamente. \n \nADVERTENCIA: Ten cuidado al controlar este servicio, si lo cierras y luego intentas usarlo de nuevo, probablemente se bloqueará la aplicación.</string>
     <string name="lbl_more">Más</string>
     <string name="lbl_github">Crear una incidencia en GitHub</string>
-    <string name="lbl_email">Enviar un correo electrónico</string>
     <string name="lbl_feedback">Retroalimentación</string>
     <string name="def_album">Álbum desconocido</string>
     <string name="cdc_unknown">Desconocido</string>

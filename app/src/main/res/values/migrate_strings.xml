@@ -14,4 +14,23 @@
     <string name="set_backup_create_desc">Playlists, ratings, settings and playlist covers</string>
     <string name="set_backup_restore">Restore backup</string>
     <string name="set_backup_restore_desc">Merges into the current library, existing playlists are kept</string>
+
+    <string name="set_key_data_folder" translatable="false">flamingo_data_folder</string>
+    <string name="set_data_folder">Sync data to Flamingo folder</string>
+    <string name="set_data_folder_on">Saved there automatically. Tap to rewrite all of it now</string>
+    <string name="set_data_folder_off">Needs All files access. Tap to allow</string>
+    <string name="lbl_data_folder">Flamingo folder</string>
+    <string name="lng_data_folder_access">Flamingo keeps a copy of all your data in a Flamingo folder on your phone. This needs All files access.</string>
+    <string name="lng_data_folder_found">The Flamingo folder has data from before. Restore it? Flamingo restarts when it\'s done.</string>
+    <string name="lng_data_folder_restoring">Restoring…</string>
+    <string name="lng_data_folder_failed">Couldn\'t restore the Flamingo folder</string>
+    <string name="lng_data_folder_syncing">Syncing…</string>
+    <string name="lng_data_folder_synced">Flamingo folder is up to date</string>
+    <string name="lng_data_folder_sync_failed">Couldn\'t sync to the Flamingo folder</string>
+    <string name="lbl_allow">Allow</string>
+    <string name="lbl_not_now">Not now</string>
+    <string name="lbl_restore">Restore</string>
+    <string name="lbl_start_fresh">Start fresh</string>
+    <string name="lng_data_folder_music">Confirm your music folder again: %s\n\nOn the next screen, tap Use this folder.</string>
+    <string name="lbl_skip_folders">Skip</string>
 </resources>

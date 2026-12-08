@@ -84,7 +84,6 @@
     <string name="desc_music_location_delete">Mappa eltávolítása</string>
     <string name="lbl_playlist_add">Lejátszólistához ad</string>
     <string name="lbl_format">Formátum</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_ok">OK</string>
     <string name="lbl_size">Méret</string>
     <string name="lbl_bitrate">Bitráta</string>
@@ -162,7 +161,6 @@
     <string name="lbl_date_added">Hozzáadás dátuma</string>
     <string name="lbl_save">Ment</string>
     <string name="lbl_reset">Alaphelyzet</string>
-    <string name="lbl_author_name">Fejlesztő Alexander Capehart</string>
     <string name="set_play_song_from_all">Lejátszás az összes dalból</string>
     <string name="set_play_song_from_genre">Lejátszás műfajból</string>
     <string name="set_content">Tartalom</string>
@@ -199,7 +197,6 @@
     <string name="lbl_indexing">Zene betöltése</string>
     <string name="lbl_observing">Zene könyvtár figyelése</string>
     <string name="desc_exit">Lejátszás megállítása</string>
-    <string name="info_app_desc">Egyszerű, praktikus zenelejátszó Androidra.</string>
     <string name="lbl_album">Album</string>
     <string name="lbl_singles">Kislemezek</string>
     <string name="lbl_single">Kislemez</string>
@@ -260,7 +257,7 @@
     <string name="lbl_share">Megoszt</string>
     <string name="lbl_confirm_delete_playlist">Lejátszólista törlése?</string>
     <string name="desc_remove_song">Távolítsa el ezt a dalt</string>
-    <string name="desc_auxio_icon">Auxio ikon</string>
+    <string name="desc_auxio_icon">Flamingo ikon</string>
     <string name="def_disc">Nincs lemez</string>
     <string name="fmt_editing">%s szerkesztése</string>
     <string name="set_square_covers">Négyzet alakú albumborítók</string>
@@ -282,9 +279,6 @@
     <string name="lbl_replaygain_track">ReplayGain Track módosítása</string>
     <string name="lbl_replaygain_album">ReplayGain Album módosítása</string>
     <string name="lbl_author">Szerző</string>
-    <string name="lbl_donate">Adományozás</string>
-    <string name="lbl_supporters">Támogatók</string>
-    <string name="lng_supporters_promo">Adományozzon a projektnek, hogy itt legyen a neved!</string>
     <string name="set_remember_pause">Szünet megjegyzése</string>
     <string name="set_remember_pause_desc">A lejátszás/szünet megmarad a várólista kihagyásakor vagy szerkesztésekor</string>
     <string name="lbl_path">Cím</string>
@@ -307,14 +301,13 @@
     <string name="set_with_hidden">Rejtett fájlok megjelenítése</string>
     <string name="set_with_hidden_desc">Rejtett audió fájlok megjelenítése (pl. .cache)</string>
     <string name="lbl_more">Több</string>
-    <string name="lbl_email">Küldj egy e-mailt</string>
     <string name="lng_empty_albums">Itt fognak megjelenni az albumaid.</string>
     <string name="lng_empty_artists">Itt fognak megjelenni az előadóid.</string>
     <string name="lng_empty_genres">Itt fognak megjelenni a műfajaid.</string>
     <string name="set_cover_mode_as_is">Ahogy van</string>
     <string name="cnt_mp4">MPEG-4, amely tartalmazza a %s-t</string>
     <string name="lbl_start_playback">Indítsd el a lejátszást</string>
-    <string name="lng_tasker_start">Elindítja az Auxio-t a korábban mentett állapot használatával. Ha nincs mentett állapot, akkor minden szám véletlenszerűen lejátszásra kerül. A lejátszás azonnal elindul.\n\nFIGYELEM: Légy óvatos a szolgáltatás vezérlésével, mert ha bezárod, majd újra próbálod használni, valószínűleg összeomlik az alkalmazás.</string>
+    <string name="lng_tasker_start">Elindítja az Flamingo-t a korábban mentett állapot használatával. Ha nincs mentett állapot, akkor minden szám véletlenszerűen lejátszásra kerül. A lejátszás azonnal elindul.\n\nFIGYELEM: Légy óvatos a szolgáltatás vezérlésével, mert ha bezárod, majd újra próbálod használni, valószínűleg összeomlik az alkalmazás.</string>
     <string name="lng_empty_playlists">Itt fognak megjelenni a lejátszási listáid.</string>
     <string name="set_cover_mode_save_space">Helytakarékos</string>
     <string name="cdc_alac">Apple veszteségmentes audió kodek (ALAC)</string>

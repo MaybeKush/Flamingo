@@ -24,9 +24,12 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -52,9 +55,15 @@ import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.ui.Ghost
+import org.oxycblt.auxio.ui.HeroSource
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.coverGhost
 import org.oxycblt.auxio.ui.fadeIn
+import org.oxycblt.auxio.ui.fly
 import org.oxycblt.auxio.ui.popIn
+import org.oxycblt.auxio.ui.spotOf
+import org.oxycblt.auxio.ui.textGhost
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -77,6 +86,8 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     private var lastHadDualPane = false
     private var lastWasScrolled = false
     private var __scrollRatio = 0f
+    private var __hero: HeroSource? = null
+    private var __backListener: NavController.OnDestinationChangedListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -189,6 +200,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
                     binding.detailShuffleButton,
                     binding.detailPlayButton,
                     binding.detailLocateButton,
+                    binding.detailSearchButton,
                     binding.detailMoreButton,
                 )
                 .forEachIndexed { i, button -> button?.popIn(200L + i * 60L) }
@@ -235,7 +247,66 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
         spacingTop = (8 * resources.displayMetrics.density).toInt()
+
+        setupHero(binding)
     }
+
+    private fun setupHero(binding: FragmentDetailBinding) {
+        // Wide layouts have no big header to travel to
+        if (binding.detailHeader == null) return
+        listModel.hero?.let { source ->
+            listModel.hero = null
+            binding.root.doOnPreDraw { land(binding, source) }
+        }
+        val listEntry: String = findNavController().previousBackStackEntry?.id ?: return
+        val listener = NavController.OnDestinationChangedListener { controller, _, _ ->
+            if (controller.currentBackStackEntry?.id == listEntry) flyBack()
+        }
+        __backListener = listener
+        findNavController().addOnDestinationChangedListener(listener)
+    }
+
+    private fun land(binding: FragmentDetailBinding, source: HeroSource) {
+        if (source.uid != getToolbarParent()?.uid) return
+        __hero = source
+        val root: ViewGroup = requireActivity().findViewById(android.R.id.content)
+        val art: View = headerArt(binding)
+        val ghosts =
+            mutableListOf(
+                Ghost(source.name, source.nameSpot, root.spotOf(binding.detailName)),
+            )
+        val hidden = mutableListOf<View>(binding.detailName)
+        source.cover?.let {
+            ghosts.add(Ghost(it, source.coverSpot, root.spotOf(art)))
+            hidden.add(art)
+        }
+        root.fly(ghosts, hidden)
+    }
+
+    private fun flyBack() {
+        val binding = binding ?: return
+        val source: HeroSource = __hero ?: return
+        __hero = null
+        // Nothing to send back once the header is scrolled away
+        if (__scrollRatio > 0.5f) return
+        val root: ViewGroup = requireActivity().findViewById(android.R.id.content)
+        val art: View = headerArt(binding)
+        val name = textGhost(binding.detailName)
+        val ghosts =
+            mutableListOf(
+                Ghost(name, root.spotOf(binding.detailName), source.nameSpot),
+            )
+        val hidden = mutableListOf<View>(binding.detailName)
+        coverGhost(art)?.let {
+            ghosts.add(Ghost(it, root.spotOf(art), source.coverSpot))
+            hidden.add(art)
+        }
+        root.fly(ghosts, hidden)
+    }
+
+    // Playlists show their art behind the header instead
+    private fun headerArt(binding: FragmentDetailBinding): View =
+        binding.detailBackdrop?.takeIf { it.isVisible } ?: binding.detailCover
 
     // Each kind of page remembers its own row size
     private fun detailZoomKey(): String =
@@ -256,6 +327,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
                     "shuffle" to binding.detailShuffleButton,
                     "play" to binding.detailPlayButton,
                     "locate" to binding.detailLocateButton,
+                    "search" to binding.detailSearchButton,
                     "more" to binding.detailMoreButton,
                 )
                 .mapNotNull { (key, button) -> button?.let { key to it } }
@@ -267,6 +339,8 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         // see onBindingCreated
         saveStateInMemory(binding)
         super.onDestroyBinding(binding)
+        __backListener?.let { findNavController().removeOnDestinationChangedListener(it) }
+        __backListener = null
         binding.detailAppbar?.removeOnOffsetChangedListener(this)
         binding.detailNormalToolbar.setOnMenuItemClickListener(null)
         binding.detailRecycler.adapter = null

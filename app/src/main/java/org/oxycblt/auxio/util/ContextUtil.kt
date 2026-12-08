@@ -23,6 +23,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -198,6 +201,17 @@ fun <T : Any> Context.getSystemServiceCompat(serviceClass: KClass<T>) =
  */
 fun Context.showToast(@StringRes stringRes: Int) {
     Toast.makeText(applicationContext, getString(stringRes), Toast.LENGTH_SHORT).show()
+}
+
+/** Open the system page where All files access gets allowed. */
+fun Context.openAllFilesAccess() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    startActivity(
+        Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:$packageName"),
+        ),
+    )
 }
 
 /** Create a [PendingIntent] that will launch the app activity when launched. */

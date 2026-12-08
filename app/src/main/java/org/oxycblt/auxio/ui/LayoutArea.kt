@@ -75,6 +75,7 @@ enum class LayoutArea(
             Choice("shuffle", R.string.desc_shuffle, 3),
             Choice("edit", R.string.lbl_edit_tags, 4),
             Choice("playlist", R.string.lbl_playlist_add, 4),
+            Choice("queue", R.string.lbl_queue, 5),
             Choice("lyrics", R.string.lbl_lyrics, 5),
         ),
     ),
@@ -96,20 +97,13 @@ enum class LayoutArea(
     ),
     QUEUE_SELECTION(
         R.string.layout_queue_selection,
-        listOf(R.string.layout_row_top, R.string.layout_row_bottom),
+        listOf(R.string.layout_shown),
         listOf(
             Choice("playlist", R.string.lbl_playlist_add),
             Choice("queue", R.string.lbl_queue_short),
             Choice("next", R.string.lbl_play_next),
-            Choice("mix", R.string.lbl_mix_queue),
             Choice("remove", R.string.lbl_remove),
-            Choice("delete", R.string.lbl_delete),
-            Choice("shuffle", R.string.lbl_shuffle_selected, 1),
-            Choice("art", R.string.lbl_set_cover, 1),
-            Choice("tags", R.string.lbl_edit_tags, 1),
-            Choice("rate", R.string.lbl_rate_selection, 1),
-            Choice("share", R.string.lbl_share, 1),
-            Choice("more", R.string.lbl_more, 1),
+            Choice("shuffle", R.string.lbl_shuffle_selected),
         ),
     ),
     ACTION_ROW(
@@ -139,6 +133,8 @@ enum class LayoutArea(
         listOf(R.string.layout_shown),
         listOf(
             Choice("ALL_SONGS", R.string.lbl_all_songs, locked = true),
+            Choice("PLAYLISTS", R.string.lbl_playlists),
+            Choice("FOLDERS", R.string.lbl_folders),
             Choice("MOST_PLAYED", R.string.lbl_most_played),
             Choice("RECENTLY_PLAYED", R.string.lbl_recently_played),
             Choice("RECENTLY_ADDED", R.string.lbl_recently_added),
@@ -154,6 +150,7 @@ enum class LayoutArea(
             Choice("shuffle", R.string.lbl_shuffle),
             Choice("play", R.string.lbl_play),
             Choice("locate", R.string.desc_locate),
+            Choice("search", R.string.layout_detail_search),
             Choice("more", R.string.lbl_more, 1),
         ),
     ),
@@ -273,19 +270,6 @@ enum class LayoutArea(
             Choice("action_rate_selection", R.string.lbl_rate_selection),
             Choice("action_share", R.string.lbl_share),
         ),
-    ),
-    SLEEP(
-        R.string.layout_sleep,
-        listOf(R.string.layout_shown),
-        listOf(
-            Choice("5", R.string.layout_min_5),
-            Choice("10", R.string.layout_min_10),
-            Choice("15", R.string.layout_min_15),
-            Choice("30", R.string.layout_min_30),
-            Choice("45", R.string.layout_min_45),
-            Choice("60", R.string.layout_min_60),
-            Choice("90", R.string.layout_min_90),
-        ),
     );
 
     private fun prefs(context: Context): SharedPreferences =
@@ -301,8 +285,14 @@ enum class LayoutArea(
             }
         }
         // Anything not saved yet goes where it is by default
-        for (choice in choices) {
-            if (result.none { choice.key in it }) result[choice.section].add(choice.key)
+        choices.forEachIndexed { order, choice ->
+            if (result.any { choice.key in it }) return@forEachIndexed
+            val section: MutableList<String> = result[choice.section]
+            // Slots in ahead of whatever comes after it by default
+            val next: Int = section.indexOfFirst { key ->
+                choices.indexOfFirst { it.key == key } > order
+            }
+            section.add(if (next < 0) section.size else next, choice.key)
         }
         return result
     }

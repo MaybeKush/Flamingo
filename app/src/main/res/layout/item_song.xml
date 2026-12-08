@@ -67,7 +67,7 @@
         android:visibility="gone"
         app:layout_constraintBaseline_toBaselineOf="@+id/song_extra"
         app:layout_constraintEnd_toStartOf="@+id/song_rating"
-        app:layout_goneMarginEnd="@dimen/spacing_mid_medium"
+        app:layout_goneMarginEnd="0dp"
         tools:text="▶5" />
 
     <TextView
@@ -80,6 +80,7 @@
         android:visibility="gone"
         app:layout_constraintBaseline_toBaselineOf="@+id/song_extra"
         app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_goneMarginEnd="0dp"
         tools:text="★★★★" />
 
     <!-- Small rows only, bigger ones have their own line for this -->

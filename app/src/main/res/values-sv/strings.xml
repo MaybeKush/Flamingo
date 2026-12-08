@@ -62,7 +62,6 @@
     <string name="lbl_save">Spara</string>
     <string name="lbl_about">Om</string>
     <string name="lbl_code">Källkod</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_licenses">Licenser</string>
     <string name="lng_widget">Visa och kontrollera musikuppspelning</string>
     <string name="lng_indexing">Laddar ditt musikbibliotek…</string>
@@ -78,7 +77,6 @@
     <string name="set_theme_day">Ljust</string>
     <string name="set_black_mode">Svart tema</string>
     <string name="set_round_mode">Runt läge</string>
-    <string name="info_app_desc">En enkel, rationell musikspelare för Android.</string>
     <string name="lbl_observing">Övervakar musikbibliotek</string>
     <string name="lbl_songs">Spår</string>
     <string name="lbl_album_live">Liveskiva</string>
@@ -102,7 +100,6 @@
     <string name="lbl_library_counts">Bibliotekstatistik</string>
     <string name="lng_playlist_renamed">Bytt namn på spellista</string>
     <string name="lng_playlist_deleted">Spellistan togs bort</string>
-    <string name="lbl_author_name">Alexander Capeheart</string>
     <string name="set_theme">Tema</string>
     <string name="set_theme_night">Mörkt</string>
     <string name="set_accent">Färgschema</string>
@@ -239,7 +236,7 @@
     <string name="set_pre_amp_with">Justering med etiketter</string>
     <string name="desc_exit">Stoppa uppspelning</string>
     <string name="desc_remove_song">Ta bort låt</string>
-    <string name="desc_auxio_icon">Auxio-ikon</string>
+    <string name="desc_auxio_icon">Flamingo-ikon</string>
     <string name="desc_tab_handle">Flytta flik</string>
     <string name="desc_no_cover">Albumomslag</string>
     <string name="desc_selection_image">Urvalsbild</string>
@@ -274,7 +271,6 @@
     <string name="lbl_author">Utvecklare</string>
     <string name="lng_playlist_imported">Spellistan har importerats</string>
     <string name="lng_playlist_exported">Spellistan har exporterats</string>
-    <string name="lng_supporters_promo">Bidra till projektet så läggs ditt namn till här!</string>
     <string name="set_remember_pause">Kom ihåg pausat läge</string>
     <string name="set_remember_pause_desc">Fortsätt uppspelning/pausat läge vid spårbyte och listredigering</string>
     <string name="err_export_failed">Kunde inte importera spellistan till denna fil</string>
@@ -284,8 +280,6 @@
     <string name="lbl_path">Sökväg</string>
     <string name="lbl_replaygain_track">ReplayGain Spårbaserad Volymjustering</string>
     <string name="lbl_replaygain_album">ReplayGain Albumbaserad Volymjustering</string>
-    <string name="lbl_donate">Donera</string>
-    <string name="lbl_supporters">Bidragsgivare</string>
     <string name="lbl_import">Importera</string>
     <string name="lbl_export">Exportera</string>
     <string name="lbl_export_playlist">Exportera spellista</string>
@@ -299,7 +293,6 @@
     <string name="lbl_more">Mer</string>
     <string name="def_album">Okänt album</string>
     <string name="cdc_unknown">Okänt</string>
-    <string name="lbl_email">Skicka ett mejl</string>
     <string name="lbl_feedback">Feedback</string>
     <string name="lng_empty_albums">Dina album kommer visas här.</string>
     <string name="lng_empty_songs">Dina låtar kommer visas här.</string>
@@ -310,5 +303,5 @@
     <string name="lbl_start_playback">Påbörja uppspelning</string>
     <string name="set_cover_mode_save_space">Spara utrymme</string>
     <string name="cnt_mp4">MPEG-4 innehållande %s</string>
-    <string name="lng_tasker_start">Påbörjar Auxio med det tidigare sparade tillståndet. Om inget sparad tillstånd är tillgängligt kommer alla låtar blandas. Uppspelning börjar omedelbart. \n\nOBS: Var försiktig vid användning av denna tjänst, om du stänger ner den och sedan försöker använda den igen kommer du troligen få appen att krascha.</string>
+    <string name="lng_tasker_start">Påbörjar Flamingo med det tidigare sparade tillståndet. Om inget sparad tillstånd är tillgängligt kommer alla låtar blandas. Uppspelning börjar omedelbart. \n\nOBS: Var försiktig vid användning av denna tjänst, om du stänger ner den och sedan försöker använda den igen kommer du troligen få appen att krascha.</string>
 </resources>

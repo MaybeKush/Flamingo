@@ -42,8 +42,8 @@ import org.oxycblt.musikr.MusicParent
 
 /**
  * Keeps several queues around. The active one is the live player state, the rest are stored as song
- * uids and rebuilt when switched to. A new queue is started whenever playback starts from a
- * different source (playlist, album, all songs...).
+ * uids and rebuilt when switched to. Playing something takes over the active queue, more of them
+ * only come from "New queue".
  */
 @Singleton
 class QueueSlotsManager
@@ -104,13 +104,18 @@ constructor(
 
     private fun onBeforePlay(command: PlaybackCommand) {
         ensureActive()
-        val parentUid: String? = command.parent?.uid?.toString()
-        if (slot(__activeId)?.parentUid == parentUid) return
-        stashActive()
-        val id: Long = __nextId++
-        __slots = __slots + Slot(id, nameFor(command.parent), parentUid, null)
-        __activeId = id
-        trim()
+        val active: Slot = slot(__activeId) ?: return
+        // Follows what's playing, unless it was renamed by hand
+        val autoNamed: Boolean =
+            active.name == nameFor(playbackManager.parent) ||
+                active.name == context.getString(R.string.lbl_queue_selection)
+        val taken: Slot =
+            active.copy(
+                name = if (autoNamed) nameFor(command.parent) else active.name,
+                parentUid = command.parent?.uid?.toString(),
+            )
+        if (taken == active) return
+        __slots = __slots.map { if (it.id == active.id) taken else it }
         publish()
     }
 

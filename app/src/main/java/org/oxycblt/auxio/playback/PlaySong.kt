@@ -48,6 +48,11 @@ sealed interface PlaySong {
         override val intCode = IntegerTable.PLAY_SONG_FROM_ALL
     }
 
+    /** Play a Song with everything else in its folder. */
+    data object FromFolder : PlaySong {
+        override val intCode = IntegerTable.PLAY_SONG_FROM_FOLDER
+    }
+
     /** Play a song from it's album. */
     data object FromAlbum : PlaySong {
         override val intCode = IntegerTable.PLAY_SONG_FROM_ALBUM
@@ -102,6 +107,7 @@ sealed interface PlaySong {
             when (intCode) {
                 IntegerTable.PLAY_SONG_BY_ITSELF -> ByItself
                 IntegerTable.PLAY_SONG_FROM_ALL -> FromAll
+                IntegerTable.PLAY_SONG_FROM_FOLDER -> FromFolder
                 IntegerTable.PLAY_SONG_FROM_ALBUM -> FromAlbum
                 IntegerTable.PLAY_SONG_FROM_ARTIST ->
                     if (which is Artist?) {

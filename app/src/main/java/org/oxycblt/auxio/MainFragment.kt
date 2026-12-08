@@ -44,6 +44,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.navigation.FloatingWindow
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
@@ -63,8 +64,12 @@ import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.min
 import org.oxycblt.auxio.databinding.FragmentMainBinding
+import org.oxycblt.auxio.detail.AlbumDetailFragmentArgs
+import org.oxycblt.auxio.detail.ArtistDetailFragmentArgs
 import org.oxycblt.auxio.detail.CoverSearch
 import org.oxycblt.auxio.detail.DetailViewModel
+import org.oxycblt.auxio.detail.GenreDetailFragmentArgs
+import org.oxycblt.auxio.detail.PlaylistDetailFragmentArgs
 import org.oxycblt.auxio.detail.Show
 import org.oxycblt.auxio.detail.TagEditDialog
 import org.oxycblt.auxio.detail.coverSearchTerm
@@ -90,7 +95,9 @@ import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
 import org.oxycblt.auxio.playback.queue.QueueFragment
+import org.oxycblt.auxio.playback.ui.PlayerMorph
 import org.oxycblt.auxio.playback.ui.rateOnHold
+import org.oxycblt.auxio.search.playlistsMatching
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
 import org.oxycblt.auxio.ui.EatInsetsFrameLayout
 import org.oxycblt.auxio.ui.LaunchMemory
@@ -138,6 +145,7 @@ class MainFragment :
     private val listModel: ListViewModel by activityViewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private var sheetBackCallback: SheetBackPressedCallback? = null
+    private var __queueSelectionBack: OnBackPressedCallback? = null
     private var detailBackCallback: DetailBackPressedCallback? = null
     private var selectionBackCallback: SelectionBackPressedCallback? = null
     private var speedDialBackCallback: SpeedDialBackPressedCallback? = null
@@ -185,8 +193,14 @@ class MainFragment :
     private var __destId = R.id.home_fragment
     private var __page = R.id.home_fragment
     private val navDestinationListener =
-        NavController.OnDestinationChangedListener { _, destination, _ ->
+        NavController.OnDestinationChangedListener { controller, destination, _ ->
             __destId = destination.id
+            // Menus open over the page, anything else leaves it and its search
+            val page: String? = controller.currentBackStackEntry?.id
+            if (destination !is FloatingWindow && page != __shownPage) {
+                __shownPage = page
+                homeModel.searchList(null)
+            }
             __hideOffset = 0f
             // Swiping between pages would fight swipes inside detail screens
             binding?.mainExploreContainer?.pages =
@@ -212,6 +226,9 @@ class MainFragment :
     private var __queueWasOpen = false
     private var rootBackCallback: RootBackPressedCallback? = null
     private var categoryBackCallback: CategoryBackPressedCallback? = null
+    private var __shownPage: String? = null
+    private var __playerMorph: PlayerMorph? = null
+    private var listSearchBackCallback: OnBackPressedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -270,6 +287,17 @@ class MainFragment :
             }
         rootBackCallback = RootBackPressedCallback()
         categoryBackCallback = CategoryBackPressedCallback()
+        __playerMorph =
+            PlayerMorph(
+                binding.playbackSheet,
+                binding.playbackBarFragment,
+                binding.playbackPanelFragment,
+            )
+        listSearchBackCallback =
+            object : OnBackPressedCallback(false) {
+                override fun handleOnBackPressed() = homeModel.searchList(null)
+            }
+        collectImmediately(homeModel.listQuery) { listSearchBackCallback?.isEnabled = it != null }
 
         navigationListener = DialogAwareNavigationListener(::onExploreNavigate)
 
@@ -305,10 +333,15 @@ class MainFragment :
         }
         bluetoothPermissionLauncher =
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        binding.actionShuffle.setOnClickListener { playbackModel.shuffleAll() }
+        binding.actionShuffle.setOnClickListener { shuffleShown() }
         binding.actionPlay.setOnClickListener { playbackModel.play(homeModel.songList.value) }
         binding.actionLocate.setOnClickListener { homeModel.requestLocate() }
         binding.actionSearch.setOnClickListener {
+            // The playlists page and open folders search themselves
+            if (__destId == R.id.playlists_fragment || inFolder()) {
+                homeModel.searchList("".takeIf { homeModel.listQuery.value == null })
+                return@setOnClickListener
+            }
             openPage(R.id.search_fragment, false)
             homeModel.requestSearchFocus()
         }
@@ -316,11 +349,15 @@ class MainFragment :
         binding.actionSelect.setOnClickListener {
             listModel.selectAll(
                 when (homeModel.currentTabType.value) {
-                    MusicType.SONGS -> homeModel.songList.value
+                    MusicType.SONGS -> homeModel.shownSongs(requireContext())
                     MusicType.ALBUMS -> homeModel.albumList.value
                     MusicType.ARTISTS -> homeModel.artistList.value
                     MusicType.GENRES -> homeModel.genreList.value
-                    MusicType.PLAYLISTS -> homeModel.playlistList.value
+                    MusicType.PLAYLISTS ->
+                        homeModel.playlistList.value.playlistsMatching(
+                            requireContext(),
+                            homeModel.listQuery.value,
+                        )
                 },
             )
         }
@@ -397,7 +434,7 @@ class MainFragment :
 
         binding.mainScrim.setOnClickListener { binding.homeNewPlaylistFab.close() }
         binding.sheetScrim.setOnClickListener { binding.homeNewPlaylistFab.close() }
-        binding.homeShuffleFab.setOnClickListener { playbackModel.shuffleAll() }
+        binding.homeShuffleFab.setOnClickListener { shuffleShown() }
         binding.homeNewPlaylistFab.apply {
             inflate(R.menu.new_playlist_actions)
             setOnActionSelectedListener(this@MainFragment)
@@ -419,13 +456,14 @@ class MainFragment :
         // FIXME: This is a consequence of sharing events across several consumers. There has to be
         //  a better way of doing this.
         collect(detailModel.toShow.flow, ::handleShow)
+        collect(detailModel.toShow.flow, ::leaveSettingsFor)
         collect(listModel.menu.flow, ::leaveSettingsFor)
         collect(musicModel.playlistDecision.flow, ::leaveSettingsFor)
         collectImmediately(detailModel.editedPlaylist, detailBackCallback::invalidateEnabled)
         collectImmediately(homeModel.showOuter.flow, ::handleShowOuter)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
         collectImmediately(homeModel.empty) { updateActionRow() }
-        collectImmediately(homeModel.category) {
+        collectImmediately(homeModel.place) {
             categoryBackCallback?.refresh()
             updateActionRow()
         }
@@ -436,6 +474,7 @@ class MainFragment :
         collectImmediately(playbackModel.song, ::updateSong)
         collectImmediately(playbackModel.pagerQueue, ::updateUpNext)
         collect(homeModel.sourceRequest.flow, ::handleSourceRequest)
+        collect(homeModel.playlistsRequest.flow, ::handlePlaylistsRequest)
         collectImmediately(playbackModel.openPanel.flow, ::handlePanel)
     }
 
@@ -467,9 +506,18 @@ class MainFragment :
             addCallback(viewLifecycleOwner, requireNotNull(rootBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(categoryBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(speedDialBackCallback))
+            addCallback(viewLifecycleOwner, requireNotNull(listSearchBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(selectionBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(detailBackCallback))
             addCallback(viewLifecycleOwner, requireNotNull(sheetBackCallback))
+            val queueSelectionBack =
+                object : OnBackPressedCallback(false) {
+                    override fun handleOnBackPressed() {
+                        requireBinding().queueFragment.getFragment<QueueFragment>().dropSelection()
+                    }
+                }
+            __queueSelectionBack = queueSelectionBack
+            addCallback(viewLifecycleOwner, queueSelectionBack)
             // Added last so it wins, back leaves the lyrics before anything else
             addCallback(viewLifecycleOwner, requireNotNull(lyricsBackCallback))
         }
@@ -493,7 +541,11 @@ class MainFragment :
         lyricsBackCallback = null
         rootBackCallback = null
         categoryBackCallback = null
+        listSearchBackCallback = null
+        __playerMorph?.stop()
+        __playerMorph = null
         sheetBackCallback = null
+        __queueSelectionBack = null
         detailBackCallback = null
         selectionBackCallback = null
         navigationListener = null
@@ -573,10 +625,10 @@ class MainFragment :
         binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
             actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
-        // Lists end above the selection panel, so the last songs can still be scrolled out from
-        // under
+        // Lists get more scroll room so the last songs come out from under the selection panel.
+        // Half its height, the bars hiding on scroll make up the rest
         val covered: Int =
-            if (listModel.selected.value.isEmpty()) 0 else binding.mainSelectScroller.height
+            if (listModel.selected.value.isEmpty()) 0 else binding.mainSelectScroller.height / 2
         if (binding.mainExploreContainer.paddingBottom != covered) {
             binding.mainExploreContainer.updatePadding(bottom = covered)
         }
@@ -659,7 +711,13 @@ class MainFragment :
 
         // Full size lyrics have no queue, it fades away as they open
         val lyricsRatio: Float = playbackModel.lyricsProgress
+        // Lyrics rearrange the player themselves
+        __playerMorph?.update(if (lyricsRatio > 0f) 0f else playbackRatio)
         lyricsBackCallback?.isEnabled = lyricsRatio > 0f && playbackInRatio > 0.9f
+        __queueSelectionBack?.isEnabled =
+            playbackSheetBehavior.state == BackportBottomSheetBehavior.STATE_EXPANDED &&
+                queueSheetBehavior?.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED &&
+                binding.queueFragment.getFragment<QueueFragment>().hasSelection
         if (lyricsRatio > 0f) {
             queueSheetBehavior?.isDraggable = false
             __lyricsLockedQueue = true
@@ -732,38 +790,84 @@ class MainFragment :
         playbackModel.openMain()
         when (target) {
             SourceTarget.PLAYING_SOURCE -> showPlayingSource()
-            SourceTarget.LIBRARY -> {
-                openPage(R.id.home_fragment, true)
-                homeModel.requestTab(MusicType.SONGS)
-                homeModel.requestLocate()
-            }
         }
     }
 
     private fun showPlayingSource() {
-        val song = playbackModel.song.value ?: return
+        if (playbackModel.song.value == null) return
         when (val parent = playbackModel.parent.value) {
-            is Album -> detailModel.showAlbum(parent)
-            is Artist -> detailModel.showArtist(parent)
-            is Genre -> detailModel.showGenre(parent)
-            is Playlist -> detailModel.showPlaylist(parent)
+            is Album ->
+                openSource(
+                    R.id.album_detail_fragment,
+                    AlbumDetailFragmentArgs(parent.uid).toBundle(),
+                    detailModel.currentAlbum.value?.uid == parent.uid,
+                )
+            is Artist ->
+                openSource(
+                    R.id.artist_detail_fragment,
+                    ArtistDetailFragmentArgs(parent.uid).toBundle(),
+                    detailModel.currentArtist.value?.uid == parent.uid,
+                )
+            is Genre ->
+                openSource(
+                    R.id.genre_detail_fragment,
+                    GenreDetailFragmentArgs(parent.uid).toBundle(),
+                    detailModel.currentGenre.value?.uid == parent.uid,
+                )
+            is Playlist ->
+                openSource(
+                    R.id.playlist_detail_fragment,
+                    PlaylistDetailFragmentArgs(parent.uid).toBundle(),
+                    detailModel.currentPlaylist.value?.uid == parent.uid,
+                )
             else -> {
                 openPage(R.id.home_fragment, true)
-                homeModel.requestTab(MusicType.SONGS)
+                val folder: String? = homeModel.folderOfQueue(playbackModel.pagerQueue.value.queue)
+                if (folder != null) homeModel.showFolder(folder)
+                else homeModel.requestTab(MusicType.SONGS)
             }
         }
         // Page it opens scrolls straight to the song
         homeModel.requestLocate()
     }
 
+    private fun inFolder(): Boolean =
+        __destId == R.id.home_fragment && homeModel.place.value.folder != null
+
+    private fun shuffleShown() {
+        if (!inFolder()) {
+            playbackModel.shuffleAll()
+            return
+        }
+        val songs: List<Song> = homeModel.songList.value
+        if (songs.isNotEmpty()) playbackModel.shuffle(songs)
+    }
+
+    private fun handlePlaylistsRequest(request: Unit?) {
+        if (request == null) return
+        homeModel.playlistsRequest.consume()
+        openPage(R.id.playlists_fragment, true)
+    }
+
+    // Goes there directly, some detail pages crash if asked to show another kind of list
+    private fun openSource(destId: Int, args: Bundle, loaded: Boolean) {
+        val nav: NavController = requireBinding().exploreNavHost.findNavController()
+        // Already on it, only needs the scroll
+        if (loaded && nav.currentDestination?.id == destId) return
+        nav.navigate(destId, args)
+    }
+
     /** Back from a Home category shows the category overview. */
     private inner class CategoryBackPressedCallback : OnBackPressedCallback(false) {
         fun refresh() {
-            isEnabled = __destId == R.id.home_fragment && homeModel.category.value != null
+            isEnabled = __destId == R.id.home_fragment && homeModel.place.value.category != null
         }
 
         override fun handleOnBackPressed() {
-            homeModel.showCategory(null)
+            // Out of a folder is back to the folder list first
+            homeModel.showCategory(
+                HomeCategory.FOLDERS.takeIf { homeModel.place.value.folder != null },
+            )
         }
     }
 
@@ -812,7 +916,7 @@ class MainFragment :
         when (itemId) {
             R.id.nav_home -> {
                 openPage(R.id.home_fragment, true)
-                homeModel.showCategory(HomeCategory.ALL_SONGS)
+                homeModel.showHome()
             }
             R.id.nav_search -> {
                 openPage(R.id.search_fragment, true)
@@ -835,7 +939,7 @@ class MainFragment :
         return true
     }
 
-    // The Settings tab can't open menus or playlist dialogs asked for by the player,
+    // The Settings tab can't open pages, menus or playlist dialogs asked for by the player,
     // so Home goes underneath and picks them up
     private fun leaveSettingsFor(pending: Any?) {
         if (pending != null && __destId == R.id.settings_page) openPage(R.id.home_fragment, false)
@@ -925,7 +1029,7 @@ class MainFragment :
         val binding = binding ?: return
         val selecting: Boolean = listModel.selected.value.isNotEmpty()
         val onPage: Boolean = __destId == R.id.home_fragment || __destId == R.id.playlists_fragment
-        val overview: Boolean = __destId == R.id.home_fragment && homeModel.category.value == null
+        val overview: Boolean = __destId == R.id.home_fragment && homeModel.place.value.isMenu
         val rowAllowed: Boolean = onPage && !overview && !homeModel.empty.value
         // Both rows stay up while they cross-fade
         binding.mainActionRow.isVisible = rowAllowed && (!selecting || __selectFading)
@@ -1038,10 +1142,7 @@ class MainFragment :
                 arrayOf(getString(R.string.lbl_rating_none)) + (1..5).map { "★ $it" }.toTypedArray()
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.lbl_rate_selection)
-                .setItems(labels) { _, rating ->
-                    homeModel.rateAll(songs, rating)
-                    listModel.dropSelection()
-                }
+                .setItems(labels) { _, rating -> homeModel.rateAll(songs, rating) }
                 .show()
         }
         binding.selRate.rateOnHold(
@@ -1049,7 +1150,6 @@ class MainFragment :
             { homeModel.commonRating(listModel.peekSelection()) },
         ) { rating ->
             homeModel.rateAll(listModel.peekSelection(), rating)
-            listModel.dropSelection()
         }
         binding.selShare.setOnClickListener { requireContext().share(listModel.takeSelection()) }
         binding.selEditTags.setOnClickListener {

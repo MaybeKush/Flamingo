@@ -18,9 +18,7 @@
     <string name="lbl_path_style_absolute">Absolutt</string>
     <string name="lbl_save">Lagra</string>
     <string name="lbl_code">Kjeldekode</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_props">Songeigenskapar</string>
-    <string name="info_app_desc">Ein enkel, rasjonell musikkspelar for Android.</string>
     <string name="lbl_indexer">Musikk vert ladd inn</string>
     <string name="lbl_observing">Held auga med musikksamlinga</string>
     <string name="lbl_songs">Songar</string>
@@ -84,7 +82,6 @@
     <string name="lbl_version">Utgåve</string>
     <string name="lbl_library_counts">Samlingsstatistikk</string>
     <string name="lbl_report">Rapporter</string>
-    <string name="lbl_author_name">Utvikla av Alexander Capehart</string>
     <string name="lbl_indexing">Lader inn musikk</string>
     <string name="lbl_retry">Prøv atter</string>
     <string name="lbl_single_live">Live-singel</string>
@@ -116,9 +113,6 @@
     <string name="lng_playlist_added">La til i speleliste</string>
     <string name="desc_album_cover">Albumomslag for %s</string>
     <string name="lbl_github">Oppretta ei sak på GitHub</string>
-    <string name="lbl_email">Send ein e-post</string>
-    <string name="lbl_donate">Doner</string>
-    <string name="lbl_supporters">Støttespelarar</string>
     <string name="lng_widget">Sjå og styra musikkavspeling</string>
     <string name="lng_observing">Held auga med brigdingar i musikksamlinga di…</string>
     <string name="lng_queue_added">La til i køen</string>
@@ -126,7 +120,6 @@
     <string name="lng_playlist_renamed">Namn på speleliste brigdt</string>
     <string name="lng_playlist_exported">Speleliste eksportert</string>
     <string name="lng_playlist_deleted">Spelelista vart teken bort</string>
-    <string name="lng_supporters_promo">Doner til prosjektet, så skal namnet ditt leggjast til her!</string>
     <string name="lng_search_library">Søk i gjenom samlinga di…</string>
     <string name="set_ui">Utsjånad</string>
     <string name="set_theme">Drakt</string>
@@ -168,7 +161,7 @@
     <string name="set_playback">Avspeling</string>
     <string name="set_headset_autoplay">Automatisk avspeling med hovudsett</string>
     <string name="set_rewind_prev">Spol atter før spor vert hoppa over</string>
-    <string name="set_rewind_prev_desc">Spol atter før Auxio hoppar til førre song</string>
+    <string name="set_rewind_prev_desc">Spol atter før Flamingo hoppar til førre song</string>
     <string name="set_repeat_pause">Pausa ved tvitaking</string>
     <string name="set_remember_pause">Hugs pausemodus</string>
     <string name="set_remember_pause_desc">Vert spelande/pausa ved sporbytting eller købrigding</string>
@@ -225,7 +218,7 @@
     <string name="lbl_feedback">Gjev atterbod</string>
     <string name="lng_indexing">Lader inn musikksamlinga di…</string>
     <string name="lng_playlist_created">Speleliste oppretta</string>
-    <string name="lng_tasker_start">Startar Auxio med den førre lagra tilstanden. Dersom ingen lagra tilstand er tilgjengeleg, skal alle songar blandast. Avspeling byrjar med éin gong.\n\nVARING: Ver varsam med å styra denne tenesta; om du lèt henne atter og så prøver å nøyta henne atter, skal det nok få appen til å krasja.</string>
+    <string name="lng_tasker_start">Startar Flamingo med den førre lagra tilstanden. Dersom ingen lagra tilstand er tilgjengeleg, skal alle songar blandast. Avspeling byrjar med éin gong.\n\nVARING: Ver varsam med å styra denne tenesta; om du lèt henne atter og så prøver å nøyta henne atter, skal det nok få appen til å krasja.</string>
     <string name="set_root_title">Innstillingar</string>
     <string name="set_ui_desc">Brigd drakta og programfargane</string>
     <string name="set_theme_day">Ljos</string>
@@ -261,7 +254,7 @@
     <string name="err_bad_location">Denne mappa er ikkje støtta</string>
     <string name="err_no_app">Ingen app funnen som kan handsama denne oppgåva</string>
     <string name="desc_play_pause">Spel av eller pause</string>
-    <string name="desc_auxio_icon">Auxio-ikon</string>
+    <string name="desc_auxio_icon">Flamingo-ikon</string>
     <string name="desc_track_number">Spor %d</string>
     <string name="desc_remove_song">Tak bort denne songen</string>
     <string name="desc_song_handle">Flytta denne songen</string>
@@ -345,7 +338,7 @@
     </plurals>
     <string name="fmt_lib_total_size">Total storleik: %s</string>
     <string name="set_task_exit">Avslutta alltid på stenging</string>
-    <string name="set_task_exit_desc">Avslutta avspeling når fjerna frå nylege appar, endå om Auxio spelar av musikk</string>
+    <string name="set_task_exit_desc">Avslutta avspeling når fjerna frå nylege appar, endå om Flamingo spelar av musikk</string>
     <string name="set_saf_multithread">Fleirtrådsfilutforsking</string>
     <string name="set_saf_multithread_desc">Snøggare, men mislukkast på somme einingar</string>
     <string name="err_share_too_large">Dette er for stort å dela</string>

@@ -158,11 +158,13 @@
             app:layout_constraintTop_toTopOf="parent"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Small" />
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
+        <SeekBar
             android:id="@+id/lyrics_strip_progress"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/spacing_small"
+            android:layout_height="30dp"
+            android:paddingHorizontal="16dp"
+            android:progressTint="?attr/colorPrimary"
+            android:thumbTint="?attr/colorPrimary"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />

@@ -193,6 +193,9 @@ interface PlaybackStateManager {
      */
     fun moveQueueItem(src: Int, dst: Int)
 
+    /** Put some queue items together in their order, with [above] of the others before them. */
+    fun gatherQueueItems(positions: Set<Int>, above: Int)
+
     /**
      * Shuffle some queue items among themselves, leaving the rest and the playing song alone.
      *
@@ -668,6 +671,43 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     }
 
     @Synchronized
+    override fun gatherQueueItems(positions: Set<Int>, above: Int) {
+        val stateHolder = stateHolder ?: return
+        val size: Int = stateMirror.queue.size
+        val picked: List<Int> = positions.filter { it in 0 until size }.sorted()
+        if (picked.isEmpty()) return
+        val others: List<Int> = (0 until size).filter { it !in positions }
+        val to: Int = above.coerceIn(0, others.size)
+        val order: List<Int> = others.take(to) + picked + others.drop(to)
+
+        // The player can only trade places safely, so get there one swap at a time
+        val now: MutableList<Int> = MutableList(size) { it }
+        val spot = IntArray(size) { it }
+        val pairs = mutableListOf<Pair<Int, Int>>()
+        for (i in 0 until size) {
+            val want: Int = order[i]
+            val j: Int = spot[want]
+            if (i == j) continue
+            pairs.add(i to j)
+            spot[now[i]] = j
+            spot[want] = i
+            Collections.swap(now, i, j)
+        }
+        if (pairs.isEmpty()) return
+
+        // The stop line stays between the same unmoved songs
+        var gap: Int = stopGap
+        if (gap >= 0) {
+            gap -= picked.count { it < stopGap }
+            if (to < gap) gap += picked.size
+        }
+        L.d("Gathering ${picked.size} queue items")
+        stateHolder.swap(StateAck.Swap(pairs))
+        moveStopGap(gap)
+        syncStopGate()
+    }
+
+    @Synchronized
     override fun shuffleQueueItems(positions: Set<Int>) {
         val stateHolder = stateHolder ?: return
         val spots: List<Int> =
@@ -799,11 +839,17 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
             }
             is StateAck.Swap -> {
                 val rawQueue = stateHolder.resolveQueue()
-                val change = QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Diff)
+                val newIndex = rawQueue.resolveIndex()
+                val change =
+                    QueueChange(
+                        if (stateMirror.index != newIndex) QueueChange.Type.INDEX
+                        else QueueChange.Type.MAPPING,
+                        UpdateInstructions.Diff,
+                    )
                 stateMirror =
                     stateMirror.copy(
                         queue = rawQueue.resolveSongs(),
-                        index = rawQueue.resolveIndex(),
+                        index = newIndex,
                         rawQueue = rawQueue,
                     )
                 // The stop line stays where it is, only the added marks travel

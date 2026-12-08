@@ -3,7 +3,6 @@
     <string name="lng_playlist_imported">Lista de reprodução importada</string>
     <string name="lbl_observing">A monitorizar a biblioteca de música</string>
     <string name="lbl_retry">Tentar novamente</string>
-    <string name="info_app_desc">Um reprodutor de música simples e racional para Android.</string>
     <string name="lbl_song">Música</string>
     <string name="lbl_all_songs">Todas as músicas</string>
     <string name="lbl_albums">Álbuns</string>
@@ -32,10 +31,8 @@
     <string name="lng_queue_added">Adicionada à fila</string>
     <string name="lng_playlist_added">Adicionado à lista de reprodução</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_donate">Doar</string>
     <string name="lng_observing">A Monitorizar alterações na sua biblioteca de músicas…</string>
     <string name="lng_playlist_exported">Lista de reprodução exportada</string>
-    <string name="lng_supporters_promo">Doe para o projeto para ter o seu nome adicionado aqui!</string>
     <string name="set_root_title">Definições</string>
     <string name="set_lib_tabs">Abas da biblioteca</string>
     <string name="set_lib_tabs_desc">Altere a visibilidade e a ordem das abas da biblioteca</string>
@@ -129,8 +126,6 @@
     <string name="set_replay_gain">Normalização de volume</string>
     <string name="lbl_replaygain_track">Ajuste de faixa ReplayGain</string>
     <string name="lbl_replaygain_album">Ajuste do álbum ReplayGain</string>
-    <string name="lbl_author_name">Desenvolvido por Alexander Capehart</string>
-    <string name="lbl_supporters">Apoiadores</string>
     <string name="set_display">Mostrar</string>
     <string name="set_bar_action">Personalizar a barra de reprodução</string>
     <string name="set_square_covers">Forçar capas em formato quadrado</string>
@@ -171,7 +166,6 @@
     <string name="lbl_live_group">Ao vivo</string>
     <string name="lbl_remix_group">Remixes</string>
     <string name="lbl_disc">Disco</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_exclude_non_music_desc">Ignorar ficheiros de áudio que não são música, tal como podcasts</string>
     <string name="set_intelligent_sorting">Classificação inteligente</string>
     <string name="set_intelligent_sorting_desc">Ignore palavras como \"the\" ao classificar por nome (funciona melhor com músicas em inglês)</string>
@@ -186,7 +180,7 @@
     <string name="desc_play_pause">Reproduzir ou pausar</string>
     <string name="desc_skip_next">Pular para a próxima música</string>
     <string name="desc_skip_prev">Pular para a última música</string>
-    <string name="desc_auxio_icon">Ícone do Auxio</string>
+    <string name="desc_auxio_icon">Ícone do Flamingo</string>
     <string name="desc_no_cover">Capa do álbum</string>
     <string name="def_disc">Nenhum disco</string>
     <string name="def_track">Nenhuma faixa</string>
@@ -300,10 +294,9 @@
     <string name="fmt_lib_total_duration">Duração total: %s</string>
     <string name="lbl_more">Mais</string>
     <string name="lbl_start_playback">Iniciar a reprodução</string>
-    <string name="lng_tasker_start">Inicia o Auxio usando o estado salvo anteriormente. Se nenhum estado salvo estiver disponível, todas as músicas serão embaralhadas. A reprodução começará imediatamente.\n\nAVISO: Tenha cuidado ao controlar este serviço, se você fechá-lo e tentar usá-lo novamente, provavelmente irá travar o aplicativo.</string>
+    <string name="lng_tasker_start">Inicia o Flamingo usando o estado salvo anteriormente. Se nenhum estado salvo estiver disponível, todas as músicas serão embaralhadas. A reprodução começará imediatamente.\n\nAVISO: Tenha cuidado ao controlar este serviço, se você fechá-lo e tentar usá-lo novamente, provavelmente irá travar o aplicativo.</string>
     <string name="lbl_feedback">Opinião</string>
     <string name="lbl_github">Crie um problema no GitHub</string>
-    <string name="lbl_email">Envie um e-mail</string>
     <string name="lng_empty_artists">Os seus artistas aparecerão aqui.</string>
     <string name="def_album">Álbum desconhecido</string>
     <string name="lng_empty_songs">As suas músicas aparecerão aqui.</string>

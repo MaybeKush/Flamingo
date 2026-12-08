@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="MissingTranslation">
-    <string name="info_app_desc">一款简洁、克制的 Android 音乐播放器。</string>
     <string name="lng_widget">查看并控制音乐播放</string>
     <string name="lbl_retry">重试</string>
     <string name="lbl_genres">流派</string>
@@ -34,7 +33,6 @@
     <string name="lbl_version">版本</string>
     <string name="lbl_code">源代码</string>
     <string name="lbl_licenses">许可证</string>
-    <string name="lbl_author_name">由 Alexander Capehart 开发</string>
     <string name="set_root_title">设置</string>
     <string name="set_ui">外观和感觉</string>
     <string name="set_theme">主题</string>
@@ -82,7 +80,7 @@
     <string name="desc_tab_handle">移动该标签</string>
     <string name="desc_clear_search">清除搜索队列</string>
     <string name="desc_music_location_delete">移除文件夹</string>
-    <string name="desc_auxio_icon">Auxio 图标</string>
+    <string name="desc_auxio_icon">Flamingo 图标</string>
     <string name="desc_no_cover">专辑封面</string>
     <string name="desc_album_cover">%s 的专辑封面</string>
     <string name="desc_artist_image">%s 的艺术家图像</string>
@@ -216,7 +214,6 @@
     <string name="set_rescan_desc">清除标签缓存并完全重新加载音乐库（更慢，但更完整）</string>
     <string name="fmt_selected">选中了 %d 项</string>
     <string name="set_play_song_from_genre">按流派播放</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="lbl_reset">重置</string>
     <string name="set_behavior">行为</string>
@@ -284,19 +281,15 @@
     <string name="lng_playlist_exported">导出了播放列表</string>
     <string name="lbl_import_playlist">导入播放列表</string>
     <string name="lbl_replaygain_track">回放增益曲目调整</string>
-    <string name="lbl_supporters">支持者</string>
     <string name="lbl_replaygain_album">回放增益专辑调整</string>
     <string name="lbl_author">作者</string>
-    <string name="lbl_donate">捐赠</string>
-    <string name="lng_supporters_promo">要在此添加您的名字请给项目捐款！</string>
     <string name="set_remember_pause_desc">跳过或编辑队列时保留播放/暂停状态</string>
     <string name="set_remember_pause">记住暂停状态</string>
     <string name="set_replay_gain_mode_off">关闭</string>
     <string name="lbl_start_playback">开始播放</string>
-    <string name="lng_tasker_start">使用之前使用的状态启动 Auxio。如果没有可用的已保存状态，将打乱所有歌曲的顺序。播放将立刻开始。 \n \n警告：请小心控制此服务，如果将其关闭然后试图再次使用可能造成应用崩溃。</string>
+    <string name="lng_tasker_start">使用之前使用的状态启动 Flamingo。如果没有可用的已保存状态，将打乱所有歌曲的顺序。播放将立刻开始。 \n \n警告：请小心控制此服务，如果将其关闭然后试图再次使用可能造成应用崩溃。</string>
     <string name="lbl_more">更多</string>
     <string name="lbl_github">在 GithHub 上开 issue</string>
-    <string name="lbl_email">发送电子邮件</string>
     <string name="lbl_feedback">反馈</string>
     <string name="def_album">未知专辑</string>
     <string name="cnt_mp4">含 %s 的 MPEG-4</string>

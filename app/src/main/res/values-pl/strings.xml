@@ -87,7 +87,7 @@
     <string name="fmt_disc_no_subtitle">Płyta %1$d – %2$s</string>
     <string name="lbl_date_added">Data dodania</string>
     <string name="desc_album_cover">Okładka albumu %s</string>
-    <string name="desc_auxio_icon">Ikona Auxio</string>
+    <string name="desc_auxio_icon">Ikona Flamingo</string>
     <string name="desc_shuffle">Włącz lub wyłącz odtwarzanie losowe</string>
     <string name="lbl_ep_live">Minialbum koncertowy</string>
     <string name="lbl_ep_remix">Minialbum z remiksami</string>
@@ -137,7 +137,6 @@
     <string name="lbl_mix">DJ Mix</string>
     <string name="desc_skip_prev">Przejdź do ostatniego utworu</string>
     <string name="desc_skip_next">Przejdź do następnego utworu</string>
-    <string name="lbl_author_name">Autorstwa Alexandra Capeharta</string>
     <string name="set_round_mode">Zaokrąglone krawędzie</string>
     <string name="set_round_mode_desc">Włącz zaokrąglone narożniki na dodatkowych elementach interfejsu (wymaga zaokrąglenia okładek albumów)</string>
     <string name="set_bar_action">Akcja na pasku odtwarzania</string>
@@ -153,7 +152,6 @@
     <string name="desc_exit">Zatrzymaj odtwarzanie</string>
     <string name="cdc_mp4">MPEG-4</string>
     <string name="cdc_ogg">Ogg</string>
-    <string name="info_app_desc">Prosty i praktyczny odtwarzacz muzyki na Androida.</string>
     <string name="desc_music_location_delete">Usuń folder</string>
     <string name="desc_queue_bar">Pokaż kolejkę</string>
     <string name="cdc_aac">AAC</string>
@@ -225,7 +223,6 @@
     <string name="fmt_selected">Wybrano %d</string>
     <string name="set_replay_gain">Normalizacja głośności</string>
     <string name="lbl_reset">Resetuj</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_behavior">Funkcje</string>
     <string name="set_play_song_from_genre">Odtwórz z gatunku</string>
     <string name="set_rescan_desc">Wyczyść pamięć cache z tagami i zaimportuj ponownie bibliotekę (wolniej, ale dokładniej)</string>
@@ -283,8 +280,6 @@
     <string name="lbl_selection">Zaznaczenie</string>
     <string name="lbl_copied">Skopiowano</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_donate">Wspomóż finansowo</string>
-    <string name="lbl_supporters">Wspierający</string>
     <string name="lng_playlist_exported">Wyeksportowano playlistę</string>
     <string name="lbl_empty_playlist">Pusta playlista</string>
     <string name="lbl_import_playlist">Importuj playlistę</string>
@@ -294,17 +289,15 @@
     <string name="lbl_demo">Demo</string>
     <string name="lbl_demos">Dema</string>
     <string name="lbl_more">Więcej</string>
-    <string name="lng_tasker_start">Uruchamia Auxio z użyciem poprzednio zapisanego stanu. Jeśli nie zapisano poprzedniego stanu, wszystkie utwory będą odtwarzane w losowej kolejności. Odtwarzanie rozpocznie się natychmiast.\n\nUWAGA: Zachowaj ostrożność przy korzystaniu z tej opcji. Jeśli ją zamkniesz, a następnie spróbujesz ponownie z niej skorzystać, aplikacja może się zawiesić.</string>
+    <string name="lng_tasker_start">Uruchamia Flamingo z użyciem poprzednio zapisanego stanu. Jeśli nie zapisano poprzedniego stanu, wszystkie utwory będą odtwarzane w losowej kolejności. Odtwarzanie rozpocznie się natychmiast.\n\nUWAGA: Zachowaj ostrożność przy korzystaniu z tej opcji. Jeśli ją zamkniesz, a następnie spróbujesz ponownie z niej skorzystać, aplikacja może się zawiesić.</string>
     <string name="err_export_failed">Nie udało się wyeksportować listy odtwarzania do tego pliku</string>
     <string name="lbl_replaygain_track">Dopasowanie głośności utworu (ReplayGain)</string>
     <string name="lbl_replaygain_album">Dopasowanie głośności albumu (ReplayGain)</string>
-    <string name="lng_supporters_promo">Wesprzyj projekt darowizną, aby Twoje imię pojawiło się tutaj!</string>
     <string name="set_remember_pause_desc">Pozostań w trakcie odtwarzania/zatrzymania podczas pomijania lub edytowania kolejki</string>
     <string name="set_remember_pause">Zapamiętaj pauzę</string>
     <string name="lbl_start_playback">Zacznij odtwarzanie</string>
     <string name="err_import_failed">Nie udało się zaimportować listy odtwarzania z tego pliku</string>
     <string name="lbl_windows_paths">Używaj ścieżek kompatybilnych z Windows</string>
-    <string name="lbl_email">Wyślij e-maila</string>
     <string name="lbl_feedback">Informacja zwrotna</string>
     <string name="lbl_github">Zgłoś problem na GitHubie</string>
     <string name="cnt_mp4">MPEG-4 zawierający %s</string>

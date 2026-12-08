@@ -68,7 +68,6 @@
     <string name="lbl_name">Nama</string>
     <string name="lbl_artist">Artis</string>
     <string name="lbl_album">Album</string>
-    <string name="info_app_desc">Pemutar musik yang sederhana dan rasional untuk android.</string>
     <string name="lbl_indexer">Pemuatan musik</string>
     <string name="lng_widget">Lihat dan kendalikan pemutaran musik</string>
     <string name="lbl_date">Tanggal</string>
@@ -76,7 +75,6 @@
     <string name="lbl_disc">Disk</string>
     <string name="lbl_song_detail">Lihat properti</string>
     <string name="lbl_format">Format</string>
-    <string name="lbl_author_name">Dikembangkan oleh Alexander Capehart</string>
     <string name="lbl_library_counts">Statistik pustaka</string>
     <string name="lbl_shuffle_shortcut_short">Acak</string>
     <string name="lbl_shuffle_shortcut_long">Acak semua</string>
@@ -140,7 +138,7 @@
     <string name="def_artist">Artis tidak dikenal</string>
     <string name="desc_skip_next">Loncat ke lagu berikutnya</string>
     <string name="desc_music_location_delete">Hapus folder</string>
-    <string name="desc_auxio_icon">Ikon Auxio</string>
+    <string name="desc_auxio_icon">Ikon Flamingo</string>
     <string name="desc_no_cover">Sampul album</string>
     <string name="desc_shuffle">Aktifkan atau nonaktifkan acak</string>
     <string name="desc_song_handle">Pindahkan lagu antrian ini</string>
@@ -173,7 +171,6 @@
     <string name="lbl_date_added">Tanggal ditambahkan</string>
     <string name="set_cover_mode_high_quality">Kualitas tinggi</string>
     <string name="set_separators_semicolon">Titik koma (;)</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_play_song_from_genre">Putar dari aliran</string>
     <string name="lbl_genre">Aliran</string>
     <string name="set_cover_mode">Sampul album</string>
@@ -244,9 +241,6 @@
     <string name="lbl_report">Laporkan</string>
     <string name="def_song_count">Tidak ada lagu</string>
     <string name="lbl_author">Pencipta</string>
-    <string name="lbl_donate">Donasi</string>
-    <string name="lbl_supporters">Pendukung</string>
-    <string name="lng_supporters_promo">Donasi ke proyek ini agar nama Anda ditambahkan kesini!</string>
     <string name="set_separators">Pemisah nilai ganda</string>
     <string name="set_audio_desc">Konfigurasikan suara dan perilaku pemutaran</string>
     <string name="set_remember_pause">Ingat jeda</string>
@@ -303,8 +297,7 @@
     <string name="lbl_start_playback">Mulai pemutaran</string>
     <string name="lbl_feedback">Umpan balik</string>
     <string name="lbl_github">Buat masalah di GitHub</string>
-    <string name="lbl_email">Kirim email</string>
-    <string name="lng_tasker_start">Memulai Auxio menggunakan status yang disimpan sebelumnya. Jika tidak ada status yang disimpan, semua lagu akan diputar secara acak. Pemutaran akan dimulai segera.\n\nPERINGATAN: Hati-hati saat mengontrol layanan ini, jika Anda menutupnya dan kemudian mencoba menggunakannya lagi, aplikasi kemungkinan besar akan mengalami kegagalan.</string>
+    <string name="lng_tasker_start">Memulai Flamingo menggunakan status yang disimpan sebelumnya. Jika tidak ada status yang disimpan, semua lagu akan diputar secara acak. Pemutaran akan dimulai segera.\n\nPERINGATAN: Hati-hati saat mengontrol layanan ini, jika Anda menutupnya dan kemudian mencoba menggunakannya lagi, aplikasi kemungkinan besar akan mengalami kegagalan.</string>
     <string name="lng_play_next">Lagu akan diputar selanjutnya</string>
     <string name="lng_empty_albums">Album Anda akan ditampilkan di sini.</string>
     <string name="lng_empty_artists">Seniman Anda akan muncul di sini.</string>

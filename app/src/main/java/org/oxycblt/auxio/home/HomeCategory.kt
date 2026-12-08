@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.home
 
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.MusicType
 
 /** A list the Home page can show. No category selected means the overview is shown. */
@@ -30,4 +31,18 @@ enum class HomeCategory(val titleRes: Int, val iconRes: Int, val type: MusicType
     ALBUMS(R.string.lbl_albums, R.drawable.ic_album_24, MusicType.ALBUMS),
     ARTISTS(R.string.lbl_artists, R.drawable.ic_artist_24, MusicType.ARTISTS),
     GENRES(R.string.lbl_genres, R.drawable.ic_genre_24, MusicType.GENRES),
+    // A list of folders, then the songs in whichever gets picked
+    FOLDERS(R.string.lbl_folders, R.drawable.ic_folder_24, MusicType.SONGS),
+    // Only a row in the overview that jumps to the Playlists page. Keep it last, the home button
+    // setting is stored by position
+    PLAYLISTS(R.string.lbl_playlists, R.drawable.ic_playlist_24, MusicType.PLAYLISTS);
+
+    // Some of these are just All songs in a fixed order
+    fun sort(): Sort? =
+        when (this) {
+            MOST_PLAYED -> Sort(Sort.Mode.ByPlayCount, Sort.Direction.DESCENDING)
+            RECENTLY_PLAYED -> Sort(Sort.Mode.ByLastPlayed, Sort.Direction.DESCENDING)
+            RECENTLY_ADDED -> Sort(Sort.Mode.ByDateAdded, Sort.Direction.DESCENDING)
+            else -> null
+        }
 }

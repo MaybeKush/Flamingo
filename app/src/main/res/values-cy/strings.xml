@@ -22,7 +22,6 @@
     <string name="lbl_soundtrack">Trac sain</string>
     <string name="lbl_mixtapes">Tapiau cymysgiad</string>
     <string name="lbl_mixtape">Tâp cymysgiad</string>
-    <string name="info_app_desc">Chwaraewr cerddoriaeth syml a synhwyrol.</string>
     <string name="lbl_ep_remix">EP ail-gymysgiad</string>
     <string name="lbl_name">Enw</string>
     <string name="lbl_date">Dyddiad</string>
@@ -48,8 +47,6 @@
     <string name="lbl_copied">Cadwyd</string>
     <string name="lbl_report">Adrodd</string>
     <string name="lbl_author">Awdur</string>
-    <string name="lbl_donate">Cyfrannu</string>
-    <string name="lbl_supporters">Cyfranwyr</string>
     <string name="lng_widget">Gweld a rheoli chwarae cerddoriaeth</string>
     <string name="lng_indexing">Yn llwytho eich llyfrgell cerddoriaeth…</string>
     <string name="lng_observing">Yn monitro eich llyfrgell cerddoriaeth am newidiadau…</string>
@@ -60,7 +57,6 @@
     <string name="lng_playlist_exported">Rhestr chwarae wedi\'i allforio</string>
     <string name="lng_playlist_deleted">Rhestr chwarae wedi\'i ddileu</string>
     <string name="lng_playlist_added">Wedi\'i ychwanegu i\'r rhestr chwarae</string>
-    <string name="lng_supporters_promo">Cyfrannwch i\'r prosiect er mwyn ychwanegu eich enw yma!</string>
     <string name="lng_search_library">Chwilio eich llyfrgell…</string>
     <string name="set_lib_tabs_desc">Newid amlygrwydd a threfn tabiau llyfrgell</string>
     <string name="set_play_in_parent_with">Wrth chwarae o fanylion yr eitem</string>
@@ -159,7 +155,6 @@
     <string name="lbl_about">Ynghylch</string>
     <string name="lbl_version">Fersiwn</string>
     <string name="lbl_code">Cod ffynhonnell</string>
-    <string name="lbl_wiki">Wici</string>
     <string name="lbl_licenses">Trwyddedau</string>
     <string name="set_black_mode_desc">Defnyddio thema ddu pur</string>
     <string name="set_round_mode">Modd crwn</string>
@@ -228,7 +223,7 @@
     <string name="desc_tab_handle">Symud y tab hwn</string>
     <string name="desc_clear_search">Clirio\'r ymholiad chwilio</string>
     <string name="desc_music_location_delete">Tynnu ffolder</string>
-    <string name="desc_auxio_icon">Eicon Auxio</string>
+    <string name="desc_auxio_icon">Eicon Flamingo</string>
     <string name="desc_album_cover">Clawr albwm %s</string>
     <string name="desc_artist_image">Llun artist %s</string>
     <string name="desc_genre_image">Llun genre %s</string>
@@ -267,7 +262,6 @@
     <string name="lbl_single_remix">Sengl ail-gymysgiad</string>
     <string name="lbl_sort_direction">Cyfeiriad</string>
     <string name="lbl_sample_rate">Gradd samplu</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
     <string name="set_exclude_non_music">Allgáu pethau sydd ddim yn gerddoriaeth</string>
     <string name="set_repeat_pause">Seibio os yn ailadrodd</string>
     <string name="set_repeat_pause_desc">Seibio pan fydd cân yn ailadrodd</string>
@@ -302,7 +296,7 @@
     <string name="set_hide_collaborators_desc">Dangos dim ond artistiaid sy\'n cael eu cydnabyddiaeth ar albwm (mae\'n gweithio gorau ar llyfrgelloedd gyda thagiau da)</string>
     <string name="set_headset_autoplay_desc">Dechrau chwarae bob amser pan fydd clustffon wedi\'i gysylltu (efallai na fydd yn gweithio gyda phob un dyfeisiau)</string>
     <string name="set_pre_amp_desc">Mae\'r pre-amp yn cael ei gymhwyso i\'r addasiad presennol yn ystod chwarae</string>
-    <string name="lng_tasker_start">Yn dechrau Auxio yn y cyflwr wedi\'i gadw\'n barod. Os nad yw cyflwr sydd wedi\'i gadw ar gael, bydd pob cân yn cael eu chwarae ar hap. Bydd chwarae yn dechrau\'n syth. \n \nRHYBUDD: Byddwch yn ofalus wrth reoli\'r gwasanaeth hwn. Os ydych yn ei gau ac yna\'n ceisio ei ddefnyddio, mae\'n debygol y byddwch yn chwalu\'r ap.</string>
+    <string name="lng_tasker_start">Yn dechrau Flamingo yn y cyflwr wedi\'i gadw\'n barod. Os nad yw cyflwr sydd wedi\'i gadw ar gael, bydd pob cân yn cael eu chwarae ar hap. Bydd chwarae yn dechrau\'n syth. \n \nRHYBUDD: Byddwch yn ofalus wrth reoli\'r gwasanaeth hwn. Os ydych yn ei gau ac yna\'n ceisio ei ddefnyddio, mae\'n debygol y byddwch yn chwalu\'r ap.</string>
     <string name="set_keep_shuffle_desc">Cadw y modd chwarae ar hap wrth chwarae cân newydd</string>
     <string name="set_content_desc">Rheoli sut mae cerddoriaeth a lluniau\'n cael eu llwytho</string>
     <string name="set_observing_desc">Ail-lwytho\'r llyfrgell cerddoriaeth pryd bynnag y bydd yn ei newid (mae angen hysbysiad di-ball)</string>
@@ -311,7 +305,6 @@
     <string name="set_audio_desc">Ffurfweddu sain ac ymarweddiad chwarae</string>
     <string name="lbl_feedback">Adborth</string>
     <string name="lbl_github">Creu issue ar GitHub</string>
-    <string name="lbl_email">Anfon ebost</string>
     <string name="lbl_more">Mwy</string>
     <string name="def_album">Albwm anhysbys</string>
     <string name="cdc_unknown">Anhysbys</string>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="info_app_desc">En simpel og rationel musikafspiller til Android.</string>
     <string name="lbl_indexer">Musikindlæser</string>
     <string name="lbl_indexing">Indlæser musik</string>
     <string name="lbl_observing">Holder øje med musikbibliotek</string>
@@ -102,7 +101,6 @@
     <string name="lbl_about">Om</string>
     <string name="lbl_version">Version</string>
     <string name="lbl_code">Kildekode</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_licenses">Licenser</string>
     <string name="lbl_library_counts">Statistik over bibliotek</string>
 </resources>

@@ -17,7 +17,6 @@
     <string name="lbl_compilation">Kompilyasiya</string>
     <string name="lbl_compilations">Kompilyasiyalar</string>
     <string name="lbl_soundtrack">Saundtrek</string>
-    <string name="info_app_desc">Android üçün asan, səmərəli musiqi pleyeri.</string>
     <string name="lbl_observing">Musiqi kitabxanası yoxlanılır</string>
     <string name="lbl_ep_live">Canlı EP</string>
     <string name="lbl_ep">EP</string>
@@ -102,10 +101,8 @@
     <string name="lbl_report">Bildiriş et</string>
     <string name="lbl_error_info">Xəta məlumatı</string>
     <string name="lbl_author">Yaradıcı</string>
-    <string name="lbl_author_name">Aleksandr Keyphart</string>
     <string name="lbl_version">Versiya</string>
     <string name="lbl_code">Mənbə kodu</string>
-    <string name="lbl_wiki">Viki</string>
     <string name="lbl_library_counts">Musiqi kitabxana statistikası</string>
     <string name="lbl_licenses">Lisenziyalar</string>
     <string name="lbl_selection">Seçim</string>
@@ -114,12 +111,9 @@
     <string name="lbl_path_style_relative">Nisbi</string>
     <string name="lbl_windows_paths">Windows-a uyuşan yolları istifadə et</string>
     <string name="lng_widget">Musiqi səslənməsinə bax və idarə et</string>
-    <string name="lbl_donate">İanə ver</string>
-    <string name="lbl_supporters">Dəstəkçilər</string>
     <string name="lng_indexing">Musiqi kitabxananız yüklənir…</string>
     <string name="lng_observing">Musiqi kitabxananız dəyişikliklər üçün yoxlanılır…</string>
     <string name="lbl_feedback">Rəy bildir</string>
-    <string name="lbl_email">E-poçt göndər</string>
     <string name="lbl_github">GitHub-da problem yarat</string>
     <string name="lng_playlist_exported">Pleylist ixrac edildi</string>
     <string name="lng_playlist_added">Pleylistə əlavə edildi</string>
@@ -128,7 +122,6 @@
     <string name="lng_playlist_deleted">Pleylist silindi</string>
     <string name="lng_playlist_created">Pleylist yaradıldı</string>
     <string name="lng_queue_added">Növbəyə əlavə edildi</string>
-    <string name="lng_supporters_promo">Bura adınızı əlavə etmək üçün layihəyə bağışlayın!</string>
     <string name="lng_search_library">Musiqi kitabxananızı axtarın…</string>
     <string name="lng_empty_songs">Sizin mahnılarınız burada görünəcək.</string>
     <string name="lng_empty_albums">Sizin albomlarınız burada görünəcək.</string>
@@ -277,7 +270,7 @@
     <string name="desc_clear_search">Axtarışı təmizlə</string>
     <string name="desc_add_folder">Qovluğu əlavə et</string>
     <string name="desc_music_location_delete">Qovluğu çıxar</string>
-    <string name="desc_auxio_icon">Auxio ikonu</string>
+    <string name="desc_auxio_icon">Flamingo ikonu</string>
     <string name="desc_no_cover">Albom qapağı</string>
     <string name="desc_album_cover">%s üçün albom qapağı</string>
     <string name="desc_artist_image">%s üçün ifaçı şəkli</string>
@@ -339,7 +332,7 @@
     <string name="clr_cyan">Siyan</string>
     <string name="clr_teal">Tıl</string>
     <string name="clr_lime">Limon yaşılı</string>
-    <string name="lng_tasker_start">Auxio-nu əvvəldən saxlanmış vəziyyətdən istifadə edərək başlatmaq. Saxlanmış vəziyyət mövcud deyilsə, büyün mahnılar qarışdırılacaq. Səsləndirmə dərhal başlayacaq.\n\nXƏBƏRDARLIQ: Bu xidmətdən istifadə edərkən diqqətli olun, onu bağlasanız və sonra yenidən istifadə etməyə cəhd etsəniz, ehtimal ki, proqram çökəcək.</string>
+    <string name="lng_tasker_start">Flamingo-nu əvvəldən saxlanmış vəziyyətdən istifadə edərək başlatmaq. Saxlanmış vəziyyət mövcud deyilsə, büyün mahnılar qarışdırılacaq. Səsləndirmə dərhal başlayacaq.\n\nXƏBƏRDARLIQ: Bu xidmətdən istifadə edərkən diqqətli olun, onu bağlasanız və sonra yenidən istifadə etməyə cəhd etsəniz, ehtimal ki, proqram çökəcək.</string>
     <string name="set_bar_action">Fərdi səsləndirmə barı hərəkəti</string>
     <string name="set_rewind_prev">Geri atlamadan əvvəl geri sar</string>
     <string name="set_rewind_prev_desc">Əvvəlki mahnıya keçmədən əvvəl geri sar</string>

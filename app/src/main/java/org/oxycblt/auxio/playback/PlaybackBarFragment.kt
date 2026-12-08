@@ -58,7 +58,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
     private var __prefs: SharedPreferences? = null
     private val __holdLonger = Runnable {
         binding?.root?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        homeModel.requestSource(SourceTarget.LIBRARY)
+        showSource()
     }
     private var __scrubbing = false
     private var __scrubDs = 0L
@@ -414,7 +414,20 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         )
     }
 
+    // Jumps to the song in the list it's playing from, wobbles if it isn't in there anymore
+    private fun showSource() {
+        homeModel.requestSource(SourceTarget.PLAYING_SOURCE)
+        view?.postDelayed(
+            {
+                if (!homeModel.locateFound) binding?.root?.shake()
+            },
+            LOCATE_CHECK_MS,
+        )
+    }
+
     private companion object {
-        const val HOLD_LONGER_MS = 700L
+        const val HOLD_LONGER_MS = 1050L
+        // The page and its list need a moment to open
+        const val LOCATE_CHECK_MS = 600L
     }
 }

@@ -22,11 +22,14 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.MenuCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -53,6 +56,7 @@ import org.oxycblt.auxio.music.PlaylistDecision
 import org.oxycblt.auxio.music.PlaylistMessage
 import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.search.ListSearch
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
@@ -82,9 +86,11 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var getContentLauncher: ActivityResultLauncher<String>? = null
     private var pendingImportTarget: Playlist? = null
     private var __pageTabs: List<MusicType>? = null
+    private var __folderList = false
 
     /** Whether this page only shows playlists instead of the Home categories. */
     protected open val playlistsOnly: Boolean = false
+    private var __search: ListSearch? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -121,6 +127,14 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             }
 
         // --- UI SETUP ---
+        // Playlists search themselves, so does an open folder
+        __search =
+            ListSearch(
+                binding.homeSearch,
+                if (playlistsOnly) R.string.lng_search_playlists else R.string.lng_search_folder,
+                homeModel::searchList,
+            )
+        collectImmediately(homeModel.listQuery, ::updateListSearch)
 
         // No top bar anymore, so the pages have to clear the status bar themselves
         binding.homeContent.setOnApplyWindowInsetsListener { view, insets ->
@@ -139,7 +153,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
 
         // --- VIEWMODEL SETUP ---
         collect(homeModel.chooseMusicLocations.flow, ::handleChooseFolders)
-        collectImmediately(homeModel.category, ::updateCategory)
+        collectImmediately(homeModel.place, ::updatePlace)
         collectImmediately(homeModel.actionRequest, ::handleActionRequest)
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
@@ -153,6 +167,8 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         super.onDestroyBinding(binding)
         storagePermissionLauncher = null
         binding.homeNormalToolbar.setOnMenuItemClickListener(null)
+        __search?.hideKeyboard()
+        __search = null
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
@@ -222,13 +238,24 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         }
     }
 
+    private fun updateListSearch(query: String?) {
+        val binding = requireBinding()
+        val bar: View = binding.homeSearch.root
+        bar.isVisible = query != null
+        binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = if (query != null) bar.layoutParams.height else 0
+        }
+        __search?.show(query)
+    }
+
     private fun pageTabs(): List<MusicType> =
         if (playlistsOnly) listOf(MusicType.PLAYLISTS)
-        else homeModel.category.value?.let { listOf(it.type) } ?: listOf()
+        else if (homeModel.place.value.isMenu) listOf()
+        else listOfNotNull(homeModel.place.value.category?.type)
 
     private fun createPage(tabs: List<MusicType>): Fragment =
         when (tabs.firstOrNull()) {
-            null -> HomeOverviewFragment()
+            null -> if (__folderList) FolderListFragment() else HomeOverviewFragment()
             MusicType.SONGS -> SongListFragment()
             MusicType.ALBUMS -> AlbumListFragment()
             MusicType.ARTISTS -> ArtistListFragment()
@@ -249,6 +276,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private fun setupPager(binding: FragmentHomeBinding) {
         val tabs: List<MusicType> = pageTabs()
         __pageTabs = tabs
+        __folderList = !playlistsOnly && homeModel.place.value.isFolderList
 
         // Keep the page that is already there so its scroll position survives
         val page: Fragment = createPage(tabs)
@@ -266,10 +294,11 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         tabs.firstOrNull()?.let { homeModel.synchronizeTab(it) }
     }
 
-    private fun updateCategory(category: HomeCategory?) {
+    private fun updatePlace(place: HomePlace) {
         if (playlistsOnly) return
         val binding = requireBinding()
-        if (pageTabs() != __pageTabs) setupPager(binding)
+        // The main menu and the folder list have the same (no) tabs
+        if (pageTabs() != __pageTabs || place.isFolderList != __folderList) setupPager(binding)
     }
 
     private fun handleChooseFolders(unit: Unit?) {

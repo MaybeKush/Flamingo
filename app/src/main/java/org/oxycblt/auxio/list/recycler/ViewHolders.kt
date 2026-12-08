@@ -27,7 +27,6 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
-import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
@@ -545,8 +544,9 @@ class SongRow(private val binding: ItemSongBinding, private val editable: Boolea
                     binding.songAlbumCover.layoutParams = params
                 }
             }
-            // Editable rows keep the spot so the text never runs under the handle
-            if (editable) binding.songMenu.isInvisible = true
+            // The spot is only kept while there's a handle in it, so the text never runs under it
+            if (editable)
+                binding.songMenu.visibility = if (handleShown) View.INVISIBLE else View.GONE
             else binding.songMenu.isVisible = showMenu && !grid
             binding.songDragHandle.isVisible = handleShown
             binding.songInfo.isVisible = ListZoom.showInfo(zoom)

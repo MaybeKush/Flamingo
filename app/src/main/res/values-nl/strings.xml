@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Info namespace | App labels -->
-    <string name="info_app_desc">Een eenvoudige, rationele muziekspeler voor Android.</string>
     <!-- Label Namespace | Static Labels -->
     <string name="lbl_retry">Probeer opnieuw</string>
     <string name="lbl_genres">Genres</string>
@@ -31,7 +30,6 @@
     <string name="lbl_version">Versie</string>
     <string name="lbl_code">Broncode</string>
     <string name="lbl_licenses">Licenties</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Instellingen</string>
     <string name="set_ui">Uiterlijk</string>
@@ -63,7 +61,7 @@
     <string name="desc_change_repeat">Wijzig herhaalmodus</string>
     <string name="desc_clear_search">Wis zoekopdracht</string>
     <string name="desc_music_location_delete">Verwijder map</string>
-    <string name="desc_auxio_icon">Auxio icoon</string>
+    <string name="desc_auxio_icon">Flamingo icoon</string>
     <string name="desc_album_cover">Albumhoes voor %s</string>
     <string name="desc_artist_image">Artiest afbeelding voor %s</string>
     <string name="desc_genre_image">Genre afbeelding voor %s</string>
@@ -196,7 +194,6 @@
     <string name="set_separators_slash">Schuine streep (/)</string>
     <string name="set_replay_gain">Volume normalisatie</string>
     <string name="lbl_playlist">Afspeellijst</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_reset">Reset</string>
     <string name="set_images">Afbeeldingen</string>
     <string name="set_cover_mode_balanced">Snel</string>
@@ -278,9 +275,6 @@
     <string name="lbl_replaygain_track">ReplayGain spoor aanpassing</string>
     <string name="lbl_replaygain_album">ReplayGain album aanpassing</string>
     <string name="lbl_author">Auteur</string>
-    <string name="lbl_donate">Doneer</string>
-    <string name="lbl_supporters">Supporters</string>
-    <string name="lng_supporters_promo">Doneer aan het project om uw naam hier te krijgen!</string>
     <string name="set_square_covers">Forceer vierkante albumhoezen</string>
     <string name="set_square_covers_desc">Snijd alle albumhoezen bij tot een verhouding van 1:1</string>
     <string name="lbl_error_info">Fout informatie</string>
@@ -306,14 +300,13 @@
     <string name="lng_playlist_exported">Afspeellijst geëxporteerd</string>
     <string name="set_cover_mode_as_is">Zoals</string>
     <string name="lbl_more">Meer</string>
-    <string name="lng_tasker_start">Begint Auxio met de vorige redde staat. Als er geen gerede staat beschikbaar is, worden alle liedjes geschud. Playback zal onmiddellijk beginnen.\n\nWees voorzichtig met het controleren van deze dienst, als je het sluit en het weer probeert te gebruiken, zal je waarschijnlijk de app crashen.</string>
+    <string name="lng_tasker_start">Begint Flamingo met de vorige redde staat. Als er geen gerede staat beschikbaar is, worden alle liedjes geschud. Playback zal onmiddellijk beginnen.\n\nWees voorzichtig met het controleren van deze dienst, als je het sluit en het weer probeert te gebruiken, zal je waarschijnlijk de app crashen.</string>
     <string name="cdc_alac">Appel Lossless Audio Codec (ALAC)</string>
     <string name="cdc_unknown">Onbekend</string>
     <string name="lng_empty_songs">Je nummers zullen hier worden weergegeven.</string>
     <string name="lng_empty_playlists">Je afspeellijsten zullen hier worden weergegeven.</string>
     <string name="set_with_hidden">Inclusief verborgen bestanden</string>
     <string name="lbl_github">Meld een probleem met GitHub</string>
-    <string name="lbl_email">Stuur een e-mail</string>
     <string name="lng_empty_albums">Je albums zullen hier worden weergegeven.</string>
     <string name="lng_empty_artists">Je artiesten zullen hier worden weergegeven.</string>
     <string name="lng_empty_genres">Je genres zullen hier worden weergegeven.</string>

@@ -64,6 +64,13 @@
             android:layout_height="match_parent"
             tools:layout="@layout/fragment_home_list" />
 
+        <include
+            android:id="@+id/home_search"
+            layout="@layout/view_list_search"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:visibility="gone" />
+
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/home_indexing_container"

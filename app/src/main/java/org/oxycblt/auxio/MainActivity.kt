@@ -18,13 +18,18 @@
  
 package org.oxycblt.auxio
 
+import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.ViewCompat
@@ -32,13 +37,22 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.databinding.ActivityMainBinding
+import org.oxycblt.auxio.list.recycler.EdgeDeadSpace
+import org.oxycblt.auxio.migrate.DataFolder
+import org.oxycblt.auxio.music.MusicSettings
+import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.music.locations.LocationMode
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.util.openAllFilesAccess
+import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
+import org.oxycblt.musikr.fs.Location
 import timber.log.Timber as L
 
 /**
@@ -58,7 +72,19 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     private val playbackModel: PlaybackViewModel by viewModels()
+    private val musicModel: MusicViewModel by viewModels()
+    @Inject lateinit var musicSettings: MusicSettings
     @Inject lateinit var uiSettings: UISettings
+    @Inject lateinit var dataFolder: DataFolder
+    private var __folderDialog: AlertDialog? = null
+    private val __folderPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+            if (it != null) dataFolder.onFolderPicked(it)
+        }
+    private val __audioPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            musicModel.refresh()
+        }
     private var __swallowingTouch = false
     private var __firstFrameDrawn = false
     private var __waitingForFrame = false
@@ -69,13 +95,102 @@ class MainActivity : AppCompatActivity() {
         // Inflate the views after setting up the theme so that the theme attributes are applied.
         val binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Scrollbars sit right outside it
+        window.decorView.setTag(R.id.tag_edge_dead_space, EdgeDeadSpace { deadSpacePx() })
         setupEdgeToEdge(binding.root)
         L.d("Activity created")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        dataFolder.save()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        __folderDialog?.dismiss()
+        __folderDialog = null
+    }
+
+    private fun checkDataFolder() {
+        if (__folderDialog?.isShowing == true) return
+        when {
+            dataFolder.needsChoice -> offerRestore()
+            dataFolder.needsMusicAccess -> restoreMusicAccess()
+            dataFolder.shouldAsk -> askForFolder()
+            else -> dataFolder.save()
+        }
+    }
+
+    private fun askForFolder() {
+        dataFolder.markAsked()
+        __folderDialog =
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.lbl_data_folder)
+                .setMessage(R.string.lng_data_folder_access)
+                .setPositiveButton(R.string.lbl_allow) { _, _ -> openAllFilesAccess() }
+                .setNegativeButton(R.string.lbl_not_now, null)
+                .show()
+    }
+
+    private fun offerRestore() {
+        __folderDialog =
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.lbl_data_folder)
+                .setMessage(R.string.lng_data_folder_found)
+                .setCancelable(false)
+                .setPositiveButton(R.string.lbl_restore) { _, _ -> restoreFolder() }
+                .setNegativeButton(R.string.lbl_start_fresh) { _, _ -> dataFolder.startFresh() }
+                .show()
+    }
+
+    // A reinstall loses Android's ok for the music, so it gets asked for again
+    private fun restoreMusicAccess() {
+        if (musicSettings.locationMode == LocationMode.MEDIA_STORE) {
+            dataFolder.finishMusicAccess()
+            __audioPermission.launch(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    Manifest.permission.READ_MEDIA_AUDIO
+                else Manifest.permission.READ_EXTERNAL_STORAGE,
+            )
+            return
+        }
+        val folder: Uri = dataFolder.lockedFolder ?: return dataFolder.finishMusicAccess()
+        val name = Location.Unopened.from(this, folder).path.resolve(this)
+        // Opens the picker right on that folder
+        val start: Uri =
+            DocumentsContract.buildDocumentUri(
+                folder.authority,
+                DocumentsContract.getTreeDocumentId(folder),
+            )
+        __folderDialog =
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.lbl_data_folder)
+                .setMessage(getString(R.string.lng_data_folder_music, name))
+                .setCancelable(false)
+                .setPositiveButton(R.string.lbl_allow) { _, _ -> __folderPicker.launch(start) }
+                .setNegativeButton(R.string.lbl_skip_folders) { _, _ ->
+                    dataFolder.finishMusicAccess()
+                }
+                .show()
+    }
+
+    private fun restoreFolder() {
+        __folderDialog =
+            MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.lng_data_folder_restoring)
+                .setCancelable(false)
+                .show()
+        dataFolder.restore {
+            __folderDialog?.dismiss()
+            showToast(R.string.lng_data_folder_failed)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         if (__firstFrameDrawn) startPlayback() else startPlaybackAfterFirstFrame()
+        checkDataFolder()
     }
 
     // Service builds the player and session on the main thread, don't let it delay the first frame
@@ -124,11 +239,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun inDeadSpace(event: MotionEvent): Boolean {
-        val sizePx: Float = uiSettings.edgeDeadSpaceDp * resources.displayMetrics.density
-        if (sizePx <= 0f || !usesGestureNavigation()) return false
+        val sizePx: Int = deadSpacePx()
+        if (sizePx <= 0) return false
         val decor: View = window.decorView
         return event.x < sizePx || event.x > decor.width - sizePx || event.y > decor.height - sizePx
     }
+
+    private fun deadSpacePx(): Int =
+        if (!usesGestureNavigation()) 0
+        else (uiSettings.edgeDeadSpaceDp * resources.displayMetrics.density).toInt()
 
     private fun usesGestureNavigation(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false

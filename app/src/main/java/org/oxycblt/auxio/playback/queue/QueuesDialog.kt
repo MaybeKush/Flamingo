@@ -20,18 +20,24 @@ package org.oxycblt.auxio.playback.queue
 
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.core.content.getSystemService
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -49,6 +55,10 @@ class QueuesDialog : DialogFragment() {
     @Inject lateinit var slots: QueueSlotsManager
     private var __items: List<QueueSlotsManager.Info> = listOf()
     private var __adapter: SlotAdapter? = null
+    // The queue being renamed, what's typed so far survives the rows being rebound
+    private var __editing = NOT_EDITING
+    private var __draft = ""
+    private var __selectDraft = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         slots.refresh()
@@ -94,19 +104,54 @@ class QueuesDialog : DialogFragment() {
             .create()
     }
 
-    private fun askRename(info: QueueSlotsManager.Info) {
-        val input = EditText(requireContext())
-        input.setText(info.name)
-        input.setSelectAllOnFocus(true)
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.lbl_queue_rename)
-            .setView(input)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val name: String = input.text.toString().trim()
-                if (name.isNotEmpty()) slots.rename(info.id, name)
-            }
-            .show()
+    override fun onStart() {
+        super.onStart()
+        // The dialog had no text field when it was made, so it blocks the keyboard
+        dialog
+            ?.window
+            ?.clearFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+            )
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        commitRename()
+        super.onDismiss(dialog)
+    }
+
+    private fun startRename(info: QueueSlotsManager.Info) {
+        commitRename()
+        __editing = info.id
+        __draft = info.name
+        __selectDraft = true
+        __adapter?.notifyDataSetChanged()
+    }
+
+    private fun commitRename() {
+        val id: Long = __editing
+        if (id == NOT_EDITING) return
+        __editing = NOT_EDITING
+        val name: String = __draft.trim()
+        if (name.isNotEmpty()) slots.rename(id, name)
+        __adapter?.notifyDataSetChanged()
+    }
+
+    private fun showKeyboard(input: EditText) {
+        input.post {
+            input.requestFocus()
+            if (__selectDraft) input.selectAll() else input.setSelection(input.length())
+            __selectDraft = false
+            input.context
+                .getSystemService<InputMethodManager>()
+                ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun hideKeyboard(view: View) {
+        view.context
+            .getSystemService<InputMethodManager>()
+            ?.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
     private inner class SlotAdapter : RecyclerView.Adapter<SlotHolder>() {
@@ -114,23 +159,64 @@ class QueuesDialog : DialogFragment() {
 
         override fun getItemCount() = __items.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            SlotHolder(
-                LayoutInflater.from(parent.context)
-                    .inflate(R.layout.item_queue_slot, parent, false),
-            )
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SlotHolder {
+            val holder =
+                SlotHolder(
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.item_queue_slot, parent, false),
+                )
+            holder.input.doAfterTextChanged {
+                if (holder.slotId == __editing) __draft = it.toString()
+            }
+            holder.input.setOnEditorActionListener { view, action, _ ->
+                if (action != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+                hideKeyboard(view)
+                commitRename()
+                true
+            }
+            return holder
+        }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onBindViewHolder(holder: SlotHolder, position: Int) {
             val info: QueueSlotsManager.Info = __items[position]
             holder.number.text = (position + 1).toString()
             holder.name.text = info.name
+            holder.slotId = info.id
+            val editing: Boolean = info.id == __editing
+            holder.name.isVisible = !editing
+            holder.input.isVisible = editing
+            if (editing) {
+                if (holder.input.text.toString() != __draft) holder.input.setText(__draft)
+                showKeyboard(holder.input)
+            }
+            holder.rename.setImageResource(
+                if (editing) R.drawable.ic_check_24 else R.drawable.ic_edit_24,
+            )
             holder.radio.isChecked = info.isActive
             holder.playing.isInvisible = !info.isActive
             holder.delete.isVisible = !(info.isActive && __items.size == 1)
-            holder.itemView.setOnClickListener { slots.switchTo(info.id) }
-            holder.rename.setOnClickListener { askRename(info) }
-            holder.delete.setOnClickListener { slots.remove(info.id) }
+            holder.itemView.setOnClickListener {
+                if (info.id == __editing) return@setOnClickListener
+                hideKeyboard(it)
+                commitRename()
+                slots.switchTo(info.id)
+            }
+            holder.rename.setOnClickListener {
+                if (info.id != __editing) {
+                    startRename(info)
+                    return@setOnClickListener
+                }
+                hideKeyboard(it)
+                commitRename()
+            }
+            holder.delete.setOnClickListener {
+                if (info.id == __editing) {
+                    __editing = NOT_EDITING
+                    hideKeyboard(it)
+                }
+                slots.remove(info.id)
+            }
             holder.handle.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) startDrag(holder)
                 false
@@ -144,7 +230,13 @@ class QueuesDialog : DialogFragment() {
         val number: TextView = view.findViewById(R.id.slot_number)
         val playing: ImageView = view.findViewById(R.id.slot_playing)
         val name: TextView = view.findViewById(R.id.slot_name)
+        val input: EditText = view.findViewById(R.id.slot_name_edit)
+        var slotId = NOT_EDITING
         val rename: ImageButton = view.findViewById(R.id.slot_rename)
         val delete: ImageButton = view.findViewById(R.id.slot_delete)
+    }
+
+    private companion object {
+        const val NOT_EDITING = -1L
     }
 }

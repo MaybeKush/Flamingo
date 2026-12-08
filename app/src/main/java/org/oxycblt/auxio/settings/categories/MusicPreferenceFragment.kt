@@ -35,6 +35,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.migrate.BackupManager
+import org.oxycblt.auxio.migrate.DataFolder
 import org.oxycblt.auxio.migrate.PowerampImporter
 import org.oxycblt.auxio.migrate.TaskRunner
 import org.oxycblt.auxio.migrate.TaskState
@@ -42,6 +43,8 @@ import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.util.openAllFilesAccess
+import org.oxycblt.auxio.util.showToast
 import timber.log.Timber as L
 
 /**
@@ -56,6 +59,7 @@ class MusicPreferenceFragment : BasePreferenceFragment(R.xml.preferences_music) 
     @Inject lateinit var tasks: TaskRunner
     @Inject lateinit var powerampImporter: PowerampImporter
     @Inject lateinit var backupManager: BackupManager
+    @Inject lateinit var dataFolder: DataFolder
     private var __progressDialog: AlertDialog? = null
     private var __finishedDialog: AlertDialog? = null
 
@@ -76,6 +80,18 @@ class MusicPreferenceFragment : BasePreferenceFragment(R.xml.preferences_music) 
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(backupManager::restore)
         }
+
+    // Access gets granted over in system settings, so check again on the way back
+    override fun onResume() {
+        super.onResume()
+        findPreference<Preference>(getString(R.string.set_key_data_folder))?.apply {
+            isVisible = dataFolder.supported
+            setSummary(
+                if (dataFolder.allowed) R.string.set_data_folder_on
+                else R.string.set_data_folder_off,
+            )
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -150,9 +166,25 @@ class MusicPreferenceFragment : BasePreferenceFragment(R.xml.preferences_music) 
                     pickCovers.launch(arrayOf("*/*"))
                     true
                 }
+            getString(R.string.set_key_data_folder) ->
+                preference.setOnPreferenceClickListener {
+                    if (dataFolder.allowed) {
+                        val app = requireContext().applicationContext
+                        app.showToast(R.string.lng_data_folder_syncing)
+                        dataFolder.sync { success ->
+                            app.showToast(
+                                if (success) R.string.lng_data_folder_synced
+                                else R.string.lng_data_folder_sync_failed,
+                            )
+                        }
+                    } else {
+                        requireContext().openAllFilesAccess()
+                    }
+                    true
+                }
             getString(R.string.set_key_backup_create) ->
                 preference.setOnPreferenceClickListener {
-                    createBackup.launch("auxio-backup.zip")
+                    createBackup.launch("flamingo-backup.zip")
                     true
                 }
             getString(R.string.set_key_backup_restore) ->

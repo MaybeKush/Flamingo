@@ -22,6 +22,7 @@ import android.content.Context
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.ui.morph
 
 /** Turns a two finger pinch on a list into zoom steps (+1 zoom in, -1 zoom out). */
 class PinchZoomListener(context: Context, private val onStep: (Int) -> Unit) :
@@ -41,26 +42,19 @@ class PinchZoomListener(context: Context, private val onStep: (Int) -> Unit) :
                     __factor *= detector.scaleFactor
                     if (__factor > STEP_IN) {
                         __factor = 1f
-                        onStep(1)
-                        pulse()
+                        step(1)
                     } else if (__factor < STEP_OUT) {
                         __factor = 1f
-                        onStep(-1)
-                        pulse()
+                        step(-1)
                     }
                     return true
                 }
             },
         )
 
-    // New size settles in instead of snapping
-    private fun pulse() {
+    private fun step(delta: Int) {
         val rv: RecyclerView = __recycler ?: return
-        rv.animate().cancel()
-        rv.alpha = 0.3f
-        rv.scaleX = 0.94f
-        rv.scaleY = 0.94f
-        rv.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start()
+        rv.morph { onStep(delta) }
     }
 
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {

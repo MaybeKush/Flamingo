@@ -60,6 +60,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val rememberPause: Boolean
     /** Whether to always exit when task is removed, even if playing. */
     val exitOnTaskRemoval: Boolean
+    /** Whether notifications and navigation voices turn the music down. */
+    val duckForOthers: Boolean
     /** Whether the skip ahead / go back buttons show in the player. */
     val showSeekButtons: Boolean
     /** How far the skip ahead / go back buttons jump, in seconds. */
@@ -140,6 +142,9 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
 
     override val exitOnTaskRemoval: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_task_exit), false)
+
+    override val duckForOthers: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_duck), false)
 
     override val showSeekButtons: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_seek_buttons), false)

@@ -167,6 +167,17 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     }
 
     /**
+     * Put the queue items at the given positions together, keeping their order.
+     *
+     * @param positions The adapter positions to gather.
+     * @param above How many of the other items go above them.
+     */
+    fun gatherItems(positions: Set<Int>, above: Int) {
+        L.d("Gathering ${positions.size} queue items")
+        playbackManager.gatherQueueItems(positions, above)
+    }
+
+    /**
      * Shuffle the queue items at the given positions among themselves.
      *
      * @param positions The adapter positions to shuffle.

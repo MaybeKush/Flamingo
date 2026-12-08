@@ -15,6 +15,10 @@
             app:summary="@string/set_layout_desc"
             app:title="@string/set_layout" />
 
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_home_button"
+            app:title="@string/set_home_button" />
+
         <org.oxycblt.auxio.settings.ui.IntListPreference
             app:defaultValue="@integer/action_mode_next"
             app:entries="@array/entries_bar_action"

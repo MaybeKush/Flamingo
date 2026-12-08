@@ -47,6 +47,17 @@
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
+    <EditText
+        android:id="@+id/slot_name_edit"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:inputType="text|textCapSentences"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:visibility="gone" />
+
     <ImageButton
         android:id="@+id/slot_rename"
         android:layout_width="40dp"

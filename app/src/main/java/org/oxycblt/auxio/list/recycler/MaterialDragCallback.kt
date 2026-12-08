@@ -113,7 +113,7 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
     }
 
     @SuppressLint("PrivateResource")
-    final override fun onChildDraw(
+    override fun onChildDraw(
         c: Canvas,
         recyclerView: RecyclerView,
         viewHolder: RecyclerView.ViewHolder,
@@ -168,7 +168,7 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
         bg.setCornerSize(progressiveCornerSize)
     }
 
-    final override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+    override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         // When an elevated item is cleared, we reset the elevation using another animation.
         val holder = viewHolder as ViewHolder
 

@@ -59,7 +59,6 @@
     <string name="lbl_path_style_absolute">Absoluutne</string>
     <string name="lbl_about">Rakenduse teave</string>
     <string name="lbl_version">Versioon</string>
-    <string name="lbl_wiki">Viki</string>
     <string name="lbl_licenses">Litsentsid</string>
     <string name="lbl_library_counts">Muusikakogu statistika</string>
     <string name="lbl_selection">Valik</string>
@@ -67,9 +66,6 @@
     <string name="lbl_copied">Kopeeritud lõikelauale</string>
     <string name="lbl_report">Teata veast</string>
     <string name="lbl_author">Autor</string>
-    <string name="lbl_author_name">Arenduse eestvedaja Alexander Capehart</string>
-    <string name="lbl_donate">Toeta arendajat</string>
-    <string name="lbl_supporters">Toetajad</string>
     <string name="lng_indexing">Laadime sinu muusikakogu…</string>
     <string name="lng_observing">Jälgime muudatusi sinu muusikakogus…</string>
     <string name="lng_playlist_created">Esitusloend on loodud</string>
@@ -86,7 +82,6 @@
     <string name="set_round_mode">Ümarad nurgad</string>
     <string name="set_round_mode_desc">Kasutajaliidese elementide puhul pruugi ümaraid nurki (eeldab, et ka kaanepiltide nurgad on ümarad)</string>
     <string name="lbl_indexing">Laadime muusikat</string>
-    <string name="info_app_desc">Lihtne ja ratsionaalne muusikamängija Androidi jaoks.</string>
     <string name="lbl_album">Album</string>
     <string name="lbl_retry">Proovi uuesti</string>
     <string name="lbl_songs">Palad</string>
@@ -131,7 +126,6 @@
     <string name="lng_widget">Vaata ja halda muusika esitamist</string>
     <string name="lbl_reset">Lähtesta</string>
     <string name="lng_queue_added">Lisatud esitusjärjekorda</string>
-    <string name="lng_supporters_promo">Kui soovid siin näha oma nime, siis toeta rahaliselt meie arendust!</string>
     <string name="lng_search_library">Otsi oma muusikakogust…</string>
     <string name="set_theme_day">Hele kujundus</string>
     <string name="set_black_mode">Must kujundus</string>
@@ -167,7 +161,7 @@
     <string name="fmt_db_pos">+%.1f dB</string>
     <string name="fmt_sample_rate">%d Hz</string>
     <string name="fmt_indexing">Laadime sinu muusikakogu… (%1$d/%2$d)</string>
-    <string name="lng_tasker_start">Auxio käivitub varem salvestatud olekus. Kui sellist olekut ei leidu, siis segatakse kõikide lugude järjekord ning taasesitus algab koheselt. \n \nHOIATUS: Ole selle teenuse kasutamisel hoolikas - kui sa ta sulged ja siis proovid uuesti kasutada, siis rakendus ilmselt jookseb kokku.</string>
+    <string name="lng_tasker_start">Flamingo käivitub varem salvestatud olekus. Kui sellist olekut ei leidu, siis segatakse kõikide lugude järjekord ning taasesitus algab koheselt. \n \nHOIATUS: Ole selle teenuse kasutamisel hoolikas - kui sa ta sulged ja siis proovid uuesti kasutada, siis rakendus ilmselt jookseb kokku.</string>
     <string name="set_personalize">Kohanda endale sobivaks</string>
     <string name="set_personalize_desc">Seadista kasutajaliidese juhtnuppe ning käitumist</string>
     <string name="set_display">Ekraan</string>
@@ -260,7 +254,7 @@
     <string name="desc_song_handle">Tõsta see pala teise kohta</string>
     <string name="desc_clear_search">Tühjenda otsinguajalugu</string>
     <string name="desc_music_location_delete">Eemalda kaust</string>
-    <string name="desc_auxio_icon">Auxio ikoon</string>
+    <string name="desc_auxio_icon">Flamingo ikoon</string>
     <string name="desc_no_cover">Albumi kaanepilt</string>
     <string name="desc_album_cover">%s albumi kaanepilt</string>
     <string name="desc_artist_image">%s esitaja pilt</string>
@@ -300,7 +294,6 @@
     <string name="lbl_more">Veel</string>
     <string name="lbl_feedback">Tagasiside</string>
     <string name="lbl_github">Koosta GitHubis veateade või ettepanek</string>
-    <string name="lbl_email">Saada e-kiri</string>
     <string name="def_album">Tundmatu album</string>
     <string name="cnt_mp4">MPEG-4 %s koodekiga</string>
     <string name="cdc_alac">Apple Lossless Audio Codec (ALAC)</string>

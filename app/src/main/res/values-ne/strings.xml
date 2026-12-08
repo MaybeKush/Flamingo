@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lbl_indexer">गीतहरु लोड हुँदै छन्</string>
-    <string name="info_app_desc">एन्डरोइडको लागि एक सहज, विवेकशील गीत बजाउने एप।</string>
     <string name="lbl_soundtrack">साउन्डट्रयाक</string>
     <string name="lbl_single">सिङ्गल</string>
     <string name="lbl_ep_live">लाइभ ईपी</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Info namespace | App labels -->
-    <string name="info_app_desc">단순하고, 실용적인 안드로이드용 음악 플레이어입니다.</string>
     <string name="lng_widget">음악 재생 제어 및 상태 확인</string>
     <!-- Label Namespace | Static Labels -->
     <string name="lbl_retry">다시 시도</string>
@@ -44,7 +43,6 @@
     <string name="lbl_version">버전</string>
     <string name="lbl_code">소스 코드</string>
     <string name="lbl_licenses">라이선스</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
     <string name="lbl_library_counts">라이브러리 통계</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">설정</string>
@@ -102,7 +100,7 @@
     <string name="desc_tab_handle">이 탭 이동</string>
     <string name="desc_clear_search">검색 기록 삭제</string>
     <string name="desc_music_location_delete">폴더 제거</string>
-    <string name="desc_auxio_icon">Auxio 아이콘</string>
+    <string name="desc_auxio_icon">Flamingo 아이콘</string>
     <string name="desc_no_cover">앨범 커버</string>
     <string name="desc_album_cover">%s의 앨범 커버</string>
     <string name="desc_artist_image">%s의 아티스트 이미지</string>
@@ -227,7 +225,6 @@
     <string name="set_rescan_desc">태그 캐시를 지우고 음악 라이브러리를 처음부터 다시 생성합니다. 느리지만 더 완벽한 방식입니다.</string>
     <string name="fmt_selected">%d 선택됨</string>
     <string name="lbl_reset">재설정</string>
-    <string name="lbl_wiki">위키</string>
     <string name="set_play_song_from_genre">장르에서 재생</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="set_replay_gain">ReplayGain 볼륨 조정</string>
@@ -284,9 +281,6 @@
     <string name="lbl_imported_playlist">재생 목록을 가져왔습니다.</string>
     <string name="lbl_author">개발자</string>
     <string name="lbl_import_playlist">재생 목록 가져오기</string>
-    <string name="lbl_donate">후원</string>
-    <string name="lbl_supporters">서포터</string>
-    <string name="lng_supporters_promo">여기에 이름을 올리고 싶으시면 프로젝트를 후원해 주세요!</string>
     <string name="lng_playlist_imported">재생 목록을 가져왔습니다.</string>
     <string name="lng_playlist_exported">재생 목록을 내보냈습니다.</string>
     <string name="lbl_path_style_absolute">절대</string>
@@ -304,9 +298,8 @@
     <string name="set_remember_pause">일시 중지 기억</string>
     <string name="set_replay_gain_mode_off">끄기</string>
     <string name="lbl_start_playback">재생 시작</string>
-    <string name="lng_tasker_start">이전에 저장된 상태에 따라 Auxio를 시작합니다. 저장된 상태가 없으면 모든 곡을 무작위 재생합니다. 재생은 즉시 시작됩니다. \n \n경고: 이 서비스는 주의하여 사용하세요. 서비스를 닫은 뒤 다시 사용하려고 할 경우 앱이 충돌할 수 있습니다.</string>
+    <string name="lng_tasker_start">이전에 저장된 상태에 따라 Flamingo를 시작합니다. 저장된 상태가 없으면 모든 곡을 무작위 재생합니다. 재생은 즉시 시작됩니다. \n \n경고: 이 서비스는 주의하여 사용하세요. 서비스를 닫은 뒤 다시 사용하려고 할 경우 앱이 충돌할 수 있습니다.</string>
     <string name="lbl_more">더 보기</string>
-    <string name="lbl_email">전자우편을 전송합니다</string>
     <string name="lbl_github">깃허브에 문제를 제기합니다</string>
     <string name="lbl_feedback">응답</string>
     <string name="lng_play_next">다음 재생 곡</string>

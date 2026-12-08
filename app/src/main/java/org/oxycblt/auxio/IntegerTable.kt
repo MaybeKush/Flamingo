@@ -163,4 +163,6 @@ object IntegerTable {
     const val FILTER_MODE_INCLUDE = 0xA129
     /** LocationMode.FileSystem */
     const val FILTER_MODE_EXCLUDE = 0xA12A
+    /** PlaySong.FromFolder */
+    const val PLAY_SONG_FROM_FOLDER = 0xA12B
 }

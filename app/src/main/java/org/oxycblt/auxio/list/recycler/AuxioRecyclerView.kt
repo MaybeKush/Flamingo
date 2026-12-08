@@ -127,6 +127,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 }
 
+/** How wide the touch dead space at the sides of the window is, 0 when it isn't in effect. */
+fun interface EdgeDeadSpace {
+    fun widthPx(): Int
+}
+
 /** Gets the vertical scroll amount of any [AuxioRecyclerView] in the window. */
 fun interface ScrollHook {
     fun onScroll(dy: Int)

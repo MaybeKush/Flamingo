@@ -212,6 +212,13 @@ constructor(
         getMenuButton(itemId)?.isEnabled = enabled
     }
 
+    // Buttons are only built once, so a hidden item needs a rebuild to appear
+    @SuppressLint("RestrictedApi")
+    fun showMenuItem(itemId: Int) {
+        menuBuilder.findItem(itemId)?.isVisible = true
+        rebuildActionButtons()
+    }
+
     val titleContainer: View
         get() = binding.toolbarTitleContainer
 

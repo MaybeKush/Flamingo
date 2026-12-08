@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executor
 import kotlin.math.min
+import org.oxycblt.auxio.ui.morph
 import timber.log.Timber as L
 
 /**
@@ -40,7 +41,17 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
 ) : RecyclerView.Adapter<VH>() {
     @Suppress("LeakingThis") private val differ = FlexibleListDiffer(this, diffCallback)
 
+    private var __recycler: RecyclerView? = null
+
     final override fun getItemCount() = differ.currentList.size
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        __recycler = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        __recycler = null
+    }
 
     /** The current list stored by the adapter's differ instance. */
     val currentList: List<T>
@@ -62,7 +73,11 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
         callback: (() -> Unit)? = null,
     ) {
         L.d("Updating list to ${newList.size} items with $instructions")
-        differ.update(newList, instructions, callback)
+        val recycler: RecyclerView? = __recycler
+        // A re-sort slides the rows to their new spots
+        if (recycler != null && instructions is UpdateInstructions.Replace)
+            recycler.morph { differ.update(newList, instructions, callback) }
+        else differ.update(newList, instructions, callback)
     }
 }
 

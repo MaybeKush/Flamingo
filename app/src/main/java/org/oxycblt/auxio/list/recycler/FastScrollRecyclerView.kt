@@ -107,14 +107,14 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     AuxioRecyclerView(context, attrs, defStyleAttr) {
     // Thumb
     private val thumbWidth = context.getDimenPixels(R.dimen.size_scroll_thumb)
-    // Keeps the thumb off the very edge so gesture navigation back swipes don't grab it
-    private val deadSpace = context.getDimenPixels(R.dimen.size_scroll_dead_space)
+    // The thumb sits just inside the edge dead space, touches in there never arrive anyway
+    private var __deadSpace = 0
     private val thumbHeight = context.getDimenPixels(R.dimen.size_touchable_medium)
     private var thumbAnimator: SpringAnimation? = null
 
     @SuppressLint("InflateParams")
     private val thumbView = context.inflater.inflate(R.layout.view_scroll_thumb, null)
-    private val thumbPadding = Rect(deadSpace, 0, deadSpace, 0)
+    private val thumbPadding = Rect()
     private var thumbOffset = 0
 
     private val thumbTranslateInSpring = Spatial.DEFAULT
@@ -292,6 +292,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        // The setting can only change away from this screen, which lays it out again on return
+        __deadSpace = (rootView.getTag(R.id.tag_edge_dead_space) as? EdgeDeadSpace)?.widthPx() ?: 0
+        thumbPadding.left = __deadSpace
+        thumbPadding.right = __deadSpace
         if (!showingThumb) {
             thumbView.translationX = hiddenThumbOffset()
         }
@@ -556,11 +560,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     private fun hiddenThumbOffset(): Float {
-        val offset: Float = (thumbWidth + deadSpace).toFloat()
+        val offset: Float = (thumbWidth + __deadSpace).toFloat()
         return if (isRtl) -offset else offset
     }
 
-    private fun inDeadSpace(x: Float) = x < deadSpace || x > width - deadSpace
+    private fun inDeadSpace(x: Float) = x < __deadSpace || x > width - __deadSpace
 
     private fun hideThumb() {
         if (!showingThumb) {

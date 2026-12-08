@@ -32,7 +32,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
@@ -324,9 +323,9 @@ class PlaybackPanelFragment :
         // Set up fast seek overlay
         binding.playbackSong.apply {
             isSelected = true
-            setOnClickListener { homeModel.requestSource(SourceTarget.PLAYING_SOURCE) }
+            setOnClickListener { locateInOpenPage() }
             setOnLongClickListener {
-                locateInOpenPage()
+                homeModel.requestSource(SourceTarget.PLAYING_SOURCE)
                 true
             }
         }
@@ -364,10 +363,13 @@ class PlaybackPanelFragment :
         setupRating(binding)
         arrangeButtons(binding)
         binding.playbackLyrics.setOnClickListener { toggleLyrics() }
+        binding.playbackSlotQueue.setOnClickListener { playbackModel.openQueue() }
         binding.playbackSlotEq.setOnClickListener {
             EqualizerDialog().show(childFragmentManager, "equalizer")
         }
-        binding.playbackSlotSleep.setOnClickListener { showSleepMenu() }
+        binding.playbackSlotSleep.setOnClickListener {
+            SleepTimerDialog().show(childFragmentManager, "sleep_timer")
+        }
         binding.playbackSlotEdit.setOnClickListener {
             playbackModel.song.value?.let {
                 TagEditDialog.newInstance(it)
@@ -425,10 +427,11 @@ class PlaybackPanelFragment :
     //        }
     //    }
 
-    // The queue pill fades out under full lyrics, so its room goes with it
+    // The queue pill fades out under full lyrics, so its room goes with it. barsBottom holds that
+    // room once already, hence the 2x
     private fun applyBottomPad(lyricsProgress: Float) {
         val root: View = binding?.root ?: return
-        val bottom: Int = __barsBottom + (__queuePad * (1f - lyricsProgress)).toInt()
+        val bottom: Int = __barsBottom + (__queuePad * (1f - 2f * lyricsProgress)).toInt()
         if (root.paddingBottom != bottom) root.updatePadding(bottom = bottom)
     }
 
@@ -477,6 +480,7 @@ class PlaybackPanelFragment :
                 "shuffle" to binding.playbackShuffle,
                 "edit" to binding.playbackSlotEdit,
                 "playlist" to binding.playbackSlotPlaylist,
+                "queue" to binding.playbackSlotQueue,
                 "lyrics" to binding.playbackLyrics,
             ),
             binding.playbackCoverStart,
@@ -681,28 +685,12 @@ class PlaybackPanelFragment :
         loadWaveform(song)
     }
 
-    private fun showSleepMenu() {
-        val anchor: View = requireBinding().playbackSlotSleep
-        PopupMenu(requireContext(), anchor).apply {
-            if (sleepTimer.remainingMs.value != null) menu.add(0, 0, 0, R.string.lbl_sleep_cancel)
-            LayoutArea.SLEEP.shown(requireContext()).forEachIndexed { i, key ->
-                val minutes: Int = key.toInt()
-                menu.add(0, minutes, i + 1, getString(R.string.fmt_sleep_minutes, minutes))
-            }
-            setOnMenuItemClickListener {
-                if (it.itemId == 0) sleepTimer.cancel() else sleepTimer.start(it.itemId)
-                true
-            }
-            show()
-        }
-    }
-
     private fun updateSleep(remainingMs: Long?) {
         val button = requireBinding().playbackSlotSleep
         button.isChecked = remainingMs != null
         button.contentDescription =
             if (remainingMs == null) getString(R.string.lbl_sleep_timer)
-            else getString(R.string.fmt_sleep_left, (remainingMs / 60_000) + 1)
+            else getString(R.string.fmt_sleep_running, (remainingMs + 59_999) / 60_000)
     }
 
     private fun updateRating(song: Song?, stats: Map<String, SongStats>) {

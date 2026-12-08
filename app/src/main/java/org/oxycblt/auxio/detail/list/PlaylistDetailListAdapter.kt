@@ -21,6 +21,7 @@ package org.oxycblt.auxio.detail.list
 import android.annotation.SuppressLint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
+import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.TooltipCompat
@@ -289,6 +290,7 @@ private constructor(private val binding: ItemEditableSongBinding) :
 
     override fun updateEditing(editing: Boolean) {
         binding.interactBody.songDragHandle.isVisible = editing
+        binding.interactBody.songMenu.visibility = if (editing) View.INVISIBLE else View.GONE
         binding.interactBody.root.isEnabled = !editing
         // See-through for the art, solid while editing so the delete red stays hidden
         base.alpha = if (editing) 255 else 0

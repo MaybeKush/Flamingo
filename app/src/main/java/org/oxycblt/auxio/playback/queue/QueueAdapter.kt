@@ -135,6 +135,24 @@ class QueueAdapter(
         }
     }
 
+    // While songs are folded away the rows don't line up with queue positions
+    fun preview(index: Int, selection: Set<Int>, added: List<Boolean>) {
+        currentIndex = index
+        this.selection = selection
+        this.added = added
+        rebind()
+    }
+
+    fun rebind() {
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_UPDATE_POSITION)
+    }
+
+    override fun onViewRecycled(holder: QueueSongViewHolder) {
+        // Folded rows leave shifted and faded
+        holder.itemView.translationY = 0f
+        holder.itemView.alpha = 1f
+    }
+
     // Every row size but grid shows play counts
     @SuppressLint("NotifyDataSetChanged")
     fun refreshStats() {
