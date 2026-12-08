@@ -20,6 +20,8 @@ package org.oxycblt.auxio.list
 
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.list.recycler.dragSelect
 import org.oxycblt.auxio.ui.heroFrom
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
@@ -65,8 +67,21 @@ abstract class ListFragment<in T : Music, VB : ViewBinding> :
         if (listModel.selectableItems === selectableProvider) listModel.selectableItems = null
     }
 
-    final override fun onSelect(item: T) {
+    final override fun onSelect(item: T, viewHolder: RecyclerView.ViewHolder) {
         val items: List<Music> = displayedItems()
-        if (items.isEmpty()) listModel.select(item) else listModel.selectRange(items, item)
+        if (items.isEmpty()) {
+            listModel.select(item)
+            return
+        }
+        listModel.selectRange(items, item)
+        // Can't be picked, dragging from it would only unselect things
+        if (item is MusicParent && item.songs.isEmpty()) return
+        val recycler: RecyclerView = viewHolder.itemView.parent as? RecyclerView ?: return
+        val base: List<Music> = listModel.selected.value
+        val adding: Boolean = item in base
+        recycler.dragSelect().start(activity?.findViewById(R.id.main_select_scroller)) { row ->
+            val over: Music = row.getTag(R.id.tag_drag_item) as? Music ?: return@start
+            listModel.selectDrag(items, base, item, over, adding)
+        }
     }
 }

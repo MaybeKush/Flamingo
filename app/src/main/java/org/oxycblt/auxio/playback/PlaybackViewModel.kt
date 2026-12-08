@@ -122,6 +122,10 @@ constructor(
     val playbackDecision: Event<PlaybackDecision>
         field = MutableEvent<PlaybackDecision>()
 
+    /** New playback waiting on what to do with the songs queued by hand. */
+    val queuedPrompt: Event<PlaybackCommand>
+        field = MutableEvent<PlaybackCommand>()
+
     /**
      * The current audio session ID of the internal player. Null if no audio player is available.
      */
@@ -268,11 +272,7 @@ constructor(
     }
 
     private fun playItselfImpl(song: Song, shuffle: ShuffleMode) {
-        playbackManager.play(
-            requireNotNull(commandFactory.song(song, shuffle)) {
-                "Invalid playback parameters [$song $shuffle]"
-            },
-        )
+        playImpl(commandFactory.song(song, shuffle))
     }
 
     private fun playFromAllImpl(song: Song?, shuffle: ShuffleMode) {
@@ -294,7 +294,7 @@ constructor(
     private fun playFromArtistImpl(song: Song, artist: Artist?, shuffle: ShuffleMode) {
         val params = commandFactory.songFromArtist(song, artist, shuffle)
         if (params != null) {
-            playbackManager.play(params)
+            playImpl(params)
             return
         }
         L.d(
@@ -306,7 +306,7 @@ constructor(
     private fun playFromGenreImpl(song: Song, genre: Genre?, shuffle: ShuffleMode) {
         val params = commandFactory.songFromGenre(song, genre, shuffle)
         if (params != null) {
-            playbackManager.play(params)
+            playImpl(params)
             return
         }
         L.d(
@@ -430,7 +430,23 @@ constructor(
     }
 
     private fun playImpl(command: PlaybackCommand?) {
-        playbackManager.play(requireNotNull(command) { "Invalid playback parameters" })
+        val checked: PlaybackCommand = requireNotNull(command) { "Invalid playback parameters" }
+        val ask: Boolean = playbackSettings.queuedAction == QueuedAction.ASK
+        if (ask && playbackManager.queuedSongs.isNotEmpty()) queuedPrompt.put(checked)
+        else playbackManager.play(checked)
+    }
+
+    /**
+     * Answer [queuedPrompt].
+     *
+     * @param keep Whether the queued songs carry over.
+     * @param makeDefault Whether to stop asking and always do this.
+     */
+    fun playQueued(keep: Boolean, makeDefault: Boolean) {
+        val command: PlaybackCommand = queuedPrompt.consume() ?: return
+        if (makeDefault)
+            playbackSettings.queuedAction = if (keep) QueuedAction.KEEP else QueuedAction.FRESH
+        playbackManager.play(command, keep)
     }
 
     /**
@@ -645,6 +661,10 @@ constructor(
     fun toggleRepeatMode() {
         L.d("Toggling repeat mode")
         playbackManager.repeatMode(playbackManager.repeatMode.increment())
+    }
+
+    fun setRepeatMode(mode: RepeatMode) {
+        playbackManager.repeatMode(mode)
     }
 
     // --- UI CONTROL ---

@@ -18,10 +18,12 @@
  
 package org.oxycblt.auxio.playback.queue
 
-import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
@@ -46,6 +48,7 @@ import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
+import org.oxycblt.auxio.list.recycler.dragSelect
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.LayoutArea
@@ -54,8 +57,8 @@ import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
+import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
-import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Song
 
@@ -77,6 +80,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private var __group: QueueGroupDrag? = null
     private var touchHelper: ItemTouchHelper? = null
     private var overlay: QueueOverlay? = null
+    private val __hideUndo = Runnable { binding?.queueUndoBar?.isVisible = false }
     private val homeModel: HomeViewModel by activityViewModels()
     private val queueZoom by lazy {
         ZoomController(
@@ -99,11 +103,16 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueRecycler.apply {
             adapter = queueAdapter
             queueAdapter.zoom = queueZoom.level
+            // Has to be ahead of the swipe to remove
+            dragSelect()
             addOnItemTouchListener(PinchZoomListener(context) { queueZoom.step(it) })
             touchHelper =
-                ItemTouchHelper(QueueDragCallback(queueModel, { __group }, ::dropGroup)).also {
-                    it.attachToRecyclerView(this)
-                }
+                ItemTouchHelper(
+                        QueueDragCallback(queueModel, { __group }, ::dropGroup) {
+                            remove(setOf(it))
+                        },
+                    )
+                    .also { it.attachToRecyclerView(this) }
         }
 
         // Bottom of the sheet is off screen or under the nav bar, pad the whole thing so the
@@ -118,11 +127,8 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             QueueOverlay(
                     requireContext(),
                     binding.queueRecycler,
-                    stopPrefs().getFloat(KEY_STOP_KNOB, -1f),
-                    ::dragStopMarker,
-                ) {
-                    stopPrefs().edit().putFloat(KEY_STOP_KNOB, it).apply()
-                }
+                    queueModel::setStopMarker,
+                )
                 .also {
                     binding.queueRecycler.addItemDecoration(it)
                     binding.queueRecycler.addOnItemTouchListener(it)
@@ -145,16 +151,12 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             QueuesDialog().show(childFragmentManager, "queues")
         }
         binding.queueStopToggle.setOnClickListener {
-            val size = queueModel.queue.value.size
             if (queueModel.stopMarker.value >= 0) queueModel.setStopMarker(-1)
-            else {
-                // Comes back where it was last left, but never behind the playing song
-                val remembered: Int = stopPrefs().getInt(KEY_STOP_GAP, -1)
-                val first: Int = min(queueModel.index.value + 1, size)
+            // Right below the playing song
+            else
                 queueModel.setStopMarker(
-                    if (remembered < 0) first else remembered.coerceIn(first, size),
+                    min(queueModel.index.value + 1, queueModel.queue.value.size),
                 )
-            }
         }
         binding.queueSelectionRemove.setOnClickListener { removeSelected() }
         binding.queueSelectionNext.setOnClickListener {
@@ -176,12 +178,9 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueSelectionQueue.setOnClickListener { pickQueue() }
 
         // --- VIEWMODEL SETUP ----
-        collectImmediately(
-            queueModel.queue,
-            queueModel.index,
-            playbackModel.isPlaying,
-            ::updateQueue,
-        )
+        collectImmediately(queueModel.queue, queueModel.index, playbackModel.isPlaying) { _, _, _ ->
+            updateQueue()
+        }
         collectImmediately(queueModel.added, queueAdapter::setAdded)
         collectImmediately(homeModel.stats) { queueAdapter.refreshStats() }
         collectImmediately(queueModel.stopMarker, ::updateStopMarker)
@@ -231,6 +230,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         __placed = false
         __group?.cancel()
         __group = null
+        binding.queueUndoBar.removeCallbacks(__hideUndo)
         super.onDestroyBinding(binding)
         touchHelper = null
         overlay = null
@@ -300,13 +300,38 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         if (position == RecyclerView.NO_POSITION) return
         if (__selected.isEmpty() || __anchor == RecyclerView.NO_POSITION) {
             toggleSelect(position)
-            return
+        } else {
+            val range: IntRange = minOf(__anchor, position)..maxOf(__anchor, position)
+            val next: Set<Int> =
+                if (position in __selected) __selected - range.toSet() else __selected + range
+            __anchor = position
+            setSelection(next)
         }
-        val range: IntRange = minOf(__anchor, position)..maxOf(__anchor, position)
-        val next: Set<Int> =
-            if (position in __selected) __selected - range.toSet() else __selected + range
-        __anchor = position
-        setSelection(next)
+        dragSelectFrom(position)
+    }
+
+    private fun dragSelectFrom(held: Int) {
+        val binding = requireBinding()
+        val recycler: RecyclerView = binding.queueRecycler
+        val base: Set<Int> = __selected
+        val adding: Boolean = held in base
+        val size: Int = queueModel.queue.value.size
+        recycler.dragSelect().start(binding.queueSelectionBar) { row ->
+            val over: Int = recycler.getChildAdapterPosition(row)
+            // Edited mid drag, the positions don't mean the same songs anymore
+            if (over == RecyclerView.NO_POSITION || queueModel.queue.value.size != size) {
+                return@start
+            }
+            val range: IntRange = minOf(held, over)..maxOf(held, over)
+            val next: Set<Int> =
+                when {
+                    over == held -> base
+                    adding -> base + range
+                    else -> base - range.toSet()
+                }
+            __anchor = over
+            if (next != __selected) setSelection(next)
+        }
     }
 
     private fun toggleSelect(position: Int) {
@@ -316,8 +341,24 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private fun removeSelected() {
-        __selected.sortedDescending().forEach { queueModel.removeQueueDataItem(it) }
+        val picked: Set<Int> = __selected
         setSelection(setOf())
+        remove(picked)
+    }
+
+    private fun remove(positions: Set<Int>) {
+        val removal = queueModel.removeItems(positions) ?: return
+        val binding = requireBinding()
+        val bar = binding.queueUndoBar
+        binding.queueUndoText.text =
+            binding.context.getPlural(R.plurals.fmt_queue_removed, removal.songs.size)
+        binding.queueUndoButton.setOnClickListener {
+            bar.isVisible = false
+            queueModel.restore(removal)
+        }
+        bar.isVisible = true
+        bar.removeCallbacks(__hideUndo)
+        bar.postDelayed(__hideUndo, UNDO_MS)
     }
 
     private fun selectedSongs(): List<Song> {
@@ -330,40 +371,59 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         // So the playing one is listed too
         slots.refresh()
         val infos = slots.infos.value
-        val names: Array<String> =
-            infos
-                .map {
-                    if (it.isActive) "${it.name} (${getString(R.string.lbl_queue_playing)})"
-                    else it.name
-                }
-                .toTypedArray()
+        val names: List<String> = infos.map {
+            if (it.isActive) "${it.name} (${getString(R.string.lbl_queue_playing)})" else it.name
+        }
+        val rows: Array<String> = (listOf(getString(R.string.lbl_new_queue)) + names).toTypedArray()
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.lbl_queues)
-            .setItems(names) { _, which ->
-                val info = infos[which]
+            .setItems(rows) { _, which ->
+                if (which == 0) {
+                    createQueue(songs)
+                    return@setItems
+                }
+                val info = infos[which - 1]
                 slots.addToQueueSlot(info.id, songs)
-                Toast.makeText(
-                        requireContext(),
-                        getString(R.string.lng_queue_added_to, info.name),
-                        Toast.LENGTH_SHORT,
-                    )
-                    .show()
-                setSelection(setOf())
-            }
-            .setNeutralButton(R.string.lbl_new_queue) { _, _ ->
-                slots.addNewQueue(songs)
-                requireContext().showToast(R.string.lng_queue_new_made)
-                setSelection(setOf())
+                addedToQueue(info.name)
             }
             .show()
     }
 
-    private fun stopPrefs() =
-        requireContext().getSharedPreferences("flamingo_queue", Context.MODE_PRIVATE)
+    private fun createQueue(songs: List<Song>) {
+        val input = EditText(requireContext())
+        input.isSingleLine = true
+        input.setHint(R.string.lbl_queue_selection)
+        val frame = FrameLayout(requireContext())
+        val side: Int = resources.getDimensionPixelSize(R.dimen.spacing_large)
+        frame.setPadding(side, 0, side, 0)
+        frame.addView(input)
+        val dialog =
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lbl_new_queue)
+                .setView(frame)
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .setPositiveButton(R.string.lbl_ok) { _, _ ->
+                    val name: String =
+                        input.text.toString().trim().ifEmpty {
+                            getString(R.string.lbl_queue_selection)
+                        }
+                    slots.addNewQueue(songs, name)
+                    addedToQueue(name)
+                }
+                .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        input.requestFocus()
+    }
 
-    private fun dragStopMarker(gap: Int) {
-        stopPrefs().edit().putInt(KEY_STOP_GAP, gap).apply()
-        queueModel.setStopMarker(gap)
+    private fun addedToQueue(name: String) {
+        Toast.makeText(
+                requireContext(),
+                getString(R.string.lng_queue_added_to, name),
+                Toast.LENGTH_SHORT,
+            )
+            .show()
+        setSelection(setOf())
     }
 
     private fun updateStopMarker(gap: Int) {
@@ -399,7 +459,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 .findFirstCompletelyVisibleItemPosition() < 1
     }
 
-    private fun updateQueue(queue: List<Song>, index: Int, isPlaying: Boolean) {
+    private fun updateQueue() {
+        // The flows can arrive one at a time, read them together so they match the instructions
+        val queue: List<Song> = queueModel.queue.value
+        val index: Int = queueModel.index.value
+        val isPlaying: Boolean = playbackModel.isPlaying.value
         var instructions = queueModel.queueInstructions.consume()
         val group: QueueGroupDrag? = __group
         if (group?.started == true) {
@@ -413,9 +477,8 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
         // Positions shift when the queue is edited
         if (instructions != null && __selected.isNotEmpty()) setSelection(setOf())
-        // Diffed rows keep their old look, redo it once they've landed
-        val diffed: Boolean = instructions == null || instructions == UpdateInstructions.Diff
-        queueAdapter.update(queue, instructions, if (diffed) queueAdapter::rebind else null)
+        // Shifted rows keep the tint of their old spot, redo it once they've landed
+        queueAdapter.update(queue, instructions, queueAdapter::rebind)
         overlay?.update(__selected, queue.size, queueModel.stopMarker.value)
         queueAdapter.setPosition(index, isPlaying, instructions == null)
 
@@ -428,7 +491,6 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     private companion object {
-        const val KEY_STOP_GAP = "stop_marker_gap"
-        const val KEY_STOP_KNOB = "stop_marker_knob"
+        const val UNDO_MS = 1000L
     }
 }

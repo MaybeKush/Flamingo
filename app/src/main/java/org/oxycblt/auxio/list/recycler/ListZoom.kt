@@ -49,7 +49,7 @@ class ListZoom {
 
         fun isDetailed(level: Int) = clamp(level) in DETAILED_FROM until GRID_FROM
 
-        // Duration, plays and stars line, smaller rows put the first two on the right
+        // Duration, plays and stars line, smaller rows put it all on the right
         fun showStats(level: Int) = clamp(level) in STATS_FROM until GRID_FROM
 
         // Smallest level only shows the title

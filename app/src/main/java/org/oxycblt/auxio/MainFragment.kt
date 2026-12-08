@@ -31,10 +31,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
@@ -43,14 +45,18 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.FloatingWindow
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
+import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -95,6 +101,7 @@ import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
 import org.oxycblt.auxio.playback.queue.QueueFragment
+import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.ui.PlayerMorph
 import org.oxycblt.auxio.playback.ui.rateOnHold
 import org.oxycblt.auxio.search.playlistsMatching
@@ -179,7 +186,7 @@ class MainFragment :
 
             override fun neighbour(direction: Int): Int? = neighbourPage(direction)
 
-            override fun open(page: Int) = openPage(page, false)
+            override fun open(page: Int) = swipeTo(page)
 
             override fun coveredFrom(): Int {
                 val binding = requireBinding()
@@ -219,11 +226,13 @@ class MainFragment :
     @Inject lateinit var uiSettings: UISettings
     @Inject lateinit var gestureSettings: GestureSettings
     @Inject lateinit var playbackSettings: PlaybackSettings
+    private var __queuedDialog: AlertDialog? = null
     @Inject lateinit var launchMemory: LaunchMemory
     // Player is opened before the saved song is back, don't hide it until we know there is none
     private var __awaitingRestore = false
     private var __lyricsLockedQueue = false
     private var __queueWasOpen = false
+    private var __queueAfterOpen = false
     private var rootBackCallback: RootBackPressedCallback? = null
     private var categoryBackCallback: CategoryBackPressedCallback? = null
     private var __shownPage: String? = null
@@ -388,6 +397,27 @@ class MainFragment :
         binding.mainExploreContainer.pages = swipePages
         binding.mainNavBar.setOnItemSelectedListener { onNavItemSelected(it.itemId) }
         binding.mainNavBar.setOnItemReselectedListener { onNavItemReselected(it.itemId) }
+        (binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior)
+            .addBottomSheetCallback(
+                object : BackportBottomSheetBehavior.BottomSheetCallback() {
+                    override fun onStateChanged(bottomSheet: View, newState: Int) {
+                        if (newState == BackportBottomSheetBehavior.STATE_SETTLING) return
+                        val wanted: Boolean = __queueAfterOpen
+                        __queueAfterOpen = false
+                        if (wanted && newState == BackportBottomSheetBehavior.STATE_EXPANDED)
+                            tryOpenQueuePanel()
+                    }
+
+                    override fun onSlide(bottomSheet: View, slideOffset: Float) {}
+                },
+            )
+        // The tab views aren't there yet. Can be missing, tabs can be hidden
+        binding.mainNavBar.post {
+            binding.mainNavBar.findViewById<View>(R.id.nav_playlists)?.setOnLongClickListener {
+                openQueueFromNav()
+                true
+            }
+        }
 
         // Send meaningful accessibility events for bottom sheets
         ViewCompat.setAccessibilityPaneTitle(
@@ -475,7 +505,9 @@ class MainFragment :
         collectImmediately(playbackModel.pagerQueue, ::updateUpNext)
         collect(homeModel.sourceRequest.flow, ::handleSourceRequest)
         collect(homeModel.playlistsRequest.flow, ::handlePlaylistsRequest)
+        collect(homeModel.libraryRequest.flow, ::handleLibraryRequest)
         collectImmediately(playbackModel.openPanel.flow, ::handlePanel)
+        collectImmediately(playbackModel.queuedPrompt.flow, ::askAboutQueued)
     }
 
     override fun onStart() {
@@ -537,6 +569,9 @@ class MainFragment :
 
     override fun onDestroyBinding(binding: FragmentMainBinding) {
         super.onDestroyBinding(binding)
+        // Not a cancel, so it's asked again on the new view
+        __queuedDialog?.dismiss()
+        __queuedDialog = null
         speedDialBackCallback = null
         lyricsBackCallback = null
         rootBackCallback = null
@@ -678,8 +713,11 @@ class MainFragment :
             val queuePanelBackRatio = min(queueBackRatio * 2, 1f)
             val queuePanelRatio = 1 - min(queuePanelEdgeRatio * queuePanelBackRatio, 1f)
 
-            binding.playbackBarFragment.alpha = max(playbackOutRatio, queueBarRatio)
-            binding.playbackPanelFragment.alpha = min(playbackInRatio, queuePanelRatio)
+            binding.playbackBarFragment.alpha = max(1f - playbackRatio, queueBarRatio)
+            // Keeps the mini player out from under the status bar with the queue open
+            binding.playbackBarFragment.translationY =
+                if (queueRatio > 0f) playbackSheetBehavior.topShift.toFloat() else 0f
+            binding.playbackPanelFragment.alpha = min(playbackRatio, queuePanelRatio)
             binding.queueFragment.alpha = queueInRatio
 
             // Closing the queue puts it back on the playing song for next time
@@ -697,8 +735,8 @@ class MainFragment :
             }
         } else {
             // No queue sheet, fade normally based on the playback sheet
-            binding.playbackBarFragment.alpha = playbackOutRatio
-            binding.playbackPanelFragment.alpha = playbackInRatio
+            binding.playbackBarFragment.alpha = 1f - playbackRatio
+            binding.playbackPanelFragment.alpha = playbackRatio
         }
         // Fade out the playback bar as the panel expands.
         binding.playbackBarFragment.apply {
@@ -849,6 +887,13 @@ class MainFragment :
         openPage(R.id.playlists_fragment, true)
     }
 
+    private fun handleLibraryRequest(request: Unit?) {
+        if (request == null) return
+        homeModel.libraryRequest.consume()
+        homeModel.showCategory(null)
+        openPage(R.id.home_fragment, true)
+    }
+
     // Goes there directly, some detail pages crash if asked to show another kind of list
     private fun openSource(destId: Int, args: Bundle, loaded: Boolean) {
         val nav: NavController = requireBinding().exploreNavHost.findNavController()
@@ -952,6 +997,50 @@ class MainFragment :
         // On a page whose tab is hidden
         if (current < 0) return R.id.home_fragment
         return pages.getOrNull(current + direction)
+    }
+
+    // The swipe already was the animation, a page transition on top of it flashes black
+    private fun swipeTo(page: Int) {
+        val binding = requireBinding()
+        val host: FragmentManager =
+            binding.exploreNavHost.getFragment<NavHostFragment>().childFragmentManager
+        val stilled = mutableMapOf<Fragment, () -> Unit>()
+        val stillNew =
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    f: Fragment,
+                    v: View,
+                    savedInstanceState: Bundle?,
+                ) {
+                    stilled.getOrPut(f) { f.stillTransitions() }
+                }
+            }
+        host.fragments.forEach { stilled.getOrPut(it) { it.stillTransitions() } }
+        host.registerFragmentLifecycleCallbacks(stillNew, true)
+        openPage(page, false)
+        host.executePendingTransactions()
+        host.unregisterFragmentLifecycleCallbacks(stillNew)
+        // Normal navigation animates as before
+        binding.root.post { stilled.values.forEach { it() } }
+    }
+
+    /** Turns the page transitions off, run the result to get them back. */
+    private fun Fragment.stillTransitions(): () -> Unit {
+        val enter: Any? = enterTransition
+        val exit: Any? = exitTransition
+        val back: Any? = returnTransition
+        val reenter: Any? = reenterTransition
+        enterTransition = null
+        exitTransition = null
+        returnTransition = null
+        reenterTransition = null
+        return {
+            enterTransition = enter
+            exitTransition = exit
+            returnTransition = back
+            reenterTransition = reenter
+        }
     }
 
     // Every page keeps its own back stack, so going back to one restores where it was left
@@ -1377,6 +1466,29 @@ class MainFragment :
         }
     }
 
+    private fun askAboutQueued(command: PlaybackCommand?) {
+        if (command == null || __queuedDialog?.isShowing == true) return
+        val context = requireContext()
+        val makeDefault = MaterialCheckBox(context)
+        makeDefault.setText(R.string.lbl_queued_default)
+        val box = FrameLayout(context)
+        val side: Int = (20 * resources.displayMetrics.density).toInt()
+        box.setPadding(side, 0, side, 0)
+        box.addView(makeDefault)
+        __queuedDialog =
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.lbl_queued_title)
+                .setView(box)
+                .setPositiveButton(R.string.lbl_queued_keep) { _, _ ->
+                    playbackModel.playQueued(true, makeDefault.isChecked)
+                }
+                .setNegativeButton(R.string.lbl_queued_fresh) { _, _ ->
+                    playbackModel.playQueued(false, makeDefault.isChecked)
+                }
+                .setOnCancelListener { playbackModel.queuedPrompt.consume() }
+                .show()
+    }
+
     private fun handlePanel(panel: OpenPanel?) {
         if (panel == null) return
         L.d("Trying to update panel to $panel")
@@ -1440,6 +1552,20 @@ class MainFragment :
             // Playback sheet is expanded and queue sheet is collapsed, we can expand it.
             queueSheetBehavior.state = BackportBottomSheetBehavior.STATE_EXPANDED
         }
+    }
+
+    private fun openQueueFromNav() {
+        val binding = binding ?: return
+        val player = binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
+        // Nothing playing, so no queue either
+        if (player.targetState == BackportBottomSheetBehavior.STATE_HIDDEN) return
+        if (player.state == BackportBottomSheetBehavior.STATE_EXPANDED) {
+            tryOpenQueuePanel()
+            return
+        }
+        // The queue can only open once the player is all the way up
+        __queueAfterOpen = true
+        player.state = BackportBottomSheetBehavior.STATE_EXPANDED
     }
 
     private fun tryShowSheets() {

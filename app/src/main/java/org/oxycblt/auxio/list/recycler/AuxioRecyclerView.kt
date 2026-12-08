@@ -20,15 +20,16 @@ package org.oxycblt.auxio.list.recycler
 
 import android.content.Context
 import android.os.Parcelable
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.WindowInsets
-import android.view.animation.AnimationUtils
-import android.view.animation.LayoutAnimationController
 import androidx.annotation.AttrRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
+import kotlin.math.abs
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.coil.ScrollGate
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
 /**
@@ -44,6 +45,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     RecyclerView(context, attrs, defStyleAttr) {
     private val initialPaddingBottom = paddingBottom
     private var savedState: Parcelable? = null
+    private var __lastScroll = 0L
 
     init {
         // Prevent children from being clipped by window insets
@@ -55,40 +57,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         setItemViewCacheSize(ITEM_CACHE_SIZE)
         // Change animations cross-fade the whole row on every rebind, which only costs frames
         (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        // Rows settle in one after another the first time a list fills
-        layoutAnimation =
-            LayoutAnimationController(
-                AnimationUtils.loadAnimation(context, R.anim.list_item_enter),
-                0.05f,
-            )
-    }
-
-    private var __enterObserver: AdapterDataObserver? = null
-
-    override fun setAdapter(adapter: Adapter<*>?) {
-        __enterObserver?.let { this.adapter?.unregisterAdapterDataObserver(it) }
-        __enterObserver = null
-        super.setAdapter(adapter)
-        if (adapter == null) return
-        if (adapter.itemCount > 0) {
-            scheduleLayoutAnimation()
-            return
-        }
-        val observer =
-            object : AdapterDataObserver() {
-                override fun onChanged() = fire()
-
-                override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = fire()
-
-                private fun fire() {
-                    if (adapter.itemCount == 0) return
-                    scheduleLayoutAnimation()
-                    adapter.unregisterAdapterDataObserver(this)
-                    __enterObserver = null
-                }
-            }
-        __enterObserver = observer
-        adapter.registerAdapterDataObserver(observer)
     }
 
     final override fun setHasFixedSize(hasFixedSize: Boolean) {
@@ -103,6 +71,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     override fun onScrolled(dx: Int, dy: Int) {
         super.onScrolled(dx, dy)
         if (dy == 0) return
+        val now: Long = SystemClock.uptimeMillis()
+        val elapsed: Long = (now - __lastScroll).coerceIn(1L, 100L)
+        __lastScroll = now
+        if (abs(dy).toFloat() / elapsed > FAST_DP_PER_MS * resources.displayMetrics.density)
+            ScrollGate.hurry()
         // MainFragment listens here to hide the nav bar and player while scrolling down
         (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(dy)
     }
@@ -138,3 +111,5 @@ fun interface ScrollHook {
 }
 
 private const val ITEM_CACHE_SIZE = 20
+// About 30 rows a second
+private const val FAST_DP_PER_MS = 2f

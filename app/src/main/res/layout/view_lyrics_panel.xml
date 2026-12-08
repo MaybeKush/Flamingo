@@ -25,11 +25,18 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageButton
+            android:id="@+id/lyrics_tool_search"
+            style="@style/Widget.Flamingo.LyricsTool"
+            android:contentDescription="@string/lbl_lyrics_in_text"
+            android:src="@drawable/ic_search_24"
+            android:tooltipText="@string/lbl_lyrics_in_text" />
+
+        <ImageButton
             android:id="@+id/lyrics_tool_find"
             style="@style/Widget.Flamingo.LyricsTool"
-            android:contentDescription="@string/lbl_lyrics_find"
-            android:src="@drawable/ic_search_24"
-            android:tooltipText="@string/lbl_lyrics_find" />
+            android:contentDescription="@string/lbl_lyrics_manual"
+            android:src="@drawable/ic_cloud_download_24"
+            android:tooltipText="@string/lbl_lyrics_manual" />
 
         <ImageButton
             android:id="@+id/lyrics_tool_romanize"
@@ -37,6 +44,13 @@
             android:contentDescription="@string/lbl_lyrics_romanize"
             android:src="@drawable/ic_translate_24"
             android:tooltipText="@string/lbl_lyrics_romanize" />
+
+        <ImageButton
+            android:id="@+id/lyrics_tool_offset"
+            style="@style/Widget.Flamingo.LyricsTool"
+            android:contentDescription="@string/lbl_lyrics_offset"
+            android:src="@drawable/ic_time_24"
+            android:tooltipText="@string/lbl_lyrics_offset" />
 
         <ImageButton
             android:id="@+id/lyrics_tool_edit"
@@ -170,5 +184,67 @@
             app:layout_constraintStart_toStartOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Sits over the tool buttons while searching -->
+    <LinearLayout
+        android:id="@+id/lyrics_search_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerHigh"
+        android:clickable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <EditText
+            android:id="@+id/lyrics_search_text"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/lbl_lyrics_in_text"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textFilter" />
+
+        <TextView
+            android:id="@+id/lyrics_search_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="8dp" />
+
+        <ImageButton
+            android:id="@+id/lyrics_search_previous"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_lyrics_match_previous"
+            android:rotation="180"
+            android:src="@drawable/ic_down_24"
+            app:tint="?attr/colorOnSurface" />
+
+        <ImageButton
+            android:id="@+id/lyrics_search_next"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_lyrics_match_next"
+            android:src="@drawable/ic_down_24"
+            app:tint="?attr/colorOnSurface" />
+
+        <ImageButton
+            android:id="@+id/lyrics_search_close"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_cancel"
+            android:src="@drawable/ic_close_24"
+            app:tint="?attr/colorOnSurface" />
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

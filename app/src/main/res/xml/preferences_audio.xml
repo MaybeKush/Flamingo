@@ -46,6 +46,37 @@
             app:key="@string/set_key_seek_step"
             app:title="@string/set_seek_step" />
 
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="0"
+            app:entries="@array/entries_speed_button"
+            app:entryValues="@array/values_speed_button"
+            app:key="@string/set_key_speed_button"
+            app:title="@string/set_speed_button" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/set_fades">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_fade_play"
+            app:title="@string/set_fade_play" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_fade_pause"
+            app:title="@string/set_fade_pause" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_fade_seek"
+            app:title="@string/set_fade_seek" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_fade_skip"
+            app:title="@string/set_fade_skip" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/set_replay_gain">

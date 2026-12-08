@@ -143,8 +143,7 @@ private fun RecyclerView.stillOf(view: View): Drawable? {
     val still: Drawable =
         if (view is CoverView) {
             // Covers can be hardware bitmaps, which can't be drawn into a new one
-            (view.getChildAt(0) as? ImageView)?.drawable?.constantState?.newDrawable()?.mutate()
-                ?: return null
+            copyPicture((view.getChildAt(0) as? ImageView)?.drawable) ?: return null
         } else {
             runCatching {
                 val bitmap: Bitmap =

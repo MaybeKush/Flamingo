@@ -20,7 +20,10 @@ package org.oxycblt.auxio.playback
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -30,13 +33,20 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.R as MR
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs
@@ -61,6 +71,7 @@ import org.oxycblt.auxio.playback.lyrics.Lyrics
 import org.oxycblt.auxio.playback.lyrics.LyricsActions
 import org.oxycblt.auxio.playback.lyrics.LyricsPanel
 import org.oxycblt.auxio.playback.lyrics.LyricsRepository
+import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.RatingSliderView
@@ -76,13 +87,16 @@ import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.edgeToEdgeCover
 import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.ui.fitButtons
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.coordinatorLayoutBehavior
 import org.oxycblt.auxio.util.dampen
+import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.recycler
 import org.oxycblt.auxio.util.smoothScrollByPageTo
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -101,7 +115,8 @@ import timber.log.Timber as L
 class PlaybackPanelFragment :
     ViewBindingFragment<FragmentPlaybackPanelBinding>(),
     StyledSeekBar.Listener,
-    StepperOverlay.Listener {
+    StepperOverlay.Listener,
+    PlaybackSettings.Listener {
     @Inject lateinit var gestureSettings: GestureSettings
     @Inject lateinit var playbackSettings: PlaybackSettings
     private val coverPagerAdapter = CoverPagerAdapter(this)
@@ -117,8 +132,14 @@ class PlaybackPanelFragment :
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
     private var __waveformToken = 0
+    @Inject lateinit var uiSettings: UISettings
     private var __barsBottom = 0
     private var __queuePad = 0
+    private var __fullCover = false
+    @Inject lateinit var loudnessRepository: LoudnessRepository
+    private var __speedSlot = 0
+    private var __rating = 0
+    private var __rateWidth = 0
     private val listModel: ListViewModel by activityViewModels()
     private val queueModel: QueueViewModel by viewModels()
     private var equalizerLauncher: ActivityResultLauncher<Intent>? = null
@@ -281,6 +302,11 @@ class PlaybackPanelFragment :
             binding.playbackSong.text = launchMemory.lastTitle
             binding.playbackArtist.text = launchMemory.lastArtist
         }
+        setupCoverStyle(binding)
+        binding.playbackNormalized.setOnClickListener {
+            Toast.makeText(requireContext(), R.string.lng_normalized, Toast.LENGTH_LONG).show()
+        }
+
         binding.root.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.systemBarInsetsCompat
             // bars.bottom already holds the main nav bar, plus room for the next-track pill if the
@@ -291,6 +317,7 @@ class PlaybackPanelFragment :
             __queuePad =
                 if (hasQueuePill) resources.getDimensionPixelSize(R.dimen.size_queue_bar) else 0
             applyBottomPad(playbackModel.lyricsProgress)
+            if (__fullCover) applyStatusBar(binding, bars.top)
             insets
         }
 
@@ -339,6 +366,15 @@ class PlaybackPanelFragment :
         }
 
         binding.playbackSeekBar?.listener = this
+        // The whole row, single buttons have their own visibility
+        binding.playbackSeekBar?.onScrubbing = { scrubbing ->
+            binding.playbackTransport
+                .animate()
+                .alpha(if (scrubbing) 0f else 1f)
+                // A quick tap to jump shouldn't blink them
+                .setStartDelay(if (scrubbing) 100 else 0)
+                .setDuration(100)
+        }
 
         // Swipes work anywhere on the player, not just the cover
         val ctx = requireContext()
@@ -349,6 +385,11 @@ class PlaybackPanelFragment :
         // Set up actions
         // TODO: Add better playback button accessibility
         binding.playbackRepeat.setOnClickListener { playbackModel.toggleRepeatMode() }
+        binding.playbackRepeat.setOnLongClickListener {
+            requireContext()
+                .showRepeatModes(playbackModel.repeatMode.value, playbackModel::setRepeatMode)
+            true
+        }
         binding.playbackSkipPrev.setOnClickListener { playbackModel.prev() }
         binding.playbackPlayPause.setOnClickListener { playbackModel.togglePlaying() }
         binding.playbackSkipNext.setOnClickListener { playbackModel.next() }
@@ -379,10 +420,21 @@ class PlaybackPanelFragment :
         binding.playbackSlotPlaylist.setOnClickListener {
             playbackModel.song.value?.let { musicModel.addToPlaylist(it) }
         }
+        binding.playbackSpeed.setOnClickListener {
+            // The click toggles it, but checked means "not at 1x"
+            updateSpeed(binding)
+            SpeedDialog().show(childFragmentManager, "speed")
+        }
+        updateSpeed(binding)
+        playbackSettings.registerListener(this)
         updateSeekButtons(binding)
 
         // --- VIEWMODEL SETUP --
         collectImmediately(playbackModel.song, ::updateSong)
+        collectImmediately(playbackModel.song, loudnessRepository.changes) { song, _ ->
+            binding.playbackNormalized.isVisible =
+                song != null && loudnessRepository.isNormalized(song)
+        }
         collectImmediately(playbackModel.song, homeModel.stats, ::updateRating)
         collectImmediately(sleepTimer.remainingMs, ::updateSleep)
         collectImmediately(playbackModel.positionDs, ::updatePosition)
@@ -429,6 +481,56 @@ class PlaybackPanelFragment :
 
     // The queue pill fades out under full lyrics, so its room goes with it. barsBottom holds that
     // room once already, hence the 2x
+    // Cover runs under the status bar and fades out at both ends
+    private fun setupCoverStyle(binding: FragmentPlaybackPanelBinding) {
+        __fullCover = uiSettings.edgeToEdgeCover(resources)
+        if (!__fullCover) return
+        binding.playbackPager.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            setMargins(0, 0, 0, 0)
+            marginStart = 0
+            marginEnd = 0
+            bottomToTop = ConstraintLayout.LayoutParams.UNSET
+            matchConstraintMaxHeight = 0
+            dimensionRatio = "1:1"
+        }
+        // Title can come up over the cover on shorter screens, so these sit on the title
+        for (row in listOf(binding.playbackCoverStart, binding.playbackCoverEnd)) {
+            row.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+                bottomToTop = R.id.playback_song
+            }
+        }
+        binding.playbackFadeTop.background =
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x66000000, 0x40000000, Color.TRANSPARENT),
+            )
+        binding.playbackFadeTop.isVisible = true
+        // Has to end on the sheet's own color, or there's a visible band
+        val surface: Int =
+            requireContext().getAttrColorCompat(MR.attr.colorSurfaceContainerLow).defaultColor
+        binding.playbackFadeBottom.background =
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0, 0x38, 0xB0, 0xFF)
+                    .map { ColorUtils.setAlphaComponent(surface, it) }
+                    .toIntArray(),
+            )
+        binding.playbackFadeBottom.isVisible = true
+    }
+
+    private fun applyStatusBar(binding: FragmentPlaybackPanelBinding, top: Int) {
+        val height: Int = top + (24 * resources.displayMetrics.density).toInt()
+        if (binding.playbackFadeTop.layoutParams.height != height) {
+            binding.playbackFadeTop.updateLayoutParams { this.height = height }
+            binding.playbackNormalized.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = top + (8 * resources.displayMetrics.density).toInt()
+            }
+        }
+        // Inner view, so the lyrics background still reaches the top
+        lyricsPanel?.getChildAt(0)?.updatePadding(top = top)
+    }
+
     private fun applyBottomPad(lyricsProgress: Float) {
         val root: View = binding?.root ?: return
         val bottom: Int = __barsBottom + (__queuePad * (1f - 2f * lyricsProgress)).toInt()
@@ -439,7 +541,10 @@ class PlaybackPanelFragment :
     private fun setupLyrics(binding: FragmentPlaybackPanelBinding) {
         val panel = LyricsPanel(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
         panel.onClose = { toggleLyrics(false) }
-        playbackModel.closeLyrics = { toggleLyrics(false) }
+        // Back leaves the search first
+        playbackModel.closeLyrics = {
+            if (panel.isSearching) panel.endSearch() else toggleLyrics(false)
+        }
         panel.onPlayPause = { playbackModel.togglePlaying() }
         panel.onProgress = {
             playbackModel.lyricsProgress = it
@@ -453,6 +558,14 @@ class PlaybackPanelFragment :
         }
         panel.onEdit = {
             playbackModel.song.value?.let { song -> actions.edit(song) { loadLyrics(song, true) } }
+        }
+        panel.onOffset = {
+            playbackModel.song.value?.let { song ->
+                actions.offset(song) {
+                    if (playbackModel.song.value != song) return@offset
+                    panel.lyricsView.offsetMs = it
+                }
+            }
         }
         panel.onBrowser = { romanized ->
             playbackModel.song.value?.let { searchLyricsOnBrowser(it, romanized) }
@@ -469,9 +582,8 @@ class PlaybackPanelFragment :
     // Hold the star, drag right for more stars, the rating is whatever you let go on
     @SuppressLint("ClickableViewAccessibility")
     private fun arrangeButtons(binding: FragmentPlaybackPanelBinding) {
-        LayoutArea.PLAYER.arrange(
-            requireContext(),
-            mapOf(
+        val views: MutableMap<String, View> =
+            mutableMapOf(
                 "rate" to binding.playbackRate,
                 "more" to binding.playbackMore,
                 "eq" to binding.playbackSlotEq,
@@ -482,7 +594,17 @@ class PlaybackPanelFragment :
                 "playlist" to binding.playbackSlotPlaylist,
                 "queue" to binding.playbackSlotQueue,
                 "lyrics" to binding.playbackLyrics,
-            ),
+            )
+        // The speed button takes over another one's spot
+        (binding.playbackSpeed.parent as? ViewGroup)?.removeView(binding.playbackSpeed)
+        __speedSlot = playbackSettings.speedSlot
+        SPEED_SLOTS.getOrNull(__speedSlot - 1)?.let { key ->
+            views[key]?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            views[key] = binding.playbackSpeed
+        }
+        LayoutArea.PLAYER.arrange(
+            requireContext(),
+            views,
             binding.playbackCoverStart,
             binding.playbackCoverEnd,
             binding.playbackUpperStart,
@@ -493,6 +615,9 @@ class PlaybackPanelFragment :
         fitButtons(42, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
         fitButtons(68, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
         fitButtons(68, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
+        // That just reset the width, the stars may need more
+        __rateWidth = binding.playbackRate.layoutParams.width
+        applyRating(binding)
     }
 
     private fun setupRating(binding: FragmentPlaybackPanelBinding) {
@@ -563,6 +688,18 @@ class PlaybackPanelFragment :
     override fun onResume() {
         super.onResume()
         updateSeekButtons(requireBinding())
+        if (__speedSlot != playbackSettings.speedSlot) arrangeButtons(requireBinding())
+        updateSpeed(requireBinding())
+    }
+
+    override fun onSpeedChanged() {
+        updateSpeed(binding ?: return)
+    }
+
+    private fun updateSpeed(binding: FragmentPlaybackPanelBinding) {
+        binding.playbackSpeed.isChecked = playbackSettings.speedTicks != SPEED_TICKS_NORMAL
+        binding.playbackSpeed.contentDescription =
+            getString(R.string.fmt_speed, playbackSettings.speed)
     }
 
     private fun updateSeekButtons(binding: FragmentPlaybackPanelBinding) {
@@ -612,7 +749,7 @@ class PlaybackPanelFragment :
         val view = panel.lyricsView
         __lyricsJob?.cancel()
         if (song == null || (!force && !panel.isOpen)) return
-        view.setLyrics(null)
+        panel.setLyrics(null)
         view.showMessage(getString(R.string.lbl_lyrics_loading))
         panel.showEmptyActions(false)
         __lyricsJob =
@@ -623,7 +760,7 @@ class PlaybackPanelFragment :
                     lyrics = lyricsRepository.fetchOnline(song)
                 if (lyrics != null) {
                     view.showMessage(null)
-                    view.setLyrics(lyrics)
+                    panel.setLyrics(lyrics, lyricsRepository.offsetMs(song))
                     return@launch
                 }
                 panel.showEmptyActions(true)
@@ -643,6 +780,7 @@ class PlaybackPanelFragment :
     }
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
+        playbackSettings.unregisterListener(this)
         playbackModel.lyricsProgress = 0f
         playbackModel.closeLyrics = null
         lyricsPanel = null
@@ -696,11 +834,35 @@ class PlaybackPanelFragment :
     private fun updateRating(song: Song?, stats: Map<String, SongStats>) {
         val rating = song?.let { stats[it.statsKey()]?.rating } ?: 0
         val button = requireBinding().playbackRate
-        button.setIconResource(
-            if (rating > 0) R.drawable.ic_star_filled_24 else R.drawable.ic_star_24,
-        )
         button.contentDescription =
             if (rating > 0) "★".repeat(rating) else getString(R.string.desc_rate)
+        // Stats change on every play too, no need to lay out again for those
+        if (rating == __rating) return
+        __rating = rating
+        applyRating(requireBinding())
+    }
+
+    // One star per rating point, the button grows to fit them
+    private fun applyRating(binding: FragmentPlaybackPanelBinding) {
+        val button = binding.playbackRate
+        val density: Float = resources.displayMetrics.density
+        val res: Int = if (__rating > 0) R.drawable.ic_star_filled_24 else R.drawable.ic_star_24
+        val icon =
+            LayerDrawable(
+                Array(maxOf(__rating, 1)) {
+                    ContextCompat.getDrawable(requireContext(), res)!!.mutate()
+                },
+            )
+        val step: Int = (20 * density).toInt()
+        for (i in 0 until icon.numberOfLayers) {
+            icon.setLayerInset(i, i * step, 0, (icon.numberOfLayers - 1 - i) * step, 0)
+        }
+        // 0 keeps the icon's own width instead of squashing it into a square
+        button.iconSize = 0
+        button.icon = icon
+        button.updateLayoutParams<ViewGroup.LayoutParams> {
+            width = maxOf(__rateWidth, icon.intrinsicWidth + (18 * density).toInt())
+        }
     }
 
     private fun updatePosition(positionDs: Long) {
@@ -856,5 +1018,9 @@ class PlaybackPanelFragment :
         }
     }
 
-    private companion object {}
+    private companion object {
+        // Same order as the speed button setting
+        val SPEED_SLOTS =
+            listOf("eq", "sleep", "repeat", "shuffle", "edit", "playlist", "lyrics", "queue")
+    }
 }

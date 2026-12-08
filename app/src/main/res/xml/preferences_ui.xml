@@ -32,4 +32,10 @@
         app:summary="@string/set_round_mode_desc"
         app:title="@string/set_round_mode" />
 
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:key="@string/set_key_full_cover"
+        app:summary="@string/set_full_cover_desc"
+        app:title="@string/set_full_cover" />
+
 </PreferenceScreen>

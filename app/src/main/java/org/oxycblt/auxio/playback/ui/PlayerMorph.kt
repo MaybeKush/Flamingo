@@ -68,6 +68,9 @@ class PlayerMorph(private val sheet: ViewGroup, private val bar: View, private v
             __ghosts.add(Ghost(cover, sheet.spotOf(miniCover), sheet.spotOf(fullCover)))
             __hidden.add(miniCover)
             __hidden.add(pager)
+            panel.findViewById<View>(R.id.playback_fade_top)?.let(__hidden::add)
+            panel.findViewById<View>(R.id.playback_fade_bottom)?.let(__hidden::add)
+            panel.findViewById<View>(R.id.playback_normalized)?.let(__hidden::add)
         }
         carry(R.id.playback_song, R.id.playback_song)
         carry(R.id.playback_info, R.id.playback_artist)

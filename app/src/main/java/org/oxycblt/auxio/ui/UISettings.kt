@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.ui
 
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
@@ -45,11 +47,20 @@ interface UISettings : Settings<UISettings.Listener> {
     val roundMode: Boolean
     /** Size of the touch dead space along the left, right and bottom edges, 0 is off. */
     var edgeDeadSpaceDp: Int
+    /** Whether the player cover runs edge to edge instead of framed with round corners. */
+    val fullCover: Boolean
 
     interface Listener {
         /** Called when [roundMode] changes. */
         fun onRoundModeChanged()
     }
+}
+
+// Only tall phone screens have room for a screen wide cover above the controls
+fun UISettings.edgeToEdgeCover(resources: Resources): Boolean {
+    val config: Configuration = resources.configuration
+    if (!fullCover || config.screenWidthDp >= 600) return false
+    return config.screenHeightDp * 2 >= config.screenWidthDp * 3
 }
 
 class UISettingsImpl @Inject constructor(@ApplicationContext context: Context) :
@@ -78,6 +89,9 @@ class UISettingsImpl @Inject constructor(@ApplicationContext context: Context) :
 
     override val roundMode: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_round_mode), true)
+
+    override val fullCover: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_full_cover), true)
 
     override var edgeDeadSpaceDp: Int
         get() = sharedPreferences.getInt(getString(R.string.set_key_edge_dead_space), 10)

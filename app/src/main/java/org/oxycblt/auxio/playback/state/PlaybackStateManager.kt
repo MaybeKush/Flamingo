@@ -22,6 +22,8 @@ import java.util.Collections
 import javax.inject.Inject
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
+import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.QueuedAction
 import org.oxycblt.auxio.playback.state.PlaybackStateManager.Listener
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
@@ -69,6 +71,9 @@ interface PlaybackStateManager {
 
     /** For each queue position, whether it was added by hand (play next / add to queue). */
     val addedMarks: List<Boolean>
+
+    /** Songs added by hand that are still coming up. */
+    val queuedSongs: List<Song>
 
     /** The gap in the queue (0..size) where playback stops, -1 when there is none. */
     val stopMarker: Int
@@ -129,7 +134,7 @@ interface PlaybackStateManager {
      *
      * @param command The parameters to start playback with.
      */
-    fun play(command: PlaybackCommand)
+    fun play(command: PlaybackCommand, keepQueued: Boolean? = null)
 
     /**
      * Go to the next [Song] in the queue. Will go to the first [Song] in the queue if there is no
@@ -210,6 +215,25 @@ interface PlaybackStateManager {
      */
     fun removeQueueItem(at: Int)
 
+    /** Remove several queue items. Returns what's needed to undo it, null if it can't be. */
+    fun removeQueueItems(positions: Set<Int>): Removal?
+
+    /** Undo [removeQueueItems]. Does nothing if the queue was edited since. */
+    fun restoreQueueItems(removal: Removal)
+
+    class Removal(
+        val spots: List<Int>,
+        val songs: List<Song>,
+        val added: List<Boolean>,
+        val stopMarker: Int,
+        // Where the playing song is in these, -1 if it stayed
+        val playing: Int,
+        val positionMs: Long,
+        val wasPlaying: Boolean,
+        // The queue right after
+        val left: List<Song>,
+    )
+
     /**
      * (Re)shuffle or (Re)order this instance.
      *
@@ -250,7 +274,7 @@ interface PlaybackStateManager {
      *
      * @param isPlaying Whether playback is ongoing or not.
      */
-    fun playing(isPlaying: Boolean)
+    fun playing(isPlaying: Boolean, fade: Boolean = true)
 
     /**
      * Update the current [RepeatMode].
@@ -370,7 +394,8 @@ interface PlaybackStateManager {
     )
 }
 
-class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
+class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings: PlaybackSettings) :
+    PlaybackStateManager {
     private data class StateMirror(
         val progression: Progression,
         val repeatMode: RepeatMode,
@@ -423,6 +448,12 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
 
     override val addedMarks: List<Boolean>
         get() = List(stateMirror.queue.size) { marks.getOrElse(it) { false } }
+
+    override val queuedSongs: List<Song>
+        get() =
+            stateMirror.queue.filterIndexed { i, _ ->
+                i > stateMirror.index && marks.getOrElse(i) { false }
+            }
 
     override val stopMarker: Int
         get() = stopGap
@@ -493,13 +524,17 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     // --- PLAYING FUNCTIONS ---
 
     @Synchronized
-    override fun play(command: PlaybackCommand) {
+    override fun play(command: PlaybackCommand, keepQueued: Boolean?) {
         val stateHolder = stateHolder ?: return
         L.d("Playing $command")
+        // Nobody to ask from Android Auto and the like, only an explicit Keep carries over there
+        val keep: Boolean = keepQueued ?: (playbackSettings.queuedAction == QueuedAction.KEEP)
+        val queued: List<Song> = if (keep) queuedSongs else listOf()
         beforePlay?.invoke(command)
         // Played something, so we are initialized now
         isInitialized = true
         stateHolder.newPlayback(command)
+        if (queued.isNotEmpty()) playNext(queued)
     }
 
     // --- QUEUE FUNCTIONS ---
@@ -616,9 +651,9 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         }
     }
 
-    private fun fitMarksAfterInsert(at: Int, size: Int) {
+    private fun fitMarksAfterInsert(at: Int, size: Int, added: Boolean) {
         val pos = at.coerceIn(0, marks.size)
-        repeat(size) { marks.add(pos, true) }
+        repeat(size) { marks.add(pos, added) }
         fitMarks()
         if (stopGap >= 0 && at < stopGap) moveStopGap(stopGap + size)
         syncStopGate()
@@ -734,6 +769,51 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     }
 
     @Synchronized
+    override fun removeQueueItems(positions: Set<Int>): PlaybackStateManager.Removal? {
+        if (stateHolder == null) return null
+        val spots: List<Int> = positions.filter { it in stateMirror.queue.indices }.sorted()
+        if (spots.isEmpty()) return null
+        fitMarks()
+        val songs: List<Song> = spots.map { stateMirror.queue[it] }
+        val added: List<Boolean> = spots.map { marks[it] }
+        val gap: Int = stopGap
+        val playing: Int = spots.indexOf(stateMirror.index)
+        val positionMs: Long = progression.calculateElapsedPositionMs()
+        val wasPlaying: Boolean = progression.isPlaying
+        spots.asReversed().forEach(::removeQueueItem)
+        // Nothing left to put them back into
+        if (stateMirror.queue.isEmpty()) return null
+        return PlaybackStateManager.Removal(
+            spots,
+            songs,
+            added,
+            gap,
+            playing,
+            positionMs,
+            wasPlaying,
+            stateMirror.queue,
+        )
+    }
+
+    @Synchronized
+    override fun restoreQueueItems(removal: PlaybackStateManager.Removal) {
+        val stateHolder = stateHolder ?: return
+        if (stateMirror.queue !== removal.left) return
+        L.d("Putting ${removal.songs.size} songs back")
+        // Lowest first, so every spot is right by the time it's used
+        for (i in removal.spots.indices) {
+            val ack = StateAck.PlayNext(removal.spots[i], 1, removal.added[i])
+            stateHolder.playNext(listOf(removal.songs[i]), ack)
+        }
+        if (removal.playing >= 0) {
+            goto(removal.spots[removal.playing])
+            seekTo(removal.positionMs)
+            playing(removal.wasPlaying)
+        }
+        setStopMarker(removal.stopMarker)
+    }
+
+    @Synchronized
     override fun shuffled(shuffled: Boolean) {
         val stateHolder = stateHolder ?: return
         L.d("Reordering queue [shuffled=$shuffled]")
@@ -765,10 +845,10 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     }
 
     @Synchronized
-    override fun playing(isPlaying: Boolean) {
+    override fun playing(isPlaying: Boolean, fade: Boolean) {
         val stateHolder = stateHolder ?: return
         L.d("Updating playing state to $isPlaying")
-        stateHolder.playing(isPlaying)
+        stateHolder.playing(isPlaying, fade)
     }
 
     @Synchronized
@@ -819,10 +899,21 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
             }
             is StateAck.PlayNext -> {
                 val rawQueue = stateHolder.resolveQueue()
+                // Undone removals can land above the playing song
+                val newIndex = rawQueue.resolveIndex()
                 val change =
-                    QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Add(ack.at, ack.size))
-                stateMirror = stateMirror.copy(queue = rawQueue.resolveSongs(), rawQueue = rawQueue)
-                fitMarksAfterInsert(ack.at, ack.size)
+                    QueueChange(
+                        if (stateMirror.index != newIndex) QueueChange.Type.INDEX
+                        else QueueChange.Type.MAPPING,
+                        UpdateInstructions.Add(ack.at, ack.size),
+                    )
+                stateMirror =
+                    stateMirror.copy(
+                        queue = rawQueue.resolveSongs(),
+                        index = newIndex,
+                        rawQueue = rawQueue,
+                    )
+                fitMarksAfterInsert(ack.at, ack.size, ack.added)
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
                 }
@@ -832,7 +923,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                 val change =
                     QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Add(ack.at, ack.size))
                 stateMirror = stateMirror.copy(queue = rawQueue.resolveSongs(), rawQueue = rawQueue)
-                fitMarksAfterInsert(ack.at, ack.size)
+                fitMarksAfterInsert(ack.at, ack.size, true)
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
                 }
@@ -949,13 +1040,28 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                 listeners.forEach { it.onProgressionChanged(stateMirror.progression) }
             }
             is StateAck.RepeatModeChanged -> {
+                val stopped: Boolean = stateMirror.repeatMode.stops
                 stateMirror = stateMirror.copy(repeatMode = stateHolder.repeatMode)
+                // Its marker leaves with the mode
+                if (stopped && !stateMirror.repeatMode.stops) {
+                    moveStopGap(-1)
+                    syncStopGate()
+                }
                 listeners.forEach { it.onRepeatModeChanged(stateMirror.repeatMode) }
             }
             is StateAck.SessionEnded -> {
                 listeners.forEach { it.onSessionEnded() }
             }
         }
+        // Not on progress, so a marker dragged by hand stays until the song changes
+        if (ack !is StateAck.ProgressionChanged && ack !is StateAck.SessionEnded) pinStopMarker()
+    }
+
+    // 1 and 1+ keep the marker right after whatever is playing
+    private fun pinStopMarker() {
+        if (!stateMirror.repeatMode.stops || stateMirror.queue.isEmpty()) return
+        moveStopGap(stateMirror.index + 1)
+        syncStopGate()
     }
 
     // --- PERSISTENCE FUNCTIONS ---

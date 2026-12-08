@@ -47,12 +47,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     init {
         binding.seekBarSlider.addOnSliderTouchListener(this)
         binding.seekBarSlider.addOnChangeListener(this)
-        binding.seekBarWaveform.onScrubStart = { isActivated = true }
+        binding.seekBarWaveform.onScrubStart = {
+            isActivated = true
+            onScrubbing?.invoke(true)
+        }
         binding.seekBarWaveform.onScrub = { fraction ->
             updatePositionLabel((fraction * durationDs).toLong())
         }
         binding.seekBarWaveform.onScrubEnd = { fraction ->
             isActivated = false
+            onScrubbing?.invoke(false)
             val ds = (fraction * durationDs).toLong()
             binding.seekBarSlider.value = ds.toFloat().coerceIn(0f, binding.seekBarSlider.valueTo)
             listener?.onSeekConfirmed(ds)
@@ -71,6 +75,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     /** The current [Listener] attached to this instance. */
     var listener: Listener? = null
+    var onScrubbing: ((Boolean) -> Unit)? = null
 
     /**
      * The current position, in deci-seconds(1/10th of a second). This is the current value of the
@@ -121,12 +126,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         // User has begun seeking, place the SeekBar into a "Suspended" mode in which no
         // position updates are sent and is indicated by the position value turning accented.
         isActivated = true
+        onScrubbing?.invoke(true)
     }
 
     override fun onStopTrackingTouch(slider: Slider) {
         L.d("Confirming seek")
         // End of seek event, send off new value to listener.
         isActivated = false
+        onScrubbing?.invoke(false)
         listener?.onSeekConfirmed(slider.value.toLong())
     }
 

@@ -22,6 +22,9 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.icu.text.Transliterator
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -31,6 +34,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
@@ -64,7 +68,22 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
             adapter.notifyDataSetChanged()
         }
 
+    /** Shifts timed lyrics, positive shows them later. */
+    var offsetMs = 0L
+        set(value) {
+            field = value
+            setPosition(__positionMs)
+        }
+
     private var current = -1
+    private var __positionMs = 0L
+    private var __query = ""
+    private var __matches = emptyList<Int>()
+    private var __match = -1
+    /** Which match is shown out of how many, empty when not searching. */
+    val matchLabel: String
+        get() = if (__query.isEmpty()) "" else "${__match + 1}/${__matches.size}"
+
     private var __userScrolling = false
     private var __glide: ValueAnimator? = null
     private val __resumeAutoScroll = Runnable {
@@ -123,6 +142,9 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     fun setLyrics(lyrics: Lyrics?) {
         this.lyrics = lyrics
         romanCache.clear()
+        __query = ""
+        __matches = emptyList()
+        __match = -1
         __japanese = JapaneseReader.isJapanese(lyrics?.lines?.map { it.text }.orEmpty())
         current = -1
         __userScrolling = false
@@ -130,6 +152,56 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
         removeCallbacks(__resumeAutoScroll)
         adapter.notifyDataSetChanged()
         list.scrollToPosition(0)
+    }
+
+    /** Marks every line with [query] and jumps to the first, blank goes back to following along. */
+    fun search(query: String) {
+        val next: String = query.trim()
+        if (next == __query) return
+        __query = next
+        __matches =
+            if (next.isEmpty()) emptyList()
+            else
+                lyrics?.lines.orEmpty().indices.filter { i ->
+                    val text: String = lyrics?.lines?.get(i)?.text.orEmpty()
+                    // The written form counts too while romanized
+                    text.contains(next, true) || shown(text).contains(next, true)
+                }
+        __match = if (__matches.isEmpty()) -1 else 0
+        __userScrolling = false
+        removeCallbacks(__resumeAutoScroll)
+        adapter.notifyDataSetChanged()
+        if (next.isEmpty()) scrollToCurrent(false) else showMatch()
+    }
+
+    fun moveMatch(step: Int) {
+        if (__matches.isEmpty()) return
+        __match = (__match + step).mod(__matches.size)
+        adapter.notifyDataSetChanged()
+        showMatch()
+    }
+
+    private fun showMatch() {
+        val line: Int = __matches.getOrNull(__match) ?: return
+        __glide?.cancel()
+        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(line, 0)
+    }
+
+    private fun marked(text: String, position: Int): CharSequence {
+        if (__query.isEmpty() || position !in __matches) return text
+        val strength: Int = if (position == __matches.getOrNull(__match)) 200 else 80
+        val marked = SpannableString(text)
+        var at: Int = text.indexOf(__query, 0, true)
+        // Only matched in the written form, mark the whole line
+        val whole: Boolean = at < 0
+        if (whole) at = 0
+        while (at >= 0 && at < text.length) {
+            val end: Int = if (whole) text.length else at + __query.length
+            val span = BackgroundColorSpan(ColorUtils.setAlphaComponent(accent, strength))
+            marked.setSpan(span, at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            at = text.indexOf(__query, end, true)
+        }
+        return marked
     }
 
     /** Whether the list is scrolled away from its top. */
@@ -146,8 +218,9 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     }
 
     fun setPosition(positionMs: Long) {
+        __positionMs = positionMs
         val lyrics = lyrics ?: return
-        val index = lyrics.indexAt(positionMs)
+        val index = lyrics.indexAt(positionMs - offsetMs)
         if (index == current) return
         current = index
         // Restyle what's on screen right now, new rows get styled when they bind
@@ -160,7 +233,8 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     }
 
     private fun scrollToCurrent(smooth: Boolean) {
-        if (current < 0) return
+        // Search results stay put
+        if (current < 0 || __query.isNotEmpty()) return
         __glide?.cancel()
         val manager = list.layoutManager as LinearLayoutManager
         if (!smooth) {
@@ -207,10 +281,12 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
 
     private fun style(view: TextView, position: Int, animate: Boolean) {
         val synced = lyrics?.synced == true
+        val searching: Boolean = __query.isNotEmpty()
         val distance: Int = if (current < 0) 3 else abs(position - current)
-        val active: Boolean = synced && position == current
+        val active: Boolean = synced && !searching && position == current
         val alpha: Float =
             when {
+                searching -> if (position in __matches) 1f else 0.28f
                 !synced -> 1f
                 distance == 0 -> 1f
                 distance == 1 -> 0.6f
@@ -294,7 +370,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val line = lyrics?.lines?.get(position) ?: return
             val view = holder.itemView as TextView
-            view.text = shown(line.text).ifEmpty { "\u266A" }
+            view.text = marked(shown(line.text).ifEmpty { "\u266A" }, position)
             style(view, position, false)
             val synced = lyrics?.synced == true
             if (synced) {
@@ -318,7 +394,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                         .start()
                     __userScrolling = false
                     removeCallbacks(__resumeAutoScroll)
-                    onSeek(line.timeMs)
+                    onSeek((line.timeMs + offsetMs).coerceAtLeast(0))
                 }
                 view.isClickable = true
             } else {

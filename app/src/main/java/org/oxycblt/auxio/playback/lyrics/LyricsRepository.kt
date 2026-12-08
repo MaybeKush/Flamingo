@@ -52,6 +52,9 @@ constructor(
 
     private val overrideDir: File by lazy { File(context.filesDir, "lyrics").apply { mkdirs() } }
     private val failedOnline = mutableSetOf<String>()
+    private val prefs by lazy {
+        context.getSharedPreferences("flamingo_lyrics", Context.MODE_PRIVATE)
+    }
 
     suspend fun load(song: Song): Lyrics? =
         withContext(Dispatchers.IO) {
@@ -62,6 +65,15 @@ constructor(
             cached = found
             found
         }
+
+    fun offsetMs(song: Song): Long = prefs.getLong("offset_${song.uid}", 0)
+
+    fun setOffsetMs(song: Song, offset: Long) {
+        val editor = prefs.edit()
+        if (offset == 0L) editor.remove("offset_${song.uid}")
+        else editor.putLong("offset_${song.uid}", offset)
+        editor.apply()
+    }
 
     /** What the editor starts with. */
     suspend fun raw(song: Song): String? = load(song)?.toRaw()
@@ -128,6 +140,7 @@ constructor(
     suspend fun clear(song: Song) =
         withContext(Dispatchers.IO) {
             overrideFile(song).writeText("")
+            setOffsetMs(song, 0)
             cachedKey = null
         }
 

@@ -133,6 +133,13 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
                 L.d("Configuring accent setting")
                 preference.summary = getString(uiSettings.accent.name)
             }
+            getString(R.string.set_key_full_cover) -> {
+                preference.onPreferenceChangeListener =
+                    Preference.OnPreferenceChangeListener { _, _ ->
+                        requireActivity().recreate()
+                        true
+                    }
+            }
             getString(R.string.set_key_black_theme) -> {
                 L.d("Configuring black theme setting")
                 preference.onPreferenceChangeListener =

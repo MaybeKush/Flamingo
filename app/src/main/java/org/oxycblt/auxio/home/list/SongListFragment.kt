@@ -244,7 +244,7 @@ class SongListFragment :
         var stats: Map<String, SongStats> = emptyMap()
             set(value) {
                 field = value
-                if (!ListZoom.isGrid(zoom)) notifyDataSetChanged()
+                notifyDataSetChanged()
             }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -252,9 +252,8 @@ class SongListFragment :
 
         override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
             val song = getItem(position)
-            // Key building allocates a path string, only zooms with the stats line need it
-            val songStats: SongStats? =
-                if (!ListZoom.isGrid(zoom) && stats.isNotEmpty()) stats[song.statsKey()] else null
+            // Key building allocates a path string, skip it while there's no stats at all
+            val songStats: SongStats? = if (stats.isNotEmpty()) stats[song.statsKey()] else null
             holder.bind(song, listener, zoom, songStats, showMenu = false)
         }
     }

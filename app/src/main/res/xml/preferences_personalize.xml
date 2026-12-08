@@ -96,6 +96,14 @@
             app:summary="@string/set_keep_shuffle_desc"
             app:title="@string/set_keep_shuffle" />
 
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="0"
+            app:entries="@array/entries_queued_action"
+            app:entryValues="@array/values_queued_action"
+            app:key="@string/set_key_queued_action"
+            app:title="@string/set_queued_action"
+            app:useSimpleSummaryProvider="true" />
+
         <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="@string/set_key_mini_seekbar"

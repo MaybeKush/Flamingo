@@ -148,33 +148,46 @@ private class FlexibleListDiffer<T>(
         private set
 
     private var maxScheduledGeneration = 0
+    private var __diffing = false
 
     fun update(newList: List<T>, instructions: UpdateInstructions?, callback: (() -> Unit)?) {
         // incrementing generation means any currently-running diffs are discarded when they finish
         val runGeneration = ++maxScheduledGeneration
-        when (instructions) {
+        // Telling the adapter about the wrong rows leaves them showing the wrong things
+        val behind: Boolean = __diffing
+        __diffing = false
+        val fits: Boolean =
+            when (instructions) {
+                is UpdateInstructions.Add ->
+                    !behind && newList.size == currentList.size + instructions.size
+                is UpdateInstructions.Remove ->
+                    !behind && newList.size == currentList.size - instructions.size
+                is UpdateInstructions.Move -> !behind && newList.size == currentList.size
+                else -> true
+            }
+        when (val used = if (fits) instructions else null) {
             is UpdateInstructions.Replace -> {
-                updateCallback.onRemoved(instructions.from, currentList.size - instructions.from)
+                updateCallback.onRemoved(used.from, currentList.size - used.from)
                 currentList = newList
-                if (newList.lastIndex >= instructions.from) {
+                if (newList.lastIndex >= used.from) {
                     // Need to re-insert the new data.
-                    updateCallback.onInserted(instructions.from, newList.size - instructions.from)
+                    updateCallback.onInserted(used.from, newList.size - used.from)
                 }
                 callback?.invoke()
             }
             is UpdateInstructions.Add -> {
                 currentList = newList
-                updateCallback.onInserted(instructions.at, instructions.size)
+                updateCallback.onInserted(used.at, used.size)
                 callback?.invoke()
             }
             is UpdateInstructions.Move -> {
                 currentList = newList
-                updateCallback.onMoved(instructions.from, instructions.to)
+                updateCallback.onMoved(used.from, used.to)
                 callback?.invoke()
             }
             is UpdateInstructions.Remove -> {
                 currentList = newList
-                updateCallback.onRemoved(instructions.at, instructions.size)
+                updateCallback.onRemoved(used.at, used.size)
                 callback?.invoke()
             }
             is UpdateInstructions.Diff,
@@ -188,6 +201,11 @@ private class FlexibleListDiffer<T>(
         runGeneration: Int,
         callback: (() -> Unit)?,
     ) {
+        if (oldList === newList) {
+            callback?.invoke()
+            return
+        }
+
         // fast simple remove all
         if (newList.isEmpty()) {
             L.d("Short-circuiting diff to remove all")
@@ -209,6 +227,7 @@ private class FlexibleListDiffer<T>(
             return
         }
 
+        __diffing = true
         config.backgroundThreadExecutor.execute {
             // Skip rows that didn't change at either end, most updates only touch a few rows
             var start = 0
@@ -226,6 +245,7 @@ private class FlexibleListDiffer<T>(
                 // Myers diff gets quadratic on big reorders, just rebind the changed span instead
                 mainThreadExecutor.execute {
                     if (maxScheduledGeneration != runGeneration) return@execute
+                    __diffing = false
                     currentList = newList
                     dispatchSpan(start, oldEnd - start, newEnd - start)
                     callback?.invoke()
@@ -288,6 +308,7 @@ private class FlexibleListDiffer<T>(
 
             mainThreadExecutor.execute {
                 if (maxScheduledGeneration == runGeneration) {
+                    __diffing = false
                     L.d("Applying calculated diff")
                     currentList = newList
                     result.dispatchUpdatesTo(OffsetUpdateCallback(updateCallback, start))

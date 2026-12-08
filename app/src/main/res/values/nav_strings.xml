@@ -28,6 +28,17 @@
     <string name="fmt_selected_of">%1$d / %2$d selected</string>
     <string name="lbl_save_queue">Save queue</string>
     <string name="lbl_remove">Remove</string>
+    <string name="lbl_undo">Undo</string>
+    <plurals name="fmt_queue_removed">
+        <item quantity="one">%d song removed</item>
+        <item quantity="other">%d songs removed</item>
+    </plurals>
+    <string name="lbl_queued_title">You have queued songs</string>
+    <string name="lbl_queued_keep">Keep queued songs</string>
+    <string name="lbl_queued_fresh">Fresh queue</string>
+    <string name="lbl_queued_default">Make this my default</string>
+    <string name="set_queued_action">Playing with queued songs</string>
+    <string name="set_queued_ask">Ask every time</string>
     <string name="lbl_remove_duplicates">Remove duplicates</string>
     <string name="fmt_duplicates_removed">Removed %d duplicates</string>
     <string name="lbl_preamp">Preamp</string>
@@ -40,12 +51,11 @@
     <string name="lbl_fuzzy_search">Fuzzy search</string>
     <string name="lbl_lyrics_search">Lyrics</string>
     <string name="lbl_stop_marker">Stop marker</string>
-    <string name="lbl_new_queue">New queue</string>
+    <string name="lbl_new_queue">Create a queue</string>
     <string name="lbl_next_short">Next</string>
     <string name="lbl_rate_short">Rate</string>
     <string name="lbl_queue_short">Queue</string>
     <string name="lbl_playlist_short">Playlist</string>
-    <string name="lng_queue_new_made">Added to a new queue</string>
     <string name="lng_queue_added_to">Added to %1$s</string>
     <string name="lbl_album_art">Album art</string>
     <string name="lbl_cover_search">Search</string>
@@ -105,6 +115,11 @@
     <string name="lbl_lyrics_edit">Edit lyrics</string>
     <string name="lbl_lyrics_browser">Search on browser</string>
     <string name="lbl_lyrics_manual">Manual search</string>
+    <string name="lbl_lyrics_in_text">Find in lyrics</string>
+    <string name="lbl_lyrics_match_previous">Previous match</string>
+    <string name="lbl_lyrics_match_next">Next match</string>
+    <string name="lbl_lyrics_offset">Lyrics offset</string>
+    <string name="lng_lyrics_offset">In seconds. Positive shows the lyrics later, negative earlier.</string>
     <string name="lbl_lyrics_add_romanized">Add \"romanized\" to the search</string>
     <string name="lbl_lyrics_save">Save</string>
     <string name="lbl_lyrics_clear">Clear lyrics</string>
@@ -131,6 +146,68 @@
         <item>15</item>
         <item>30</item>
     </integer-array>
+    <string name="set_scrobbling">Scrobbling</string>
+    <string name="set_scrobble_off">Not logged in</string>
+    <string name="set_scrobble_expired">Login stopped working, log in again</string>
+    <string name="fmt_scrobble_user">Logged in as %s</string>
+    <string name="fmt_scrobble_failed">Couldn\'t log in: %s</string>
+    <string name="lbl_log_in">Log in</string>
+    <string name="lbl_log_out">Log out</string>
+    <string name="lbl_scrobble_key">API key</string>
+    <string name="lbl_scrobble_secret">Shared secret</string>
+    <string name="lbl_scrobble_name">Username</string>
+    <string name="lbl_scrobble_password">Password</string>
+    <string name="lbl_scrobble_token">User token</string>
+    <string name="lng_scrobble_key">Last.fm needs your own API key and secret, free at last.fm/api/account/create</string>
+    <string name="lng_scrobble_token">Copy your token from listenbrainz.org/settings</string>
+    <string name="lng_scrobble_password_kept">Your password is only used to log in, it isn\'t saved</string>
+    <string name="lng_scrobble_token_kept">The token is only kept on this phone</string>
+    <string name="lng_scrobble_working">Logging in…</string>
+    <string name="set_fades">Fades</string>
+    <string name="set_fade_play">Fade on play</string>
+    <string name="set_fade_pause">Fade on pause</string>
+    <string name="set_fade_seek">Fade on seek</string>
+    <string name="set_fade_skip">Fade on skip</string>
+    <string name="lbl_speed">Playback speed</string>
+    <string name="lbl_speed_reset">Reset to 1×</string>
+    <string name="fmt_speed">%.2f×</string>
+    <string name="set_speed_button">Speed button replaces</string>
+    <string-array name="entries_speed_button">
+        <item>Nothing, no speed button</item>
+        <item>Equalizer</item>
+        <item>Sleep timer</item>
+        <item>Repeat</item>
+        <item>Shuffle</item>
+        <item>Edit tags</item>
+        <item>Add to playlist</item>
+        <item>Lyrics</item>
+        <item>Queue</item>
+    </string-array>
+    <integer-array name="values_speed_button">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </integer-array>
+    <string name="fmt_eq_output">Playing through: %s</string>
+    <string name="lbl_eq_separate">Separate settings for this output</string>
+    <string name="lbl_eq_speaker">Phone speaker</string>
+    <string name="lbl_eq_wired">Wired headphones</string>
+    <string name="lbl_eq_multiplier">Amplitude ×</string>
+    <string name="lbl_eq_bass">Bass</string>
+    <string name="lbl_eq_treble">Treble</string>
+    <string name="lbl_eq_balance">Balance</string>
+    <string name="lbl_eq_width">Stereo width</string>
+    <string name="lbl_eq_mono">Mono</string>
+    <string name="lbl_eq_limiter">Limiter (stops clipping)</string>
+    <string name="lbl_eq_save_preset">Save preset</string>
+    <string name="lbl_eq_preset_name">Preset name</string>
+    <string name="fmt_eq_delete_preset">Delete the preset \"%s\"?</string>
     <string name="set_layout">Buttons and order</string>
     <string name="set_layout_desc">Reorder or hide tabs, buttons and options</string>
     <string name="layout_reset">Reset</string>
@@ -199,6 +276,40 @@
     <string name="set_home_button">Home button shows</string>
     <string name="lbl_main_menu">Main menu</string>
     <string name="lbl_folders">Folders</string>
+    <string name="lbl_back_to_library">Back to library</string>
+    <string name="lbl_repeat_mode">Repeat mode</string>
+    <string name="lbl_repeat_none">Off</string>
+    <string name="lng_repeat_none">Plays the queue once, then stops.</string>
+    <string name="lbl_repeat_all">Repeat all</string>
+    <string name="lng_repeat_all">Plays the queue over and over.</string>
+    <string name="lbl_repeat_track">Repeat one</string>
+    <string name="lng_repeat_track">Plays this song over and over.</string>
+    <string name="lbl_repeat_stop_one">1</string>
+    <string name="lng_repeat_stop_one">Stops after every song and goes back to its start.</string>
+    <string name="lbl_repeat_stop_next">1+</string>
+    <string name="lng_repeat_stop_next">Stops after every song with the next one ready.</string>
     <string name="lng_search_folder">Search this folder</string>
     <string name="fmt_home_folder">Folder: %1$s</string>
+    <string name="set_full_cover">Edge to edge cover</string>
+    <string name="set_full_cover_desc">Cover fills the top of the player. Off shows it framed with rounded corners</string>
+    <string name="set_normalize">Normalize</string>
+    <string name="set_normalize_desc">Make all songs play at the same loudness</string>
+    <string name="lbl_normalize_all">Normalize all songs</string>
+    <string name="lng_normalize_all">Measures every song and evens out its volume while playing. Your files aren\'t changed. Pause any time, it carries on from where it stopped.</string>
+    <string name="lbl_normalize_write">Write volumes to song files</string>
+    <string name="lng_normalize_write">Saves each measured volume into its file as a ReplayGain tag, so it no longer depends on this app\'s data. Other players that read ReplayGain follow it too. Those songs lose the normalized icon.</string>
+    <string name="lbl_normalize_start">Start</string>
+    <string name="lbl_normalize_pause">Pause</string>
+    <string name="lbl_normalize_continue">Continue</string>
+    <string name="lbl_normalize_write_start">Write</string>
+    <string name="fmt_normalize_status">%1$d of %2$d songs normalized</string>
+    <string name="fmt_normalize_running">Measuring %1$d of %2$d</string>
+    <string name="fmt_normalize_failed">%d couldn\'t be read</string>
+    <string name="fmt_normalize_waiting">Songs waiting to be written: %d</string>
+    <string name="fmt_normalize_writing">Writing %1$d of %2$d</string>
+    <string name="fmt_normalize_skipped">%d skipped, playing now or not writable</string>
+    <string name="fmt_normalize_warning">This edits your song files (%d of them). There\'s no undo here. MP3 tags get re-saved as ID3v2.4. The song playing now and the next one are skipped.</string>
+    <string name="lng_normalize_off">ReplayGain is off in Audio settings, turn it on to hear this</string>
+    <string name="lbl_normalized">Normalized</string>
+    <string name="lng_normalized">This song has been normalized. Go to settings to make this permanent.</string>
 </resources>

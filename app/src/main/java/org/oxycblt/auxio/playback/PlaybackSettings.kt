@@ -29,6 +29,15 @@ import org.oxycblt.auxio.playback.replaygain.ReplayGainPreAmp
 import org.oxycblt.auxio.settings.Settings
 import timber.log.Timber as L
 
+// Order matches values_queued_action
+enum class QueuedAction {
+    ASK,
+    KEEP,
+    FRESH,
+}
+
+const val SPEED_TICKS_NORMAL = 20
+
 /**
  * User configuration specific to the playback system.
  *
@@ -66,6 +75,19 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val showSeekButtons: Boolean
     /** How far the skip ahead / go back buttons jump, in seconds. */
     val seekStepSec: Int
+    /** What starting new playback does with the songs queued by hand. */
+    var queuedAction: QueuedAction
+    /** Playback speed counted in dial ticks, [SPEED_TICKS_NORMAL] is 1x. */
+    var speedTicks: Int
+    val speed: Float
+        get() = speedTicks / SPEED_TICKS_NORMAL.toFloat()
+
+    /** Which player button the speed button replaces, 0 for none. */
+    val speedSlot: Int
+    val fadePlay: Boolean
+    val fadePause: Boolean
+    val fadeSeek: Boolean
+    val fadeSkip: Boolean
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -76,6 +98,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
 
         /** Called when [pauseOnRepeat] has changed. */
         fun onPauseOnRepeatChanged() {}
+
+        fun onSpeedChanged() {}
     }
 }
 
@@ -152,6 +176,40 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
     override val seekStepSec: Int
         get() = sharedPreferences.getInt(getString(R.string.set_key_seek_step), 10)
 
+    override var queuedAction: QueuedAction
+        get() =
+            QueuedAction.entries.getOrElse(
+                sharedPreferences.getInt(getString(R.string.set_key_queued_action), 0),
+            ) {
+                QueuedAction.ASK
+            }
+        set(value) {
+            sharedPreferences.edit {
+                putInt(getString(R.string.set_key_queued_action), value.ordinal)
+            }
+        }
+
+    override var speedTicks: Int
+        get() = sharedPreferences.getInt(getString(R.string.set_key_speed), SPEED_TICKS_NORMAL)
+        set(value) {
+            sharedPreferences.edit { putInt(getString(R.string.set_key_speed), value) }
+        }
+
+    override val speedSlot: Int
+        get() = sharedPreferences.getInt(getString(R.string.set_key_speed_button), 0)
+
+    override val fadePlay: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_play), true)
+
+    override val fadePause: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_pause), true)
+
+    override val fadeSeek: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_seek), true)
+
+    override val fadeSkip: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_skip), true)
+
     override fun migrate() {
         // MusicMode was converted to PlaySong in 3.2.0
         fun Int.migrateMusicMode() =
@@ -216,6 +274,7 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
                 L.d("Dispatching pause on repeat change")
                 listener.onPauseOnRepeatChanged()
             }
+            getString(R.string.set_key_speed) -> listener.onSpeedChanged()
         }
     }
 

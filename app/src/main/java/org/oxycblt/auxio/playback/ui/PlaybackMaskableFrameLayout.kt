@@ -26,6 +26,7 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.edgeToEdgeCover
 
 @AndroidEntryPoint
 class PlaybackMaskableFrameLayout
@@ -34,12 +35,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = -1
     MaskableFrameLayout(context, attrs, defStyleRes) {
     @Inject lateinit var uiSettings: UISettings
 
+    // The player cover picks its own corners, round mode doesn't apply to it
+    val coverCorner: Float
+        get() =
+            if (uiSettings.edgeToEdgeCover(resources)) 0f
+            else COVER_CORNER_DP * resources.displayMetrics.density
+
     init {
-        // The parent FrameLayout will have already fetched/applied a rounded shape appearance
-        // so in non-round mode we just force it back to sharp
-        if (!uiSettings.roundMode) {
-            shapeAppearanceModel = ShapeAppearanceModel.builder().build()
-        }
+        shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(coverCorner).build()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -51,5 +54,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = -1
             return false
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    private companion object {
+        const val COVER_CORNER_DP = 28f
     }
 }

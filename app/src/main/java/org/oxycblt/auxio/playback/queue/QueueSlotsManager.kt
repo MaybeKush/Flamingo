@@ -141,7 +141,7 @@ constructor(
     }
 
     // Makes a queue out of the songs without touching what's playing
-    fun addNewQueue(songs: List<org.oxycblt.musikr.Song>) {
+    fun addNewQueue(songs: List<org.oxycblt.musikr.Song>, name: String) {
         if (songs.isEmpty()) return
         ensureActive()
         val id: Long = __nextId++
@@ -155,7 +155,7 @@ constructor(
                 0,
                 songs.first().uid.toString(),
             )
-        __slots = __slots + Slot(id, context.getString(R.string.lbl_queue_selection), null, stored)
+        __slots = __slots + Slot(id, name, null, stored)
         trim()
         publish()
     }

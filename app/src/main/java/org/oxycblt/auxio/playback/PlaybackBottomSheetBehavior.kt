@@ -31,6 +31,7 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.edgeToEdgeCover
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
@@ -44,6 +45,9 @@ import org.oxycblt.auxio.util.systemBarInsetsCompat
 class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: AttributeSet?) :
     BaseBottomSheetBehavior<V>(context, attributeSet) {
     lateinit var sheetBackgroundDrawable: MaterialShapeDrawable
+    /** How far into the status bar the expanded sheet reaches, only with the full cover. */
+    var topShift = 0
+        private set
 
     fun makeBackgroundDrawable(context: Context) {
         sheetBackgroundDrawable =
@@ -95,7 +99,8 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
         // Offset our expanded panel by the size of the playback bar, as that is shown when
         // we slide up the panel.
         val bars = insets.systemBarInsetsCompat
-        expandedOffset = bars.top
+        topShift = if (uiSettings.edgeToEdgeCover(child.resources)) bars.top else 0
+        expandedOffset = bars.top - topShift
         return insets.replaceSystemBarInsetsCompat(
             bars.left,
             bars.top,

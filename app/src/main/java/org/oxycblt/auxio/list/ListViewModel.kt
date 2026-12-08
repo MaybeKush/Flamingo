@@ -130,6 +130,37 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
     }
 
     /** Set by the row that was tapped, picked up by the page it opens. */
+    // Redone from how it was right after the hold, so dragging back undoes itself
+    fun selectDrag(
+        items: List<Music>,
+        base: List<Music>,
+        held: Music,
+        to: Music,
+        adding: Boolean,
+    ) {
+        val from: Int = items.indexOf(held)
+        val end: Int = items.indexOf(to)
+        if (from == -1 || end == -1) return
+        if (from == end) {
+            selected.value = base
+            return
+        }
+
+        val range: List<Music> =
+            items.subList(minOf(from, end), maxOf(from, end) + 1).filter {
+                it !is MusicParent || it.songs.isNotEmpty()
+            }
+        val had: Set<Music> = base.toHashSet()
+        selected.value =
+            when {
+                !adding -> base - range.toSet()
+                // Stays in list order, they play in the order they're picked
+                base.lastOrNull() == held ->
+                    base.dropLast(1) + range.filter { it == held || it !in had }
+                else -> base + range.filter { it !in had }
+            }
+    }
+
     var hero: HeroSource? = null
 
     /** What the visible list can select all of, set by the list fragment that is on screen. */

@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.image.coil
 
+import android.os.SystemClock
 import coil3.ImageLoader
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
@@ -27,6 +28,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer as CoilKeyer
 import coil3.request.Options
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import okio.FileSystem
 import okio.buffer
 import okio.source
@@ -34,6 +36,7 @@ import org.oxycblt.musikr.covers.Cover
 
 class CoverFetcher private constructor(private val cover: Cover) : Fetcher {
     override suspend fun fetch(): FetchResult? {
+        ScrollGate.await()
         val stream = cover.open() ?: return null
         return SourceFetchResult(
             source = ImageSource(stream.source().buffer(), FileSystem.SYSTEM, null),
@@ -49,5 +52,24 @@ class CoverFetcher private constructor(private val cover: Cover) : Fetcher {
 
     class Keyer @Inject constructor() : CoilKeyer<Cover> {
         override fun key(data: Cover, options: Options) = "${data.id}&${options.size}"
+    }
+}
+
+// Holds cover loads while flinging, memory hits skip it
+object ScrollGate {
+    private const val HOLD_MS = 120L
+    @Volatile private var __openAt = 0L
+
+    fun hurry() {
+        __openAt = SystemClock.uptimeMillis() + HOLD_MS
+    }
+
+    // A recycled row cancels its request while waiting here
+    suspend fun await() {
+        while (true) {
+            val left: Long = __openAt - SystemClock.uptimeMillis()
+            if (left <= 0) return
+            delay(left)
+        }
     }
 }

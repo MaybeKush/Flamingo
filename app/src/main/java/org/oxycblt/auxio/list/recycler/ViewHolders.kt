@@ -27,6 +27,9 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
@@ -90,6 +93,8 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
 
     override fun updateSelectionIndicator(isSelected: Boolean) {
         binding.root.isActivated = isSelected
+        // Selection badge sits in the same corner
+        binding.songCoverRating.alpha = if (isSelected) 0f else 1f
     }
 
     companion object {
@@ -556,29 +561,45 @@ class SongRow(private val binding: ItemSongBinding, private val editable: Boolea
             binding.songExtra.isVisible = showStats
             binding.songSide.isVisible = !grid && !showStats
             binding.songSide.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+            // Smaller than the title lines so both fit on a 4 column cover
+            val coverSp: Float = ListZoom.infoSp(zoom) - 2
+            binding.songCoverPlays.setTextSize(TypedValue.COMPLEX_UNIT_SP, coverSp)
+            binding.songCoverRating.setTextSize(TypedValue.COMPLEX_UNIT_SP, coverSp)
             __styledZoom = zoom
             __styledMenu = showMenu
         }
         binding.songInfo.text =
             if (detailed) song.artistLine(context) else song.artists.resolveNames(context)
+        // Key building allocates a path string, skip it while there's no stats at all
+        val songStats: SongStats? =
+            stats ?: SortStats.snapshot.takeIf { it.isNotEmpty() }?.get(song.statsKey())
+        val plays: Int = songStats?.playCount ?: 0
+        val rating: Int = songStats?.rating ?: 0
+        val stars: String = "★".repeat(rating)
+        binding.songCoverPlays.isVisible = grid && plays > 0
+        binding.songCoverRating.isVisible = grid && rating > 0
         if (grid) {
             binding.songPlays.isVisible = false
             binding.songRating.isVisible = false
+            binding.songCoverPlays.text = "▶$plays"
+            binding.songCoverRating.text = stars
             return
         }
-        // Key building allocates a path string, so only look it up when the line is shown
-        val songStats: SongStats? =
-            stats ?: SortStats.snapshot.takeIf { it.isNotEmpty() }?.get(song.statsKey())
         val duration: String = song.durationMs.formatDurationMs(false)
-        val plays: Int = songStats?.playCount ?: 0
         if (!showStats) {
             // Stacked if the row has two lines, else side by side
-            binding.songSide.text =
-                when {
-                    plays == 0 -> duration
-                    ListZoom.showInfo(zoom) -> "$duration\n▶$plays"
-                    else -> "▶$plays  $duration"
-                }
+            val stacked: Boolean = ListZoom.showInfo(zoom)
+            val dim: Int = ColorUtils.setAlphaComponent(binding.songSide.currentTextColor, 153)
+            binding.songSide.text = buildSpannedString {
+                if (stacked) color(dim) { append(duration) }
+                if (stacked && (plays > 0 || rating > 0)) append("\n")
+                if (plays > 0) color(dim) { append("▶$plays") }
+                if (plays > 0 && rating > 0) append(" ")
+                if (rating > 0) color(binding.songRating.currentTextColor) { append(stars) }
+                if (stacked) return@buildSpannedString
+                if (plays > 0 || rating > 0) append("  ")
+                color(dim) { append(duration) }
+            }
             binding.songPlays.isVisible = false
             binding.songRating.isVisible = false
             return
@@ -586,9 +607,8 @@ class SongRow(private val binding: ItemSongBinding, private val editable: Boolea
         binding.songExtra.text = duration
         binding.songPlays.isVisible = plays > 0
         binding.songPlays.text = "▶$plays"
-        val rating: Int = songStats?.rating ?: 0
         binding.songRating.isVisible = rating > 0
-        binding.songRating.text = "★".repeat(rating)
+        binding.songRating.text = stars
     }
 }
 

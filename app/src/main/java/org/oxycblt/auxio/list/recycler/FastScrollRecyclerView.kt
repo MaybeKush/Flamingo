@@ -59,6 +59,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.coil.ScrollGate
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.ExpressiveShapes
 import org.oxycblt.auxio.ui.Spatial
@@ -536,6 +537,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         val targetY: Float = rangeY * (newThumbOffset / thumbRange.toFloat())
         val row: Int = (targetY / rowSize).toInt()
         val position: Int = (row * span).coerceAtMost(itemCount - 1)
+        // Jumps don't show up as scroll speed, a shaky finger shouldn't count either
+        if (abs(position - manager.findFirstVisibleItemPosition()) > span) ScrollGate.hurry()
         manager.scrollToPositionWithOffset(position, -(targetY - row * rowSize).roundToInt())
     }
 

@@ -184,6 +184,9 @@ private constructor(
                 RepeatMode.NONE -> PlaybackStateCompat.REPEAT_MODE_NONE
                 RepeatMode.TRACK -> PlaybackStateCompat.REPEAT_MODE_ONE
                 RepeatMode.ALL -> PlaybackStateCompat.REPEAT_MODE_ALL
+                // Android has no word for these
+                RepeatMode.STOP_ONE,
+                RepeatMode.STOP_NEXT -> PlaybackStateCompat.REPEAT_MODE_NONE
             },
         )
 

@@ -75,8 +75,8 @@ enum class LayoutArea(
             Choice("shuffle", R.string.desc_shuffle, 3),
             Choice("edit", R.string.lbl_edit_tags, 4),
             Choice("playlist", R.string.lbl_playlist_add, 4),
-            Choice("queue", R.string.lbl_queue, 5),
             Choice("lyrics", R.string.lbl_lyrics, 5),
+            Choice("queue", R.string.lbl_queue, 5),
         ),
     ),
     SELECTION(
@@ -164,8 +164,10 @@ enum class LayoutArea(
         R.string.layout_lyrics,
         listOf(R.string.layout_shown),
         listOf(
-            Choice("find", R.string.lbl_lyrics_find),
+            Choice("search", R.string.lbl_lyrics_in_text),
+            Choice("find", R.string.lbl_lyrics_manual),
             Choice("romanize", R.string.lbl_lyrics_romanize),
+            Choice("offset", R.string.lbl_lyrics_offset),
             Choice("edit", R.string.lbl_lyrics_edit),
             Choice("browser", R.string.lbl_lyrics_browser),
         ),

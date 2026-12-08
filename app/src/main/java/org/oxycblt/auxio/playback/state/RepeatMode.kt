@@ -42,18 +42,30 @@ enum class RepeatMode {
      * Repeat the current song. A Song will be continuously played until skipped. If configured,
      * playback may pause when a Song repeats.
      */
-    TRACK;
+    TRACK,
+
+    /** Stop after every song and rewind it. */
+    STOP_ONE,
+
+    /** Stop after every song with the next one ready. */
+    STOP_NEXT;
+
+    /** Whether this keeps the queue's stop marker right after the playing song. */
+    val stops: Boolean
+        get() = this == STOP_ONE || this == STOP_NEXT
 
     /**
      * Increment the mode.
      *
-     * @return If [NONE], [ALL]. If [ALL], [TRACK]. If [TRACK], [NONE].
+     * @return The next mode in declaration order, back to [NONE] after the last one.
      */
     fun increment() =
         when (this) {
             NONE -> ALL
             ALL -> TRACK
-            TRACK -> NONE
+            TRACK -> STOP_ONE
+            STOP_ONE -> STOP_NEXT
+            STOP_NEXT -> NONE
         }
 
     /**
@@ -67,6 +79,8 @@ enum class RepeatMode {
                 NONE -> R.drawable.ic_repeat_off_24
                 ALL -> R.drawable.ic_repeat_on_24
                 TRACK -> R.drawable.ic_repeat_one_24
+                STOP_ONE -> R.drawable.ic_stop_one_24
+                STOP_NEXT -> R.drawable.ic_stop_next_24
             }
 
     /** The integer code representing this particular mode. */
@@ -76,6 +90,28 @@ enum class RepeatMode {
                 NONE -> IntegerTable.REPEAT_MODE_NONE
                 ALL -> IntegerTable.REPEAT_MODE_ALL
                 TRACK -> IntegerTable.REPEAT_MODE_TRACK
+                STOP_ONE -> IntegerTable.REPEAT_MODE_STOP_ONE
+                STOP_NEXT -> IntegerTable.REPEAT_MODE_STOP_NEXT
+            }
+
+    val nameRes: Int
+        get() =
+            when (this) {
+                NONE -> R.string.lbl_repeat_none
+                ALL -> R.string.lbl_repeat_all
+                TRACK -> R.string.lbl_repeat_track
+                STOP_ONE -> R.string.lbl_repeat_stop_one
+                STOP_NEXT -> R.string.lbl_repeat_stop_next
+            }
+
+    val infoRes: Int
+        get() =
+            when (this) {
+                NONE -> R.string.lng_repeat_none
+                ALL -> R.string.lng_repeat_all
+                TRACK -> R.string.lng_repeat_track
+                STOP_ONE -> R.string.lng_repeat_stop_one
+                STOP_NEXT -> R.string.lng_repeat_stop_next
             }
 
     companion object {
@@ -91,6 +127,8 @@ enum class RepeatMode {
                 IntegerTable.REPEAT_MODE_NONE -> NONE
                 IntegerTable.REPEAT_MODE_ALL -> ALL
                 IntegerTable.REPEAT_MODE_TRACK -> TRACK
+                IntegerTable.REPEAT_MODE_STOP_ONE -> STOP_ONE
+                IntegerTable.REPEAT_MODE_STOP_NEXT -> STOP_NEXT
                 else -> null
             }
     }

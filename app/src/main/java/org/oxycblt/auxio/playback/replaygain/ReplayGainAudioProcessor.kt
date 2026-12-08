@@ -26,8 +26,12 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.tanh
+import kotlin.math.withSign
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.service.AuxioTag
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.tag.ReplayGainAdjustment
@@ -48,6 +52,7 @@ class ReplayGainAudioProcessor
 @Inject
 constructor(
     private val playbackSettings: PlaybackSettings,
+    private val loudnessRepository: LoudnessRepository,
 ) : BaseAudioProcessor(), PlaybackSettings.Listener {
     private var currentConfig: GainConfig? = null
     @Volatile private var currentVolume: Float = 1f
@@ -155,9 +160,12 @@ constructor(
                 recomputeVolume()
                 return
             }
+            val tagged = tag.song.replayGainAdjustment
+            // Normalized songs that haven't been written to their file yet
+            val measured: Float? = loudnessRepository.gainFor(tag.song)
             currentConfig =
                 GainConfig(
-                    gain = tag.song.replayGainAdjustment,
+                    gain = if (measured != null) tagged.copy(track = measured) else tagged,
                     dynamicQualified = tag.parent is Album && tag.parent == tag.song.album,
                 )
             recomputeVolume()
@@ -197,8 +205,9 @@ constructor(
                 // for the encoding. This prevents issues where samples amplified beyond
                 // 1 << 16 will end up becoming truncated during the conversion to a short,
                 // resulting in popping.
+                val scaled: Float = sample * volume
                 sample =
-                    (sample * volume)
+                    (if (volume > 1f) softClip(scaled) else scaled)
                         .toInt()
                         .coerceAtLeast(Short.MIN_VALUE.toInt())
                         .coerceAtMost(Short.MAX_VALUE.toInt())
@@ -209,6 +218,14 @@ constructor(
 
         inputBuffer.position(limit)
         buffer.flip()
+    }
+
+    // Boosted peaks get rounded off, clipping them flat crackles
+    private fun softClip(value: Float): Float {
+        val level: Float = abs(value)
+        if (level <= KNEE) return value
+        val room: Float = Short.MAX_VALUE - KNEE
+        return (KNEE + room * tanh((level - KNEE) / room)).withSign(value)
     }
 
     override fun onReset() {
@@ -235,6 +252,10 @@ constructor(
     private fun ByteBuffer.putLeShort(short: Short) {
         put(short.toByte())
         put(short.toInt().shr(8).toByte())
+    }
+
+    private companion object {
+        const val KNEE = 26000f
     }
 
     private data class GainConfig(

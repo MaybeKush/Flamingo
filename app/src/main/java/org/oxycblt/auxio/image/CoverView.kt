@@ -116,7 +116,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private val indicatorMatrixSrc = RectF()
     private val indicatorMatrixDst = RectF()
 
-    private val squareishShapeAppearance: ShapeAppearanceModel
+    private var squareishShapeAppearance: ShapeAppearanceModel
     private val circularShapeAppearance: ShapeAppearanceModel
     private var currentShapeAppearance: ShapeAppearanceModel
     private var __errorImage: Image? = null
@@ -194,6 +194,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             } else {
                 null
             }
+    }
+
+    // For the player cover, which fills its box with its own corners
+    fun fillWithCorners(radius: Float) {
+        image.scaleType = ImageView.ScaleType.CENTER_CROP
+        squareishShapeAppearance = ShapeAppearanceModel.builder().setAllCornerSizes(radius).build()
+        updateShapeAppearance(squareishShapeAppearance)
     }
 
     override fun onFinishInflate() {
@@ -279,7 +286,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         CoverOverrides.listen(__onCoverChanged)
         invalidateRootAlpha()
         invalidatePlaybackIndicatorAlpha(playbackIndicator ?: return)
-        invalidateSelectionIndicatorAlpha(selectionBadge ?: return)
+        // Straight to its state, two springs for every row coming on screen adds up
+        val badge: ImageView = selectionBadge ?: return
+        fadeAnimators?.forEach { it.cancel() }
+        badge.alpha = if (isActivated) 1f else 0f
+        badge.scaleX = if (isActivated) 1f else 0.9f
+        badge.scaleY = badge.scaleX
     }
 
     override fun onDetachedFromWindow() {

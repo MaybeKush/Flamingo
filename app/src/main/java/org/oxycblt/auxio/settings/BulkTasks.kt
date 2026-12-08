@@ -31,10 +31,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.lyrics.LyricsBusyException
 import org.oxycblt.auxio.playback.lyrics.LyricsIndex
 import org.oxycblt.auxio.playback.lyrics.LyricsRepository
+import org.oxycblt.auxio.playback.normalize.LoudnessRepository
+import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.waveform.WaveformRepository
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -48,6 +52,8 @@ constructor(
     private val lyricsRepository: LyricsRepository,
     private val lyricsIndex: LyricsIndex,
     private val waveformRepository: WaveformRepository,
+    private val loudnessRepository: LoudnessRepository,
+    private val playbackManager: PlaybackStateManager,
 ) {
     enum class State {
         RUNNING,
@@ -63,12 +69,22 @@ constructor(
     private val __scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
+    private var __loudnessJob: Job? = null
+    private var __writeJob: Job? = null
+    // The waveform and loudness jobs take turns, both decode whole songs
+    private val __decoding = Mutex()
 
     private val _lyrics = MutableStateFlow<Progress?>(null)
     val lyrics: StateFlow<Progress?> = _lyrics
 
     private val _waveforms = MutableStateFlow<Progress?>(null)
     val waveforms: StateFlow<Progress?> = _waveforms
+
+    private val _loudness = MutableStateFlow<Progress?>(null)
+    val loudness: StateFlow<Progress?> = _loudness
+
+    private val _writing = MutableStateFlow<Progress?>(null)
+    val writing: StateFlow<Progress?> = _writing
 
     /** Looks online for every song without lyrics. False if the library isn't loaded yet. */
     fun findLyrics(): Boolean {
@@ -131,7 +147,9 @@ constructor(
             var index = 0
             while (index < songs.size) {
                 ensureActive()
-                val result: Boolean? = waveformRepository.cacheInBackground(songs[index])
+                val result: Boolean? = __decoding.withLock {
+                    waveformRepository.cacheInBackground(songs[index])
+                }
                 // The song on screen needed the decoder, try this one again shortly
                 if (result == null) {
                     delay(INTERRUPTED_MS)
@@ -147,6 +165,65 @@ constructor(
         }
         return true
     }
+
+    /** Measures every song that has no volume yet, pausing just stops it. */
+    fun normalizeAll(): Boolean {
+        if (__loudnessJob?.isActive == true) return true
+        val library: List<Song> = musicRepository.library?.songs?.toList() ?: return false
+        _loudness.value = Progress(State.RUNNING, 0, 0, 0)
+        __loudnessJob = __scope.launch {
+            val songs: List<Song> = library.filter(loudnessRepository::needsAnalysis)
+            _loudness.update {
+                if (it?.state == State.RUNNING) it.copy(total = songs.size) else it
+            }
+            var made = 0
+            for ((index, song) in songs.withIndex()) {
+                ensureActive()
+                if (__decoding.withLock { loudnessRepository.analyze(song) }) made++
+                ensureActive()
+                report(_loudness, index + 1, made)
+                delay(WAVEFORM_GAP_MS)
+            }
+            _loudness.value = Progress(State.DONE, songs.size, songs.size, made)
+        }
+        return true
+    }
+
+    /** Writes every measured volume into its song file. */
+    fun writeVolumes(): Boolean {
+        if (__writeJob?.isActive == true) return true
+        val library: List<Song> = musicRepository.library?.songs?.toList() ?: return false
+        _writing.value = Progress(State.RUNNING, 0, 0, 0)
+        __writeJob = __scope.launch {
+            val songs: List<Song> = library.filter(loudnessRepository::isNormalized)
+            _writing.update {
+                if (it?.state == State.RUNNING) it.copy(total = songs.size) else it
+            }
+            var made = 0
+            try {
+                for ((index, song) in songs.withIndex()) {
+                    ensureActive()
+                    if (!inPlayer(song) && loudnessRepository.write(song)) made++
+                    ensureActive()
+                    report(_writing, index + 1, made)
+                }
+                _writing.value = Progress(State.DONE, songs.size, songs.size, made)
+            } finally {
+                // One reload at the end picks up all the new tags
+                if (made > 0) musicRepository.requestIndex(true)
+            }
+        }
+        return true
+    }
+
+    // Playing now or buffered next, rewriting it under the player would glitch
+    private fun inPlayer(song: Song): Boolean =
+        playbackManager.currentSong?.uid == song.uid ||
+            playbackManager.queue.getOrNull(playbackManager.index + 1)?.uid == song.uid
+
+    fun pauseNormalize() = cancel(__loudnessJob, _loudness)
+
+    fun pauseWrite() = cancel(__writeJob, _writing)
 
     fun cancelLyrics() = cancel(__lyricsJob, _lyrics)
 

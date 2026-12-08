@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The one button shape. The Material names below (and in xml/) are overrides of its own -->
+    <style name="ShapeAppearance.Flamingo.Button" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearance.M3.Comp.Button.Small.Container.Shape.Round" parent="ShapeAppearance.Flamingo.Button" tools:override="true" />
+    <style name="ShapeAppearance.M3.Comp.IconButton.Small.Container.Shape.Round" parent="ShapeAppearance.Flamingo.Button" tools:override="true" />
+    <style name="ShapeAppearance.M3.Comp.ButtonGroup.Connected.Small.Container.Shape" parent="ShapeAppearance.Flamingo.Button" tools:override="true" />
+</resources>

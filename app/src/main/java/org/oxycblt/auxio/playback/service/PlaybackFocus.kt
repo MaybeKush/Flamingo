@@ -35,6 +35,7 @@ class PlaybackFocus(
     context: Context,
     private val player: Player,
     private val playbackSettings: PlaybackSettings,
+    private val fader: PlaybackFader,
 ) : Player.Listener, AudioManager.OnAudioFocusChangeListener {
     private val audioManager: AudioManager = requireNotNull(context.getSystemService())
     private val request: AudioFocusRequestCompat =
@@ -70,14 +71,13 @@ class PlaybackFocus(
         __resumeOnGain = false
         val result: Int = AudioManagerCompat.requestAudioFocus(audioManager, request)
         // Refused during calls
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) player.volume = 1f
-        else player.pause()
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) fader.duck = 1f else player.pause()
     }
 
     override fun onAudioFocusChange(focusChange: Int) {
         when (focusChange) {
             AudioManager.AUDIOFOCUS_GAIN -> {
-                player.volume = 1f
+                fader.duck = 1f
                 if (__resumeOnGain) player.play()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
@@ -86,13 +86,13 @@ class PlaybackFocus(
                 AudioManagerCompat.abandonAudioFocusRequest(audioManager, request)
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (!player.playWhenReady) return
+                if (!player.playWhenReady || fader.pausing) return
                 __resumeOnGain = true
                 player.pause()
             }
             // Notifications and navigation voices
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
-                if (playbackSettings.duckForOthers) player.volume = DUCKED_VOLUME
+                if (playbackSettings.duckForOthers) fader.duck = DUCKED_VOLUME
         }
     }
 

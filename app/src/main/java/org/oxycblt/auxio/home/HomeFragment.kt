@@ -60,6 +60,7 @@ import org.oxycblt.auxio.search.ListSearch
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
 import org.oxycblt.auxio.util.showToast
@@ -135,6 +136,11 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 homeModel::searchList,
             )
         collectImmediately(homeModel.listQuery, ::updateListSearch)
+        collectImmediately(homeModel.place, homeModel.folders, ::updateHeading)
+        binding.homeHeadingBack.setOnClickListener {
+            listModel.dropSelection()
+            if (playlistsOnly) homeModel.requestLibrary() else homeModel.showCategory(null)
+        }
 
         // No top bar anymore, so the pages have to clear the status bar themselves
         binding.homeContent.setOnApplyWindowInsetsListener { view, insets ->
@@ -239,13 +245,43 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     }
 
     private fun updateListSearch(query: String?) {
+        requireBinding().homeSearch.root.isVisible = query != null
+        updateTopBars()
+        __search?.show(query)
+    }
+
+    private fun updateHeading(place: HomePlace, folders: List<Folder>) {
+        val binding = requireBinding()
+        // The overview is the library itself, it gets none
+        val title: String? =
+            when {
+                playlistsOnly -> getString(R.string.lbl_playlists)
+                place.folder != null ->
+                    folders
+                        .find { it.key == place.folder }
+                        ?.let { it.path.name ?: it.path.volume.resolveName(requireContext()) }
+                        ?: getString(R.string.lbl_folders)
+                else -> place.category?.let { getString(it.titleRes) }
+            }
+        binding.homeHeading.isVisible = title != null
+        binding.homeHeadingTitle.text = title
+        updateTopBars()
+    }
+
+    // Heading, then the search bar, then the list
+    private fun updateTopBars() {
         val binding = requireBinding()
         val bar: View = binding.homeSearch.root
-        bar.isVisible = query != null
+        val heading: Int =
+            if (binding.homeHeading.isVisible) binding.homeHeading.layoutParams.height else 0
+        val search: Int = if (bar.isVisible) bar.layoutParams.height else 0
+        bar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = heading }
         binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = if (query != null) bar.layoutParams.height else 0
+            topMargin = heading + search
         }
-        __search?.show(query)
+        binding.homeIndexingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = heading + requireContext().getDimenPixels(R.dimen.spacing_medium)
+        }
     }
 
     private fun pageTabs(): List<MusicType> =

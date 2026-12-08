@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overrides Material's, so pressed and selected buttons keep their shape -->
+<selector xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="PrivateResource">
+    <item app:shapeAppearance="@style/ShapeAppearance.Flamingo.Button" />
+</selector>

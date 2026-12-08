@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.playback.lyrics
 
 import android.content.Context
+import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
 import android.widget.ArrayAdapter
@@ -29,12 +30,14 @@ import android.widget.ListView
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Locale
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.Song
 
-/** The dialogs behind the lyrics buttons: find (pick from online results) and edit. */
+/** The dialogs behind the lyrics buttons: find (pick from online results), edit and offset. */
 class LyricsActions(
     private val context: Context,
     private val repository: LyricsRepository,
@@ -81,6 +84,56 @@ class LyricsActions(
         }
     }
 
+    fun offset(song: Song, onChanged: (Long) -> Unit) {
+        val current: Long = repository.offsetMs(song)
+        val input =
+            EditText(context).apply {
+                inputType =
+                    InputType.TYPE_CLASS_NUMBER or
+                        InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                        InputType.TYPE_NUMBER_FLAG_SIGNED
+                // Two decimals at most
+                filters =
+                    arrayOf(
+                        InputFilter { source, start, end, dest, from, to ->
+                            val result: String =
+                                dest.substring(0, from) +
+                                    source.substring(start, end) +
+                                    dest.substring(to)
+                            if (OFFSET_INPUT.matches(result)) null else ""
+                        },
+                    )
+                hint = "0.00"
+                if (current != 0L) setText("%.2f".format(Locale.US, current / 1000.0))
+                selectAll()
+            }
+        val box = FrameLayout(context)
+        box.setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
+        box.addView(input, FrameLayout.LayoutParams(-1, -2))
+        fun store(offset: Long) {
+            repository.setOffsetMs(song, offset)
+            onChanged(offset)
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.lbl_lyrics_offset)
+            .setMessage(R.string.lng_lyrics_offset)
+            .setView(box)
+            .setPositiveButton(R.string.lbl_lyrics_save) { _, _ ->
+                val seconds: Double =
+                    input.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
+                // No further than the song is long
+                store(
+                    ((seconds * 100).roundToLong() * 10).coerceIn(
+                        -song.durationMs,
+                        song.durationMs,
+                    ),
+                )
+            }
+            .setNeutralButton(R.string.lbl_reset) { _, _ -> store(0) }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
+    }
+
     fun find(song: Song, onChanged: () -> Unit) {
         val title =
             EditText(context).apply {
@@ -111,7 +164,7 @@ class LyricsActions(
         column.addView(list, LinearLayout.LayoutParams(-1, (280 * dp).toInt()))
         val dialog =
             MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.lbl_lyrics_find)
+                .setTitle(R.string.lbl_lyrics_manual)
                 .setView(column)
                 .setNegativeButton(R.string.lbl_cancel, null)
                 .create()
@@ -136,6 +189,8 @@ class LyricsActions(
                 results.getOrNull(position) ?: return@setOnItemClickListener
             scope.launch {
                 repository.save(song, picked.raw ?: "")
+                // Timed differently, the old offset doesn't fit
+                repository.setOffsetMs(song, 0)
                 dialog.dismiss()
                 onChanged()
             }
@@ -150,5 +205,9 @@ class LyricsActions(
         val length: String =
             "%d:%02d".format(candidate.durationSec / 60, candidate.durationSec % 60)
         return "${candidate.title} - ${candidate.artist}\n$length  ${context.getString(kind)}"
+    }
+
+    private companion object {
+        val OFFSET_INPUT = Regex("""-?\d*([.,]\d{0,2})?""")
     }
 }

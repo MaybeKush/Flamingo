@@ -32,6 +32,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.playback.scrobble.ScrobbleDialog
+import org.oxycblt.auxio.playback.scrobble.ScrobbleService
+import org.oxycblt.auxio.playback.scrobble.Scrobbler
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.ui.AuxioToolbar
 import org.oxycblt.auxio.util.collectImmediately
@@ -47,6 +50,7 @@ import timber.log.Timber as L
 class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
     private val musicModel: MusicViewModel by activityViewModels()
     @Inject lateinit var bulkTasks: BulkTasks
+    @Inject lateinit var scrobbler: Scrobbler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +65,13 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
         super.onViewCreated(view, savedInstanceState)
         // It's a tab, nothing to go back to
         view.findViewById<AuxioToolbar>(R.id.preferences_toolbar).hideNavigation()
+        childFragmentManager.setFragmentResultListener(
+            ScrobbleDialog.CHANGED,
+            viewLifecycleOwner,
+        ) { _, _ ->
+            showAccounts()
+        }
+        showAccounts()
         collectImmediately(bulkTasks.lyrics) {
             showProgress(
                 R.string.set_key_bulk_lyrics,
@@ -95,8 +106,14 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
                 openOuter(R.id.personalize_preferences_fragment)
             getString(R.string.set_key_music) -> openOuter(R.id.music_preferences_fragment)
             getString(R.string.set_key_audio) -> openOuter(R.id.audio_preferences_fragment)
+            getString(R.string.set_key_scrobble_lastfm) -> openScrobble(ScrobbleService.LASTFM)
+            getString(R.string.set_key_scrobble_librefm) -> openScrobble(ScrobbleService.LIBREFM)
+            getString(R.string.set_key_scrobble_listenbrainz) ->
+                openScrobble(ScrobbleService.LISTENBRAINZ)
             getString(R.string.set_key_reindex) -> musicModel.refresh()
             getString(R.string.set_key_rescan) -> musicModel.rescan()
+            getString(R.string.set_key_normalize) ->
+                NormalizeDialog().show(childFragmentManager, null)
             getString(R.string.set_key_bulk_lyrics) -> startBulk(bulkTasks.findLyrics())
             getString(R.string.set_key_bulk_lyrics_cancel) -> bulkTasks.cancelLyrics()
             getString(R.string.set_key_bulk_waveforms) -> startBulk(bulkTasks.makeWaveforms())
@@ -105,6 +122,28 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
         }
 
         return true
+    }
+
+    private fun openScrobble(service: ScrobbleService) {
+        ScrobbleDialog.of(service).show(childFragmentManager, "scrobble")
+    }
+
+    private fun showAccounts() {
+        val keys =
+            mapOf(
+                ScrobbleService.LASTFM to R.string.set_key_scrobble_lastfm,
+                ScrobbleService.LIBREFM to R.string.set_key_scrobble_librefm,
+                ScrobbleService.LISTENBRAINZ to R.string.set_key_scrobble_listenbrainz,
+            )
+        for ((service, key) in keys) {
+            val user: String? = scrobbler.user(service)
+            findPreference<Preference>(getString(key))?.summary =
+                when {
+                    user == null -> getString(R.string.set_scrobble_off)
+                    scrobbler.needsLogin(service) -> getString(R.string.set_scrobble_expired)
+                    else -> getString(R.string.fmt_scrobble_user, user)
+                }
+        }
     }
 
     private fun startBulk(started: Boolean) {

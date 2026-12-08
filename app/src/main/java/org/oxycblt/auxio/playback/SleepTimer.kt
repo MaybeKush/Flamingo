@@ -60,8 +60,12 @@ class SleepTimer @Inject constructor(private val playbackManager: PlaybackStateM
                     stop()
                     return
                 }
+                val progression = playbackManager.progression
+                // In real time, which speed stretches or squeezes
                 val songLeft: Long =
-                    song.durationMs - playbackManager.progression.calculateElapsedPositionMs()
+                    ((song.durationMs - progression.calculateElapsedPositionMs()) /
+                            progression.speed)
+                        .toLong()
                 // Stops a hair early so the next one never starts
                 if (playbackManager.index != last || songLeft <= END_MARGIN_MS) {
                     stop()

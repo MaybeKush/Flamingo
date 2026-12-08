@@ -64,6 +64,36 @@
             android:layout_height="match_parent"
             tools:layout="@layout/fragment_home_list" />
 
+        <LinearLayout
+            android:id="@+id/home_heading"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/spacing_tiny"
+            android:paddingEnd="@dimen/spacing_medium"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/home_heading_back"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/lbl_back_to_library"
+                android:src="@drawable/ic_library_up_24" />
+
+            <TextView
+                android:id="@+id/home_heading_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/spacing_tiny"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+        </LinearLayout>
+
         <include
             android:id="@+id/home_search"
             layout="@layout/view_list_search"

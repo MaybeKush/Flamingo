@@ -30,6 +30,25 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintVertical_bias="0.4" />
 
+        <View
+            android:id="@+id/playback_fade_top"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <View
+            android:id="@+id/playback_fade_bottom"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@+id/playback_pager"
+            app:layout_constraintDimensionRatio="5:2"
+            app:layout_constraintEnd_toEndOf="@+id/playback_pager"
+            app:layout_constraintStart_toStartOf="@+id/playback_pager" />
+
         <LinearLayout
             android:id="@+id/playback_cover_start"
             android:layout_width="wrap_content"
@@ -68,6 +87,20 @@
                 android:layout_marginHorizontal="2dp"
                 app:icon="@drawable/ic_more_vert_24" />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/playback_normalized"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_margin="8dp"
+            android:background="@drawable/ui_cover_stat_bg"
+            android:contentDescription="@string/lbl_normalized"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_normalized_24"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@+id/playback_pager"
+            app:layout_constraintTop_toTopOf="@+id/playback_pager" />
 
         <TextView
             android:id="@+id/playback_song"
@@ -130,6 +163,17 @@
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_sleep_timer"
                 app:icon="@drawable/ic_timer_24"
+                android:checkable="true" />
+
+            <!-- Stands in for whichever button the speed setting picks -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/playback_speed"
+                style="@style/Widget.Flamingo.PlayerButton"
+                android:layout_width="68dp"
+                android:layout_height="36dp"
+                android:layout_marginHorizontal="2dp"
+                android:contentDescription="@string/lbl_speed"
+                app:icon="@drawable/ic_speed_24"
                 android:checkable="true" />
         </LinearLayout>
 
@@ -247,6 +291,7 @@
             app:layout_constraintStart_toStartOf="parent" />
 
         <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
+            android:id="@+id/playback_transport"
             android:layout_width="0dp"
             android:layout_height="0dp"
             app:layout_constraintBottom_toBottomOf="@+id/playback_seek_bar"

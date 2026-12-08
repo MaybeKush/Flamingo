@@ -73,6 +73,10 @@ object IntegerTable {
     const val REPEAT_MODE_ALL = 0xA101
     /** RepeatMode.TRACK */
     const val REPEAT_MODE_TRACK = 0xA102
+    /** RepeatMode.STOP_ONE */
+    const val REPEAT_MODE_STOP_ONE = 0xA135
+    /** RepeatMode.STOP_NEXT */
+    const val REPEAT_MODE_STOP_NEXT = 0xA136
     //    /** PlaybackMode.IN_GENRE (No longer used but still reserved) */
     //    const val PLAYBACK_MODE_IN_GENRE = 0xA103
     //    /** PlaybackMode.IN_ARTIST (No longer used but still reserved) */

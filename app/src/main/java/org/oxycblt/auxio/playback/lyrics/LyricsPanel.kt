@@ -26,16 +26,20 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.musikr.Song
 
 /**
@@ -52,6 +56,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     var onOpenChanged: (Boolean) -> Unit = {}
     var onFind: () -> Unit = {}
     var onEdit: () -> Unit = {}
+    var onOffset: () -> Unit = {}
     /** Open the browser search, the flag is whether "romanized" gets added. */
     var onBrowser: (Boolean) -> Unit = {}
     var isOpen = false
@@ -69,6 +74,15 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     private val romanizeButton: ImageButton
     private val emptyActions: View
     private val browserRomanized: CheckBox
+    private val searchTool: View
+    private val offsetTool: View
+    private val searchBar: View
+    private val searchText: EditText
+    private val searchCount: TextView
+    private val __imm = context.getSystemServiceCompat(InputMethodManager::class)
+    val isSearching: Boolean
+        get() = searchBar.visibility == VISIBLE
+
     private val prefs = context.getSharedPreferences("flamingo_lyrics", Context.MODE_PRIVATE)
     private val dp = resources.displayMetrics.density
     private val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
@@ -95,6 +109,24 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         romanizeButton = findViewById(R.id.lyrics_tool_romanize)
         emptyActions = findViewById(R.id.lyrics_empty_actions)
         browserRomanized = findViewById(R.id.lyrics_browser_romanized)
+        searchTool = findViewById(R.id.lyrics_tool_search)
+        offsetTool = findViewById(R.id.lyrics_tool_offset)
+        searchBar = findViewById(R.id.lyrics_search_bar)
+        searchText = findViewById(R.id.lyrics_search_text)
+        searchCount = findViewById(R.id.lyrics_search_count)
+        searchTool.setOnClickListener { startSearch() }
+        offsetTool.setOnClickListener { onOffset() }
+        searchText.doAfterTextChanged {
+            lyricsView.search(it?.toString().orEmpty())
+            searchCount.text = lyricsView.matchLabel
+        }
+        searchText.setOnEditorActionListener { _, _, _ ->
+            moveMatch(1)
+            true
+        }
+        findViewById<View>(R.id.lyrics_search_previous).setOnClickListener { moveMatch(-1) }
+        findViewById<View>(R.id.lyrics_search_next).setOnClickListener { moveMatch(1) }
+        findViewById<View>(R.id.lyrics_search_close).setOnClickListener { endSearch() }
         findViewById<View>(R.id.lyrics_tool_find).setOnClickListener { onFind() }
         findViewById<View>(R.id.lyrics_tool_edit).setOnClickListener { onEdit() }
         findViewById<View>(R.id.lyrics_tool_browser).setOnClickListener {
@@ -138,6 +170,8 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         LayoutArea.LYRICS.arrange(
             context,
             mapOf(
+                "search" to searchTool,
+                "offset" to offsetTool,
                 "find" to findViewById<View>(R.id.lyrics_tool_find),
                 "romanize" to romanizeButton,
                 "edit" to findViewById<View>(R.id.lyrics_tool_edit),
@@ -145,6 +179,38 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
             ),
             findViewById<ViewGroup>(R.id.lyrics_tools),
         )
+    }
+
+    fun setLyrics(lyrics: Lyrics?, offsetMs: Long = 0) {
+        endSearch()
+        lyricsView.setLyrics(lyrics)
+        lyricsView.offsetMs = offsetMs
+        setUsable(searchTool, lyrics != null)
+        setUsable(offsetTool, lyrics?.synced == true)
+    }
+
+    private fun setUsable(button: View, usable: Boolean) {
+        button.isEnabled = usable
+        button.alpha = if (usable) 1f else 0.35f
+    }
+
+    private fun startSearch() {
+        searchBar.visibility = VISIBLE
+        searchText.requestFocus()
+        __imm.showSoftInput(searchText, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    fun endSearch() {
+        if (!isSearching) return
+        __imm.hideSoftInputFromWindow(windowToken, 0)
+        searchText.text = null
+        searchText.clearFocus()
+        searchBar.visibility = GONE
+    }
+
+    private fun moveMatch(step: Int) {
+        lyricsView.moveMatch(step)
+        searchCount.text = lyricsView.matchLabel
     }
 
     fun setSong(song: Song, name: String, artist: String) {
@@ -197,6 +263,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
 
     private fun animateTo(target: Float) {
         __anim?.cancel()
+        if (target < 1f) endSearch()
         val wasOpen: Boolean = isOpen
         isOpen = target >= 1f
         if (progress == 0f && target >= 1f) lyricsView.snapToCurrent()

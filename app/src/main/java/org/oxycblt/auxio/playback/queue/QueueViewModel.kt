@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.QueueChange
+import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.MusicParent
@@ -82,7 +83,7 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         added.value = playbackManager.addedMarks
         // Queue changed trivially due to item mo -> Diff queue, stay at current index.
         L.d("Updating queue display")
-        _queueInstructions.put(change.instructions)
+        instruct(change.instructions)
         _queue.value = queue
         if (change.type != QueueChange.Type.MAPPING) {
             // Index changed, make sure it remains updated without actually scrolling to it.
@@ -95,7 +96,7 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         // Queue changed completely -> Replace queue, update index
         L.d("Queue changed completely, replacing queue and position")
         added.value = playbackManager.addedMarks
-        _queueInstructions.put(UpdateInstructions.Replace(0))
+        instruct(UpdateInstructions.Replace(0))
         scrollTo.put(index)
         _queue.value = queue
         this.index.value = index
@@ -110,10 +111,23 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         // Entirely new queue -> Replace queue, update index
         L.d("New playback, replacing queue and position")
         added.value = playbackManager.addedMarks
-        _queueInstructions.put(UpdateInstructions.Replace(0))
+        instruct(UpdateInstructions.Replace(0))
         scrollTo.put(index)
         _queue.value = queue
         this.index.value = index
+    }
+
+    // Edits can pile up before the list catches up, then neither one describes the change
+    private fun instruct(next: UpdateInstructions) {
+        val waiting: UpdateInstructions? = _queueInstructions.flow.value
+        _queueInstructions.put(
+            when {
+                waiting == null -> next
+                waiting is UpdateInstructions.Replace || next is UpdateInstructions.Replace ->
+                    UpdateInstructions.Replace(0)
+                else -> UpdateInstructions.Diff
+            },
+        )
     }
 
     override fun onCleared() {
@@ -134,21 +148,23 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         playbackManager.goto(adapterIndex)
     }
 
-    fun setStopMarker(gap: Int) = playbackManager.setStopMarker(gap)
+    fun setStopMarker(gap: Int) {
+        // 1 and 1+ would put it straight back, so removing it turns them off
+        if (gap < 0 && playbackManager.repeatMode.stops) playbackManager.repeatMode(RepeatMode.NONE)
+        playbackManager.setStopMarker(gap)
+    }
 
     /**
-     * Remove a queue item at the given index.
+     * Remove the queue items at the given positions.
      *
-     * @param adapterIndex The index of the queue item to play. Does nothing if the index is out of
-     *   range.
+     * @return What [restore] needs to undo it, null if it can't be.
      */
-    fun removeQueueDataItem(adapterIndex: Int) {
-        if (adapterIndex !in queue.value.indices) {
-            return
-        }
-        L.d("Removing item $adapterIndex in queue")
-        playbackManager.removeQueueItem(adapterIndex)
+    fun removeItems(positions: Set<Int>): PlaybackStateManager.Removal? {
+        L.d("Removing ${positions.size} queue items")
+        return playbackManager.removeQueueItems(positions)
     }
+
+    fun restore(removal: PlaybackStateManager.Removal) = playbackManager.restoreQueueItems(removal)
 
     /**
      * Move a queue item from one index to another index.

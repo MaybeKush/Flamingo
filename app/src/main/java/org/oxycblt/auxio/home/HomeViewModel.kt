@@ -255,6 +255,14 @@ constructor(
         playlistsRequest.put(Unit)
     }
 
+    /** Asks to switch over to the Home page's overview. */
+    val libraryRequest: Event<Unit>
+        field = MutableEvent<Unit>()
+
+    fun requestLibrary() {
+        libraryRequest.put(Unit)
+    }
+
     private val _actionRequest = MutableStateFlow(0)
 
     val actionRequest: StateFlow<Int> = _actionRequest

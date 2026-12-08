@@ -371,6 +371,8 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         setIconResource(R.drawable.ic_skip_next_24)
                         contentDescription = getString(R.string.desc_skip_next)
                         setOnClickListener { playbackModel.next() }
+                        setOnLongClickListener(null)
+                        isLongClickable = false
                         isChecked = false
                         tag = actionMode
                     }
@@ -382,6 +384,14 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     if (tag != actionMode) {
                         contentDescription = getString(R.string.desc_change_repeat)
                         setOnClickListener { playbackModel.toggleRepeatMode() }
+                        setOnLongClickListener {
+                            requireContext()
+                                .showRepeatModes(
+                                    playbackModel.repeatMode.value,
+                                    playbackModel::setRepeatMode,
+                                )
+                            true
+                        }
                         tag = actionMode
                     }
                     setIconResource(repeatMode.icon)
@@ -395,6 +405,8 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         setIconResource(R.drawable.sel_shuffle_state_24)
                         contentDescription = getString(R.string.desc_shuffle)
                         setOnClickListener { playbackModel.toggleShuffled() }
+                        setOnLongClickListener(null)
+                        isLongClickable = false
                         tag = actionMode
                     }
                     isChecked = isShuffled

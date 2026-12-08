@@ -31,6 +31,7 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.edgeToEdgeCover
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -44,6 +45,7 @@ import org.oxycblt.auxio.util.systemBarInsetsCompat
 class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: AttributeSet?) :
     BaseBottomSheetBehavior<V>(context, attributeSet) {
     private var barHeight = 0
+    private var __statusTop = 0
     private var barSpacing = context.getDimenPixels(R.dimen.spacing_small)
 
     init {
@@ -59,7 +61,7 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
         // This ensures the sheet uses the correct offset during configuration changes like
         // split-screen resize, where layout happens before insets are re-applied.
         val effectiveBarHeight = if (barHeight > 0) barHeight else getIdealBarHeight(child.context)
-        expandedOffset = effectiveBarHeight + barSpacing
+        expandedOffset = effectiveBarHeight + barSpacing + __statusTop
         return super.onLayoutChild(parent, child, layoutDirection)
     }
 
@@ -107,7 +109,8 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
         // measured yet (can occur when window insets are applied before onDependentViewChanged).
         val bars = insets.systemBarInsetsCompat
         val effectiveBarHeight = if (barHeight > 0) barHeight else getIdealBarHeight(child.context)
-        expandedOffset = effectiveBarHeight + barSpacing
+        __statusTop = if (uiSettings.edgeToEdgeCover(child.resources)) bars.top else 0
+        expandedOffset = effectiveBarHeight + barSpacing + __statusTop
         return insets.replaceSystemBarInsetsCompat(
             bars.left,
             bars.top,

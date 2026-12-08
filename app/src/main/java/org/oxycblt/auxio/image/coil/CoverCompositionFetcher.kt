@@ -53,11 +53,14 @@ abstract class CoverCompositionFetcher(
     private val size: Size,
 ) : Fetcher {
     final override suspend fun fetch(): FetchResult? {
+        ScrollGate.await()
+        val squareSize =
+            min(size.width.pxOrElse { 512 }, size.height.pxOrElse { 512 }).coerceAtLeast(1)
         val bitmaps =
             data.covers.covers
                 .asFlow()
                 .mapNotNull { cover -> cover.open() }
-                .mapNotNull { stream -> BitmapFactory.decodeStream(stream).also { stream.close() } }
+                .mapNotNull { stream -> decodeSmall(stream.use { it.readBytes() }, squareSize) }
                 .take(4)
                 .toList()
         if (bitmaps.size < 4) {
@@ -69,8 +72,6 @@ abstract class CoverCompositionFetcher(
             )
         }
 
-        val squareSize =
-            min(size.width.pxOrElse { 512 }, size.height.pxOrElse { 512 }).coerceAtLeast(1)
         val random = Random(data.seed)
         for (i in 0..10) {
             // cycle random a few times
@@ -85,6 +86,17 @@ abstract class CoverCompositionFetcher(
             isSampled = true,
             dataSource = DataSource.DISK,
         )
+    }
+
+    // No point decoding full covers to draw a thumbnail
+    private fun decodeSmall(bytes: ByteArray, target: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        var sample = 1
+        while (min(options.outWidth, options.outHeight) / (sample * 2) >= target) sample *= 2
+        options.inSampleSize = sample
+        options.inJustDecodeBounds = false
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 
     /**

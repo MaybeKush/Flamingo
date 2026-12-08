@@ -26,6 +26,25 @@
         app:summary="@string/set_audio_desc"
         app:title="@string/set_audio" />
 
+    <PreferenceCategory app:title="@string/set_scrobbling">
+
+        <Preference
+            app:key="@string/set_key_scrobble_lastfm"
+            app:persistent="false"
+            app:title="Last.fm" />
+
+        <Preference
+            app:key="@string/set_key_scrobble_librefm"
+            app:persistent="false"
+            app:title="Libre.fm" />
+
+        <Preference
+            app:key="@string/set_key_scrobble_listenbrainz"
+            app:persistent="false"
+            app:title="ListenBrainz" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/set_library">
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
@@ -46,6 +65,12 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/set_bulk">
+
+        <Preference
+            app:key="@string/set_key_normalize"
+            app:persistent="false"
+            app:summary="@string/set_normalize_desc"
+            app:title="@string/set_normalize" />
 
         <Preference
             app:key="@string/set_key_bulk_lyrics"

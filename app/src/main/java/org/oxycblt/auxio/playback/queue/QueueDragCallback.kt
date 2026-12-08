@@ -35,6 +35,7 @@ class QueueDragCallback(
     private val queueModel: QueueViewModel,
     private val group: () -> QueueGroupDrag?,
     private val onReleased: () -> Unit,
+    private val onRemove: (Int) -> Unit,
 ) : MaterialDragCallback() {
     override fun onMove(
         recyclerView: RecyclerView,
@@ -75,6 +76,6 @@ class QueueDragCallback(
     }
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        queueModel.removeQueueDataItem(viewHolder.bindingAdapterPosition)
+        onRemove(viewHolder.bindingAdapterPosition)
     }
 }

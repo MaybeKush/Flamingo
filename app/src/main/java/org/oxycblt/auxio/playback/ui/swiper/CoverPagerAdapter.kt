@@ -51,6 +51,10 @@ class CoverPagerAdapter(private val listener: StepperOverlay.Listener) :
  */
 class CoverViewHolder private constructor(private val binding: ItemCoverBinding) :
     RecyclerView.ViewHolder(binding.root) {
+    init {
+        binding.cover.fillWithCorners(binding.root.coverCorner)
+    }
+
     /**
      * Bind new data to this instance.
      *

@@ -84,16 +84,6 @@
     <color name="flamingo_button_dim">#B3232325</color>
     <color name="flamingo_pill">#D9161618</color>
 
-    <style name="ShapeAppearanceOverlay.Flamingo.PlayerRect" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">12dp</item>
-    </style>
-
-    <style name="ShapeAppearanceOverlay.Flamingo.PlayerRound" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">50%</item>
-    </style>
-
     <!-- Poweramp-like dark rounded rectangle buttons for the player -->
     <style name="Widget.Flamingo.SelectionButton" parent="">
         <item name="android:layout_width">0dp</item>
@@ -124,12 +114,9 @@
         <item name="iconGravity">textStart</item>
         <item name="backgroundTint">@color/flamingo_button</item>
         <item name="iconTint">@color/sel_player_icon</item>
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Flamingo.PlayerRect</item>
     </style>
 
-    <style name="Widget.Flamingo.PlayerButton.Round">
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Flamingo.PlayerRound</item>
-    </style>
+    <style name="Widget.Flamingo.PlayerButton.Round" />
 
     <style name="Widget.Flamingo.PlayerButton.Round.Dim">
         <item name="backgroundTint">@color/flamingo_button_dim</item>

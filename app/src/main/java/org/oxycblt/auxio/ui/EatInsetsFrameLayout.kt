@@ -209,8 +209,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                     if (abs(dy) > slop * 2 && abs(dy) > abs(dx)) __tracking = false
                     else if (abs(dx) > slop * 2 && abs(dx) > abs(dy) * 2) {
                         parent?.requestDisallowInterceptTouchEvent(true)
+                        // A page still loading would be kept as a black picture
+                        val loading: Boolean = __cover != null
                         dropCover()
-                        snapshot()
+                        if (!loading) snapshot()
                         __dragging = true
                         __startX = ev.x
                     }
@@ -262,13 +264,16 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         __coverAlpha = 255
         slide(0f)
         pages?.open(page)
-        postDelayed(__fadeCover, 320)
+        postDelayed(__fadeCover, 150)
     }
 
     private fun drawPage(canvas: Canvas, page: Int, left: Float, alpha: Int) {
+        val shot: Bitmap? = snapshots[page]
+        // Only where the picture isn't, both at half alpha would dim the page mid fade
+        val top: Float = shot?.height?.toFloat() ?: 0f
         fillPaint.alpha = alpha
-        canvas.drawRect(left, 0f, left + width, height.toFloat(), fillPaint)
-        val shot: Bitmap = snapshots[page] ?: return
+        canvas.drawRect(left, top, left + width, height.toFloat(), fillPaint)
+        if (shot == null) return
         snapshotPaint.alpha = alpha
         canvas.drawBitmap(shot, left, 0f, snapshotPaint)
     }

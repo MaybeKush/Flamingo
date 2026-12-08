@@ -153,7 +153,8 @@ private constructor(
     private fun pauseFromHeadsetPlug() {
         if (playbackManager.currentSong != null) {
             L.d("Device disconnected, pausing")
-            playbackManager.playing(false)
+            // Fading would leak out of the speaker
+            playbackManager.playing(false, fade = false)
         }
     }
 

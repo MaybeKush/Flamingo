@@ -29,6 +29,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
+import coil3.transition.CrossfadeDrawable
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.Music
 
@@ -81,13 +82,19 @@ class Ghost(val view: View, private val from: Spot, private val to: Spot) {
     private fun mix(a: Float, b: Float, fraction: Float) = a + (b - a) * fraction
 }
 
+// Freshly loaded covers stay wrapped in Coil's crossfade, which can't be copied itself
+fun copyPicture(drawable: Drawable?): Drawable? {
+    val picture: Drawable? = if (drawable is CrossfadeDrawable) drawable.end else drawable
+    return picture?.constantState?.newDrawable()?.mutate()
+}
+
 /** Null when there's no picture that can be copied, like on a placeholder. */
 fun coverGhost(source: View): ImageView? {
     val image: ImageView =
         (source as? ImageView)
             ?: ((source as? ViewGroup)?.getChildAt(0) as? ImageView)
             ?: return null
-    val copy: Drawable = image.drawable?.constantState?.newDrawable()?.mutate() ?: return null
+    val copy: Drawable = copyPicture(image.drawable) ?: return null
     return ImageView(source.context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageDrawable(copy)

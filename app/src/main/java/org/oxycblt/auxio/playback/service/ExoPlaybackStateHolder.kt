@@ -54,6 +54,8 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.eq.EqualizerAudioProcessor
 import org.oxycblt.auxio.playback.persist.PersistenceRepository
 import org.oxycblt.auxio.playback.replaygain.ReplayGainAudioProcessor
+import org.oxycblt.auxio.playback.scrobble.ScrobbleTracker
+import org.oxycblt.auxio.playback.scrobble.Scrobbler
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateHolder
@@ -81,6 +83,7 @@ class ExoPlaybackStateHolder(
     private val musicRepository: MusicRepository,
     private val imageSettings: ImageSettings,
     private val statsRepository: StatsRepository,
+    scrobbler: Scrobbler,
 ) :
     PlaybackStateHolder,
     Player.Listener,
@@ -92,7 +95,9 @@ class ExoPlaybackStateHolder(
     private val restoreScope = CoroutineScope(Dispatchers.IO + saveJob)
     private var currentSaveJob: Job? = null
     private var openAudioEffectSession = false
-    private val focus = PlaybackFocus(context, player, playbackSettings)
+    private val fader = PlaybackFader(player, playbackSettings)
+    private val focus = PlaybackFocus(context, player, playbackSettings, fader)
+    private val tracker = ScrobbleTracker(context, player, scrobbler) { it.song }
 
     var sessionOngoing = false
         private set
@@ -101,10 +106,13 @@ class ExoPlaybackStateHolder(
         playbackManager.registerStateHolder(this)
         musicRepository.addUpdateListener(this)
         player.addListener(this)
+        fader.attach()
+        tracker.attach()
         focus.attach()
         replayGainProcessor.attach()
         playbackSettings.registerListener(this)
         imageSettings.registerListener(this)
+        onSpeedChanged()
     }
 
     fun release() {
@@ -113,6 +121,8 @@ class ExoPlaybackStateHolder(
         musicRepository.removeUpdateListener(this)
         player.removeListener(this)
         focus.release()
+        fader.release()
+        tracker.release()
         replayGainProcessor.release()
         imageSettings.unregisterListener(this)
         playbackSettings.unregisterListener(this)
@@ -127,17 +137,19 @@ class ExoPlaybackStateHolder(
             val mediaItem = player.currentMediaItem ?: return Progression.nil()
             val duration = mediaItem.mediaMetadata.extras?.getLong("durationMs") ?: Long.MAX_VALUE
             val clampedPosition = player.currentPosition.coerceAtLeast(0).coerceAtMost(duration)
-            return Progression.from(player.playWhenReady, player.isPlaying, clampedPosition)
+            return Progression.from(
+                // Shows as paused as soon as the fade starts
+                player.playWhenReady && !fader.pausing,
+                player.isPlaying,
+                clampedPosition,
+                player.playbackParameters.speed,
+            )
         }
 
+    // The player has fewer modes than we do, so it can't be asked
+    private var __repeatMode = RepeatMode.NONE
     override val repeatMode
-        get() =
-            when (val repeatMode = player.repeatMode) {
-                Player.REPEAT_MODE_OFF -> RepeatMode.NONE
-                Player.REPEAT_MODE_ONE -> RepeatMode.TRACK
-                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-                else -> throw IllegalStateException("Unknown repeat mode: $repeatMode")
-            }
+        get() = __repeatMode
 
     override val audioSessionId: Int
         get() = player.audioSessionId
@@ -231,23 +243,54 @@ class ExoPlaybackStateHolder(
         return true
     }
 
-    override fun playing(playing: Boolean) {
-        if (!playing) focus.forgetResume()
-        player.playWhenReady = playing
+    override fun playing(playing: Boolean, fade: Boolean) {
+        if (playing) {
+            if (fader.pausing) keepPlaying() else player.playWhenReady = true
+            return
+        }
+        focus.forgetResume()
+        if (fade && playbackSettings.fadePause && player.isPlaying) {
+            if (fader.pausing) return
+            fader.fadeOut {
+                focus.forgetResume()
+                player.playWhenReady = false
+            }
+            playbackManager.ack(this, StateAck.ProgressionChanged)
+        } else {
+            fader.cancel()
+            player.playWhenReady = false
+        }
+    }
+
+    // Calls off a pause that's still fading out
+    private fun keepPlaying() {
+        if (!fader.pausing) return
+        fader.resume()
+        playbackManager.ack(this, StateAck.ProgressionChanged)
+    }
+
+    private fun fadeSkip() {
+        if (playbackSettings.fadeSkip) fader.fadeIn()
     }
 
     override fun seekTo(positionMs: Long) {
+        val audible: Boolean = player.playWhenReady && !fader.pausing
         player.seekTo(positionMs)
+        if (audible && playbackSettings.fadeSeek) fader.fadeIn()
         deferSave()
         // Ack handled w/ExoPlayer events
     }
 
     override fun repeatMode(repeatMode: RepeatMode) {
+        __repeatMode = repeatMode
         player.repeatMode =
             when (repeatMode) {
                 RepeatMode.NONE -> Player.REPEAT_MODE_OFF
-                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
                 RepeatMode.TRACK -> Player.REPEAT_MODE_ONE
+                // 1 and 1+ pause before looping, this just stops the queue from "ending"
+                RepeatMode.ALL,
+                RepeatMode.STOP_ONE,
+                RepeatMode.STOP_NEXT -> Player.REPEAT_MODE_ALL
             }
         updatePauseOnRepeat()
         playbackManager.ack(this, StateAck.RepeatModeChanged)
@@ -255,6 +298,7 @@ class ExoPlaybackStateHolder(
     }
 
     override fun newPlayback(command: PlaybackCommand) {
+        keepPlaying()
         parent = command.parent
         player.shuffleModeEnabled = command.shuffled
         player.setMediaItems(command.queue.map { it.buildMediaItem(command.parent) })
@@ -269,6 +313,7 @@ class ExoPlaybackStateHolder(
         player.seekTo(target, C.TIME_UNSET)
         player.prepare()
         player.play()
+        fadeSkip()
         playbackManager.ack(this, StateAck.NewPlayback)
         deferSave()
     }
@@ -286,6 +331,7 @@ class ExoPlaybackStateHolder(
     }
 
     override fun next() {
+        keepPlaying()
         // Replicate the old pseudo-circular queue behavior when no repeat option is implemented.
         // Basically, you can't skip back and wrap around the queue, but you can skip forward and
         // wrap around the queue, albeit playback will be paused.
@@ -299,11 +345,13 @@ class ExoPlaybackStateHolder(
         }
         // Skipping always starts playback, pause isn't carried over
         player.play()
+        fadeSkip()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }
 
     override fun prev() {
+        keepPlaying()
         if (playbackSettings.rewindWithPrev) {
             player.seekToPrevious()
         } else if (player.hasPreviousMediaItem()) {
@@ -312,6 +360,7 @@ class ExoPlaybackStateHolder(
             player.seekTo(0)
         }
         player.play()
+        fadeSkip()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }
@@ -323,8 +372,10 @@ class ExoPlaybackStateHolder(
         }
 
         val trueIndex = indices[index]
+        keepPlaying()
         player.seekTo(trueIndex, C.TIME_UNSET) // Handles remaining custom logic
         player.play()
+        fadeSkip()
         playbackManager.ack(this, StateAck.IndexMoved)
         deferSave()
     }
@@ -450,7 +501,7 @@ class ExoPlaybackStateHolder(
     override fun endSession() {
         // This session has ended, so we need to reset this flag for when the next
         // session starts.
-        playbackManager.playing(false)
+        playbackManager.playing(false, fade = false)
         save {
             // User could feasibly start playing again if they were fast enough, so
             // we need to avoid stopping the foreground state if that's the case.
@@ -477,7 +528,7 @@ class ExoPlaybackStateHolder(
                 __stopGate &&
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
         )
-            playbackManager.stopMarkerReached()
+            stoppedAtMarker()
 
         if (player.playWhenReady) {
             // Mark that we have started playing so that the notification can now be posted.
@@ -496,6 +547,26 @@ class ExoPlaybackStateHolder(
             broadcastAudioEffectAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
             openAudioEffectSession = false
         }
+    }
+
+    private fun stoppedAtMarker() {
+        if (!__repeatMode.stops) {
+            playbackManager.stopMarkerReached()
+            return
+        }
+        // Rewinding the same item isn't seen as a finished play, so count it here
+        if (__repeatMode == RepeatMode.STOP_ONE || player.mediaItemCount == 1)
+            player.currentMediaItem?.song?.let { statsRepository.recordPlay(it.statsKey()) }
+        if (__repeatMode == RepeatMode.STOP_ONE) {
+            player.seekTo(0)
+        } else {
+            player.seekToNextMediaItem()
+            playbackManager.ack(this, StateAck.IndexMoved)
+        }
+        // The player arms this once per item, a rewind needs it set again
+        player.pauseAtEndOfMediaItems = false
+        updatePauseOnRepeat()
+        deferSave()
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -545,11 +616,16 @@ class ExoPlaybackStateHolder(
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
                 Player.EVENT_IS_PLAYING_CHANGED,
                 Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
             )
         ) {
             L.d("Player state changed, must synchronize state")
             playbackManager.ack(this, StateAck.ProgressionChanged)
         }
+    }
+
+    override fun onSpeedChanged() {
+        player.setPlaybackSpeed(playbackSettings.speed)
     }
 
     override fun onPlayerError(error: PlaybackException) {
@@ -592,8 +668,7 @@ class ExoPlaybackStateHolder(
 
     private fun updatePauseOnRepeat() {
         player.pauseAtEndOfMediaItems =
-            __stopGate ||
-                (player.repeatMode == Player.REPEAT_MODE_ONE && playbackSettings.pauseOnRepeat)
+            __stopGate || (__repeatMode == RepeatMode.TRACK && playbackSettings.pauseOnRepeat)
     }
 
     private fun save(cb: () -> Unit) {
@@ -690,6 +765,7 @@ class ExoPlaybackStateHolder(
         private val musicRepository: MusicRepository,
         private val imageSettings: ImageSettings,
         private val statsRepository: StatsRepository,
+        private val scrobbler: Scrobbler,
     ) {
         fun create(): ExoPlaybackStateHolder {
             val audioSink =
@@ -738,6 +814,7 @@ class ExoPlaybackStateHolder(
                 musicRepository,
                 imageSettings,
                 statsRepository,
+                scrobbler,
             )
         }
     }

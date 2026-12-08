@@ -479,6 +479,8 @@ class WidgetProvider : AppWidgetProvider() {
                 RepeatMode.NONE -> R.drawable.ic_repeat_off_24
                 RepeatMode.ALL -> R.drawable.ic_repeat_on_24
                 RepeatMode.TRACK -> R.drawable.ic_repeat_one_24
+                RepeatMode.STOP_ONE -> R.drawable.ic_stop_one_24
+                RepeatMode.STOP_NEXT -> R.drawable.ic_stop_next_24
             }
         setImageViewResource(R.id.widget_repeat, repeatRes)
 
