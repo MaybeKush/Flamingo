@@ -121,6 +121,13 @@ interface PlaybackStateHolder {
     fun move(from: Int, to: Int, ack: StateAck.Move)
 
     /**
+     * Trade places between pairs of queue items, in the given order.
+     *
+     * @param ack The [StateAck] holding the pairs, returned to [PlaybackStateManager].
+     */
+    fun swap(ack: StateAck.Swap)
+
+    /**
      * Remove a song from the queue.
      *
      * @param at The index of the song to remove.
@@ -190,6 +197,9 @@ sealed interface StateAck {
 
     /** @see PlaybackStateHolder.move */
     data class Move(val from: Int, val to: Int) : StateAck
+
+    /** @see PlaybackStateHolder.swap */
+    data class Swap(val pairs: List<Pair<Int, Int>>) : StateAck
 
     /** @see PlaybackStateHolder.remove */
     data class Remove(val index: Int) : StateAck

@@ -18,9 +18,11 @@
  
 package org.oxycblt.auxio.search
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +41,7 @@ import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.lyrics.LyricsIndex
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.musikr.Library
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -57,6 +60,7 @@ constructor(
     private val searchSettings: SearchSettings,
     private val playbackSettings: PlaybackSettings,
     private val lyricsIndex: LyricsIndex,
+    @ApplicationContext private val context: Context,
 ) : ViewModel(), MusicRepository.UpdateListener {
     private var lastQuery: String? = null
     private var currentSearchJob: Job? = null
@@ -113,77 +117,45 @@ constructor(
     }
 
     private suspend fun searchImpl(library: Library, query: String): List<Item> {
-        val filters = searchSettings.filters
+        // Hidden types and options are turned off entirely
+        val enabled: Set<MusicType> =
+            LayoutArea.SEARCH_TYPES.shown(context).mapTo(mutableSetOf()) {
+                MusicType.valueOf(it.uppercase())
+            }
+        val filters: Set<MusicType> = searchSettings.filters.intersect(enabled).ifEmpty { enabled }
+        val options: List<String> = LayoutArea.SEARCH_OPTIONS.shown(context)
 
         val items =
-            if (!filters.isEmpty()) {
-                SearchEngine.Items(
-                    songs = if (MusicType.SONGS in filters) library.songs else null,
-                    albums = if (MusicType.ALBUMS in filters) library.albums else null,
-                    artists = if (MusicType.ARTISTS in filters) library.artists else null,
-                    genres = if (MusicType.GENRES in filters) library.genres else null,
-                    playlists = if (MusicType.PLAYLISTS in filters) library.playlists else null,
-                )
-            } else {
-                SearchEngine.Items(
-                    songs = library.songs,
-                    albums = library.albums,
-                    artists = library.artists,
-                    genres = library.genres,
-                    playlists = library.playlists,
-                )
-            }
+            SearchEngine.Items(
+                songs = if (MusicType.SONGS in filters) library.songs else null,
+                albums = if (MusicType.ALBUMS in filters) library.albums else null,
+                artists = if (MusicType.ARTISTS in filters) library.artists else null,
+                genres = if (MusicType.GENRES in filters) library.genres else null,
+                playlists = if (MusicType.PLAYLISTS in filters) library.playlists else null,
+            )
 
-        val lyrics: Boolean = searchSettings.lyrics
+        val lyrics: Boolean = searchSettings.lyrics && "lyrics" in options
         if (lyrics) lyricsIndex.start(library.songs)
-        val results = searchEngine.search(items, query, searchSettings.fuzzy, lyrics)
+        val fuzzy: Boolean = searchSettings.fuzzy && "fuzzy" in options
+        val results = searchEngine.search(items, query, fuzzy, lyrics)
 
         return buildList {
-            results.artists?.let {
-                L.d("Adding ${it.size} artists to search results")
-                val header = BasicHeader(R.string.lbl_artists)
+            for (key in LayoutArea.SEARCH_RESULTS.shown(context)) {
+                val section: Pair<Int, List<Item>?> =
+                    when (key) {
+                        "artists" ->
+                            R.string.lbl_artists to results.artists?.let { SORT.artists(it) }
+                        "albums" -> R.string.lbl_albums to results.albums?.let { SORT.albums(it) }
+                        "playlists" ->
+                            R.string.lbl_playlists to results.playlists?.let { SORT.playlists(it) }
+                        "genres" -> R.string.lbl_genres to results.genres?.let { SORT.genres(it) }
+                        else -> R.string.lbl_songs to results.songs?.let { SORT.songs(it) }
+                    }
+                val found: List<Item> = section.second ?: continue
+                val header = BasicHeader(section.first)
+                if (isNotEmpty()) add(PlainDivider(header))
                 add(header)
-                addAll(SORT.artists(it))
-            }
-            results.albums?.let {
-                L.d("Adding ${it.size} albums to search results")
-                val header = BasicHeader(R.string.lbl_albums)
-                if (isNotEmpty()) {
-                    add(PlainDivider(header))
-                }
-
-                add(header)
-                addAll(SORT.albums(it))
-            }
-            results.playlists?.let {
-                L.d("Adding ${it.size} playlists to search results")
-                val header = BasicHeader(R.string.lbl_playlists)
-                if (isNotEmpty()) {
-                    add(PlainDivider(header))
-                }
-
-                add(header)
-                addAll(SORT.playlists(it))
-            }
-            results.genres?.let {
-                L.d("Adding ${it.size} genres to search results")
-                val header = BasicHeader(R.string.lbl_genres)
-                if (isNotEmpty()) {
-                    add(PlainDivider(header))
-                }
-
-                add(header)
-                addAll(SORT.genres(it))
-            }
-            results.songs?.let {
-                L.d("Adding ${it.size} songs to search results")
-                val header = BasicHeader(R.string.lbl_songs)
-                if (isNotEmpty()) {
-                    add(PlainDivider(header))
-                }
-
-                add(header)
-                addAll(SORT.songs(it))
+                addAll(found)
             }
         }
     }

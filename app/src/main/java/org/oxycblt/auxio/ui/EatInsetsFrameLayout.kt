@@ -18,18 +18,39 @@
  
 package org.oxycblt.auxio.ui
 
+import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
+import android.util.SparseArray
 import android.view.MotionEvent
+import android.view.PixelCopy
+import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import android.view.Window
 import android.view.WindowInsets
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.annotation.AttrRes
+import androidx.core.animation.doOnEnd
+import androidx.core.view.children
+import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
+import kotlin.math.min
 
 /**
  * A [FrameLayout] that works around the pre-Android 10 behavior of propagating mutated insets to
  * sibling views. Wrap this around views that to isolate mutated window insets.
+ *
+ * Given [pages], it also lets the user drag sideways between them.
  *
  * @author Alexander Capehart (OxygenCobalt)
  */
@@ -37,48 +58,227 @@ class EatInsetsFrameLayout
 @JvmOverloads
 constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr: Int = 0) :
     FrameLayout(context, attrs, defStyleAttr) {
-    /** Called with 1 for a swipe to the left and -1 for a swipe to the right, null disables it. */
-    var onPageSwipe: ((Int) -> Unit)? = null
+    interface Pages {
+        val current: Int
+
+        /** The page after (1) or before (-1) the current one, if there is one. */
+        fun neighbour(direction: Int): Int?
+
+        fun open(page: Int)
+
+        /** Where the bars over the bottom of the page start, in window coordinates. */
+        fun coveredFrom(): Int
+    }
+
+    /** What a sideways swipe moves between, null disables it. */
+    var pages: Pages? = null
     private val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
+    private val flingSpeed: Int = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 6
+    // What each page looked like when it was last left
+    private val snapshots = SparseArray<Bitmap>()
+    private val fillPaint =
+        Paint().apply {
+            color =
+                MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurface,
+                    0xFF000000.toInt(),
+                )
+        }
+    private val snapshotPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var __downX = 0f
     private var __downY = 0f
     private var __tracking = false
+    private var __dragging = false
+    private var __startX = 0f
+    private var __offset = 0f
+    private var __cover: Int? = null
+    private var __coverAlpha = 255
+    private var __anim: ValueAnimator? = null
+    private var __velocity: VelocityTracker? = null
+    private val __fadeCover = Runnable {
+        __anim =
+            ValueAnimator.ofInt(255, 0).apply {
+                duration = 120
+                addUpdateListener {
+                    __coverAlpha = it.animatedValue as Int
+                    invalidate()
+                }
+                doOnEnd { dropCover() }
+                start()
+            }
+    }
 
     init {
         clipToPadding = false
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        val callback: (Int) -> Unit = onPageSwipe ?: return false
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                __downX = ev.x
-                __downY = ev.y
-                __tracking = true
-            }
-            // Pinching is for zoom
-            MotionEvent.ACTION_POINTER_DOWN -> __tracking = false
-            MotionEvent.ACTION_MOVE ->
-                if (__tracking) {
-                    val dx: Float = ev.x - __downX
-                    val dy: Float = ev.y - __downY
-                    if (abs(dx) > slop * 4 && abs(dx) > abs(dy) * 2) {
-                        __tracking = false
-                        callback(if (dx < 0) 1 else -1)
-                        return true
-                    }
-                }
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> __tracking = false
-        }
-        return false
+        if (pages == null) return false
+        track(ev)
+        return __dragging
     }
 
-    // Swallow the rest of a swipe we took over
-    override fun onTouchEvent(event: MotionEvent): Boolean = onPageSwipe != null
+    // Also gets the whole swipe when nothing under the finger wanted it, like on an empty page
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (pages == null) return false
+        track(event)
+        return true
+    }
+
+    /** Keeps a picture of the current page, to show the next time it's dragged back in. */
+    fun snapshot() {
+        val pages: Pages = pages ?: return
+        if (Build.VERSION.SDK_INT < 26 || __cover != null || __offset != 0f || width == 0) return
+        val window: Window = window() ?: return
+        val at = IntArray(2)
+        getLocationInWindow(at)
+        val bottom: Int = min(at[1] + height, pages.coveredFrom())
+        // Mostly covered by the player, not worth keeping
+        if (bottom - at[1] < height / 2) return
+        val page: Int = pages.current
+        val shot: Bitmap = Bitmap.createBitmap(width, bottom - at[1], Bitmap.Config.RGB_565)
+        // Reads the screen itself, drawing the views by hand would choke on the covers
+        runCatching {
+            PixelCopy.request(
+                window,
+                Rect(at[0], at[1], at[0] + width, bottom),
+                shot,
+                {},
+                Handler(Looper.getMainLooper()),
+            )
+        }
+            .onSuccess { snapshots.put(page, shot) }
+    }
+
+    /** Takes down the picture that covers for a page while it loads. */
+    fun dropCover() {
+        removeCallbacks(__fadeCover)
+        __cover = null
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val cover: Int? = __cover
+        if (cover != null) {
+            drawPage(canvas, cover, 0f, __coverAlpha)
+            return
+        }
+        if (__offset == 0f) return
+        val side: Int = if (__offset < 0) 1 else -1
+        val next: Int = pages?.neighbour(side) ?: return
+        drawPage(canvas, next, __offset + side * width, 255)
+    }
+
+    override fun onDetachedFromWindow() {
+        __anim?.removeAllListeners()
+        __anim?.cancel()
+        dropCover()
+        super.onDetachedFromWindow()
+    }
 
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         super.dispatchApplyWindowInsets(insets)
         return insets
+    }
+
+    private fun track(ev: MotionEvent) {
+        __velocity?.addMovement(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // Finish off the last swipe if it's still sliding, end() on a done one would rerun
+                // it
+                __anim?.takeIf { it.isStarted }?.end()
+                __velocity?.recycle()
+                __velocity = VelocityTracker.obtain().apply { addMovement(ev) }
+                __downX = ev.x
+                __downY = ev.y
+                __tracking = true
+                __dragging = false
+            }
+            // Pinching is for zoom
+            MotionEvent.ACTION_POINTER_DOWN -> if (!__dragging) __tracking = false
+            MotionEvent.ACTION_MOVE ->
+                if (__dragging) {
+                    drag(ev.x - __startX)
+                } else if (__tracking) {
+                    val dx: Float = ev.x - __downX
+                    val dy: Float = ev.y - __downY
+                    // Mostly up and down belongs to the list
+                    if (abs(dy) > slop * 2 && abs(dy) > abs(dx)) __tracking = false
+                    else if (abs(dx) > slop * 2 && abs(dx) > abs(dy) * 2) {
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        dropCover()
+                        snapshot()
+                        __dragging = true
+                        __startX = ev.x
+                    }
+                }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                if (__dragging) settle(ev.actionMasked == MotionEvent.ACTION_UP)
+                __tracking = false
+                __dragging = false
+            }
+        }
+    }
+
+    private fun drag(dx: Float) {
+        val side: Int = if (dx < 0) 1 else -1
+        // Nothing that way, so it only gives a little
+        slide(if (pages?.neighbour(side) == null) dx * 0.2f else dx)
+    }
+
+    private fun slide(offset: Float) {
+        __offset = offset
+        for (child in children) child.translationX = offset
+        invalidate()
+    }
+
+    private fun settle(released: Boolean) {
+        __velocity?.computeCurrentVelocity(1000)
+        val speed: Float = __velocity?.xVelocity ?: 0f
+        val side: Int = if (__offset < 0) 1 else -1
+        val next: Int? = pages?.neighbour(side)
+        val flung: Boolean = abs(speed) > flingSpeed
+        val onward: Boolean = (speed < 0) == (__offset < 0)
+        // Flicked that way, or dragged far enough and not flicked back
+        val far: Boolean = abs(__offset) > width * 0.35f
+        val go: Boolean = released && next != null && __offset != 0f && (if (flung) onward else far)
+        __anim =
+            ValueAnimator.ofFloat(__offset, if (go) -side * width.toFloat() else 0f).apply {
+                duration = 220
+                interpolator = DecelerateInterpolator(1.5f)
+                addUpdateListener { slide(it.animatedValue as Float) }
+                doOnEnd { if (go && next != null) arrive(next) }
+                start()
+            }
+    }
+
+    // The real page takes a moment to show up, its picture covers until then
+    private fun arrive(page: Int) {
+        __cover = page
+        __coverAlpha = 255
+        slide(0f)
+        pages?.open(page)
+        postDelayed(__fadeCover, 320)
+    }
+
+    private fun drawPage(canvas: Canvas, page: Int, left: Float, alpha: Int) {
+        fillPaint.alpha = alpha
+        canvas.drawRect(left, 0f, left + width, height.toFloat(), fillPaint)
+        val shot: Bitmap = snapshots[page] ?: return
+        snapshotPaint.alpha = alpha
+        canvas.drawBitmap(shot, left, 0f, snapshotPaint)
+    }
+
+    private fun window(): Window? {
+        var current: Context = context
+        while (current is ContextWrapper) {
+            if (current is Activity) return current.window
+            current = current.baseContext
+        }
+        return null
     }
 }

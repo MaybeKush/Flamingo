@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.detail.list
 
+import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.TooltipCompat
@@ -58,6 +59,12 @@ abstract class DetailListAdapter(
             field = value
             notifyDataSetChanged()
         }
+
+    // Plays and stars only show from the stats zoom up
+    @SuppressLint("NotifyDataSetChanged")
+    fun refreshStats() {
+        if (!ListZoom.isGrid(zoom)) notifyDataSetChanged()
+    }
 
     override fun getItemViewType(position: Int) =
         when (getItem(position)) {

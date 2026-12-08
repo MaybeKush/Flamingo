@@ -24,6 +24,7 @@ import android.graphics.drawable.LayerDrawable
 import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -31,10 +32,10 @@ import org.oxycblt.auxio.databinding.ItemEditableSongBinding
 import org.oxycblt.auxio.list.EditClickListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.adapter.PlayingIndicatorAdapter
+import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
+import org.oxycblt.auxio.list.recycler.SongRow
 import org.oxycblt.auxio.list.recycler.SongViewHolder
-import org.oxycblt.auxio.music.artistLine
-import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.inflater
@@ -59,6 +60,14 @@ class QueueAdapter(
     private var selection: Set<Int> = setOf()
     private var added: List<Boolean> = listOf()
 
+    var zoom: Int = ListZoom.QUEUE_DEFAULT
+        @SuppressLint("NotifyDataSetChanged")
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
+        }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         QueueSongViewHolder.from(parent)
 
@@ -71,7 +80,7 @@ class QueueAdapter(
         payload: List<Any>,
     ) {
         if (payload.isEmpty()) {
-            viewHolder.bind(getItem(position), listener, onLongClick)
+            viewHolder.bind(getItem(position), listener, onLongClick, zoom)
         }
 
         viewHolder.setSelected(position in selection, added.getOrElse(position) { false })
@@ -126,6 +135,12 @@ class QueueAdapter(
         }
     }
 
+    // Every row size but grid shows play counts
+    @SuppressLint("NotifyDataSetChanged")
+    fun refreshStats() {
+        if (!ListZoom.isGrid(zoom)) notifyDataSetChanged()
+    }
+
     fun setAdded(marks: List<Boolean>) {
         added = marks
         notifyItemRangeChanged(0, itemCount, PAYLOAD_UPDATE_POSITION)
@@ -169,15 +184,18 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
      * represent a past item. True if former, false if latter.
      */
     var isFuture: Boolean
-        get() = binding.songAlbumCover.isEnabled
+        get() = binding.interactBody.songAlbumCover.isEnabled
         set(value) {
-            binding.songAlbumCover.isEnabled = value
-            binding.songName.isEnabled = value
-            binding.songInfo.isEnabled = value
+            binding.interactBody.songAlbumCover.isEnabled = value
+            binding.interactBody.songName.isEnabled = value
+            binding.interactBody.songInfo.isEnabled = value
         }
+
+    private val row = SongRow(binding.interactBody, editable = true)
 
     init {
         binding.body.background = LayerDrawable(arrayOf(roundableBackground, liftableBackground))
+        binding.interactBody.songDragHandle.isVisible = true
     }
 
     /**
@@ -187,15 +205,18 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
      * @param listener A [EditClickListListener] to bind interactions to.
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun bind(song: Song, listener: EditClickListListener<Song>, onLongClick: (Int) -> Unit) {
-        listener.bind(song, this, body, binding.songDragHandle)
+    fun bind(
+        song: Song,
+        listener: EditClickListListener<Song>,
+        onLongClick: (Int) -> Unit,
+        zoom: Int,
+    ) {
+        listener.bind(song, this, body, binding.interactBody.songDragHandle)
         body.setOnLongClickListener {
             onLongClick(bindingAdapterPosition)
             true
         }
-        binding.songAlbumCover.bind(song)
-        binding.songName.text = song.name.resolve(binding.context)
-        binding.songInfo.text = song.artistLine(binding.context)
+        row.bind(song, zoom)
         // Not swiping this ViewHolder if it's being re-bound, ensure that the background is
         // not visible. See QueueDragCallback for why this is done.
         binding.background.isInvisible = true
@@ -223,8 +244,8 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
-        binding.interactBody.isSelected = isActive
-        binding.songAlbumCover.setPlaying(isPlaying)
+        binding.interactBody.root.isSelected = isActive
+        binding.interactBody.songAlbumCover.setPlaying(isPlaying)
     }
 
     companion object {

@@ -26,6 +26,8 @@ class ListZoom {
         const val DEFAULT = 2
         const val LIBRARY_DEFAULT = 3
         const val DETAILED_FROM = 3
+        const val STATS_FROM = 2
+        const val QUEUE_DEFAULT = 1
         const val GRID_FROM = 5
 
         private val COVER_DP = intArrayOf(28, 40, 56, 80, 108, 0, 0, 0)
@@ -46,6 +48,9 @@ class ListZoom {
         fun isGrid(level: Int) = clamp(level) >= GRID_FROM
 
         fun isDetailed(level: Int) = clamp(level) in DETAILED_FROM until GRID_FROM
+
+        // Duration, plays and stars line, smaller rows put the first two on the right
+        fun showStats(level: Int) = clamp(level) in STATS_FROM until GRID_FROM
 
         // Smallest level only shows the title
         fun showInfo(level: Int) = clamp(level) != MIN

@@ -21,6 +21,7 @@ package org.oxycblt.auxio.settings.categories
 import androidx.navigation.fragment.findNavController
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.settings.BasePreferenceFragment
+import org.oxycblt.auxio.settings.ui.LayoutEditor
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.util.navigateSafe
 import timber.log.Timber as L
@@ -36,5 +37,7 @@ class PersonalizePreferenceFragment : BasePreferenceFragment(R.xml.preferences_p
             L.d("Navigating to home tab dialog")
             findNavController().navigateSafe(PersonalizePreferenceFragmentDirections.tabSettings())
         }
+        if (preference.key == getString(R.string.set_key_layout))
+            LayoutEditor(requireContext()).show()
     }
 }

@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.search
 
+import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.list.BasicHeader
@@ -54,6 +55,12 @@ class SearchAdapter(private val listener: SelectableListListener<Music>) :
             field = value
             notifyDataSetChanged()
         }
+
+    // Plays and stars only show from the stats zoom up
+    @SuppressLint("NotifyDataSetChanged")
+    fun refreshStats() {
+        if (!ListZoom.isGrid(zoom)) notifyDataSetChanged()
+    }
 
     override fun getItemViewType(position: Int) =
         when (getItem(position)) {

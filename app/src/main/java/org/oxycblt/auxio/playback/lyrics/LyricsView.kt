@@ -22,17 +22,16 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.icu.text.Transliterator
-import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.color.MaterialColors
@@ -55,6 +54,8 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
         runCatching { Transliterator.getInstance("Any-Latin; Latin-ASCII") }.getOrNull()
     }
     private val romanCache = HashMap<String, String>()
+    private var __japanese = false
+    private var __loadingReader = false
     /** Show the lines written in latin letters. */
     var romanized = false
         set(value) {
@@ -65,6 +66,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
 
     private var current = -1
     private var __userScrolling = false
+    private var __glide: ValueAnimator? = null
     private val __resumeAutoScroll = Runnable {
         __userScrolling = false
         scrollToCurrent(true)
@@ -81,6 +83,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                         __userScrolling = true
+                        __glide?.cancel()
                         removeCallbacks(__resumeAutoScroll)
                     } else if (newState == RecyclerView.SCROLL_STATE_IDLE && __userScrolling) {
                         // Give them a moment to read before pulling back to the current line
@@ -105,6 +108,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        __glide?.cancel()
         removeCallbacks(__resumeAutoScroll)
     }
 
@@ -119,8 +123,10 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     fun setLyrics(lyrics: Lyrics?) {
         this.lyrics = lyrics
         romanCache.clear()
+        __japanese = JapaneseReader.isJapanese(lyrics?.lines?.map { it.text }.orEmpty())
         current = -1
         __userScrolling = false
+        __glide?.cancel()
         removeCallbacks(__resumeAutoScroll)
         adapter.notifyDataSetChanged()
         list.scrollToPosition(0)
@@ -133,10 +139,9 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     fun snapToCurrent() {
         if (current < 0) return
         list.post {
-            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(
-                current,
-                list.height / 3 - (list.height / 12),
-            )
+            __glide?.cancel()
+            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(current, 0)
+            list.post { list.scrollBy(0, distanceToCurrent()) }
         }
     }
 
@@ -156,23 +161,48 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
 
     private fun scrollToCurrent(smooth: Boolean) {
         if (current < 0) return
+        __glide?.cancel()
         val manager = list.layoutManager as LinearLayoutManager
         if (!smooth) {
-            manager.scrollToPositionWithOffset(current, list.height / 3 - (list.height / 12))
+            manager.scrollToPositionWithOffset(current, 0)
+            list.post { list.scrollBy(0, distanceToCurrent()) }
             return
         }
-        val scroller =
-            object : LinearSmoothScroller(context) {
-                override fun calculateDtToFit(vs: Int, ve: Int, bs: Int, be: Int, pref: Int) =
-                    (bs + be) / 2 - (vs + ve) / 2 - height / 12
+        if (manager.findViewByPosition(current) != null) {
+            glide()
+            return
+        }
+        // Bring a far off line close first, so there's only a short way to glide
+        val below: Boolean = current > manager.findLastVisibleItemPosition()
+        manager.scrollToPositionWithOffset(
+            current,
+            if (below) list.height / 3 else -list.height / 4,
+        )
+        list.post { glide() }
+    }
 
-                override fun calculateSpeedPerPixel(m: DisplayMetrics) = 60f / m.densityDpi
+    // The current line sits a third of the way down
+    private fun distanceToCurrent(): Int {
+        val line: View = list.layoutManager?.findViewByPosition(current) ?: return 0
+        return (line.top + line.bottom) / 2 - list.height / 3
+    }
 
-                override fun calculateTimeForDeceleration(dx: Int) =
-                    super.calculateTimeForDeceleration(dx).coerceAtLeast(220)
+    // Lerps there, quick at first and easing in, done within half a second
+    private fun glide() {
+        val distance: Int = distanceToCurrent()
+        var moved = 0
+        __glide?.cancel()
+        __glide =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 450
+                interpolator = DecelerateInterpolator(2f)
+                addUpdateListener {
+                    val next: Int = (distance * (it.animatedValue as Float)).toInt()
+                    list.scrollBy(0, next - moved)
+                    moved = next
+                }
+                start()
             }
-        scroller.targetPosition = current
-        manager.startSmoothScroll(scroller)
     }
 
     private fun style(view: TextView, position: Int, animate: Boolean) {
@@ -221,7 +251,23 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     private fun shown(text: String): String {
         if (!romanized) return text
         val converter: Transliterator = romanizer ?: return text
-        return romanCache.getOrPut(text) { converter.transliterate(text) }
+        // Shows as written until the dictionary is in
+        if (__japanese && !JapaneseReader.isReady) {
+            loadReader()
+            return text
+        }
+        return romanCache.getOrPut(text) {
+            converter.transliterate(if (__japanese) JapaneseReader.toKana(text) else text)
+        }
+    }
+
+    private fun loadReader() {
+        if (__loadingReader) return
+        __loadingReader = true
+        JapaneseReader.load {
+            __loadingReader = false
+            adapter.notifyDataSetChanged()
+        }
     }
 
     private inner class LineAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {

@@ -25,7 +25,7 @@
         android:layout_marginEnd="@dimen/spacing_mid_medium"
         android:textColor="@color/sel_selectable_text_primary"
         app:layout_constraintBottom_toTopOf="@+id/song_info"
-        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintEnd_toStartOf="@+id/song_side"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_chainStyle="packed"
@@ -38,7 +38,7 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_mid_medium"
         app:layout_constraintBottom_toTopOf="@+id/song_extra"
-        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintEnd_toStartOf="@+id/song_side"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toBottomOf="@+id/song_name"
         tools:text="Info" />
@@ -48,14 +48,27 @@
         style="@style/Widget.Auxio.TextView.Item.Secondary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/spacing_mid_medium"
+        android:layout_marginEnd="@dimen/spacing_small"
         android:alpha="0.6"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/song_rating"
+        app:layout_constraintEnd_toStartOf="@+id/song_plays"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toBottomOf="@+id/song_info"
-        tools:text="3:30 | ▶5" />
+        tools:text="3:30" />
+
+    <TextView
+        android:id="@+id/song_plays"
+        style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/spacing_small"
+        android:alpha="0.6"
+        android:visibility="gone"
+        app:layout_constraintBaseline_toBaselineOf="@+id/song_extra"
+        app:layout_constraintEnd_toStartOf="@+id/song_rating"
+        app:layout_goneMarginEnd="@dimen/spacing_mid_medium"
+        tools:text="▶5" />
 
     <TextView
         android:id="@+id/song_rating"
@@ -69,12 +82,40 @@
         app:layout_constraintEnd_toStartOf="@+id/song_menu"
         tools:text="★★★★" />
 
+    <!-- Small rows only, bigger ones have their own line for this -->
+    <TextView
+        android:id="@+id/song_side"
+        style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:alpha="0.6"
+        android:gravity="end"
+        android:maxLines="2"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="3:30" />
+
     <org.oxycblt.auxio.ui.RippleFixMaterialButton
         android:id="@+id/song_menu"
         style="@style/Widget.Auxio.Button.Icon.Small"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:icon="@drawable/ic_more_24"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Queue and playlist rows, sits where the menu is -->
+    <org.oxycblt.auxio.ui.RippleFixMaterialButton
+        android:id="@+id/song_drag_handle"
+        style="@style/Widget.Auxio.Button.Icon.Small"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/desc_song_handle"
+        android:visibility="gone"
+        app:icon="@drawable/ic_handle_24"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />

@@ -27,10 +27,12 @@ import androidx.appcompat.view.menu.MenuBuilder
 import androidx.core.view.children
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMenuBinding
 import org.oxycblt.auxio.list.ClickableListListener
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingBottomSheetDialogFragment
 import org.oxycblt.auxio.util.collectImmediately
 import timber.log.Timber as L
@@ -119,7 +121,8 @@ abstract class MenuDialogFragment<M : Menu> :
         // Since we don't have (and don't want) a dummy view to inflate this menu, just
         // depend on the AndroidX Toolbar internal API and hope for the best.
         @SuppressLint("RestrictedApi") val builder = MenuBuilder(requireContext())
-        SupportMenuInflater(requireContext()).inflate(getMenuRes(casted), builder)
+        val res: Int = getMenuRes(casted)
+        SupportMenuInflater(requireContext()).inflate(res, builder)
 
         // Disable any menu options as specified by the impl
         val disabledIds = getDisabledItemIds(casted)
@@ -128,7 +131,23 @@ abstract class MenuDialogFragment<M : Menu> :
                 it.isEnabled = !disabledIds.contains(it.itemId)
                 it
             }
-        menuAdapter.update(visible, UpdateInstructions.Diff)
+        val area: LayoutArea? =
+            when (res) {
+                R.menu.song -> LayoutArea.SONG_MENU
+                R.menu.album,
+                R.menu.artist_album,
+                R.menu.detail_album -> LayoutArea.ALBUM_MENU
+                R.menu.parent,
+                R.menu.detail_parent -> LayoutArea.PARENT_MENU
+                R.menu.playlist,
+                R.menu.detail_playlist -> LayoutArea.PLAYLIST_MENU
+                R.menu.selection -> LayoutArea.SELECTION_MENU
+                else -> null
+            }
+        val ordered: List<MenuItem> =
+            area?.order(requireContext(), visible) { resources.getResourceEntryName(it.itemId) }
+                ?: visible
+        menuAdapter.update(ordered, UpdateInstructions.Diff)
 
         // Delegate to impl how to show music
         updateMenu(requireBinding(), casted)

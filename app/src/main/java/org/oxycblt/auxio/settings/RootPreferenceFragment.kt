@@ -19,8 +19,10 @@
 package org.oxycblt.auxio.settings
 
 import android.os.Bundle
+import android.view.View
 import androidx.fragment.app.activityViewModels
-import androidx.navigation.fragment.findNavController
+import androidx.navigation.NavController
+import androidx.navigation.findNavController
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.transition.MaterialFadeThrough
@@ -29,7 +31,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
-import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.ui.AuxioToolbar
 import timber.log.Timber as L
 
 /**
@@ -50,12 +52,15 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
         reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
     }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        // It's a tab, nothing to go back to
+        view.findViewById<AuxioToolbar>(R.id.preferences_toolbar).hideNavigation()
+    }
+
     override fun onOpenDialogPreference(preference: WrappedDialogPreference) {
         when (preference.key) {
-            getString(R.string.set_key_music_dirs) -> {
-                findNavController()
-                    .navigateSafe(RootPreferenceFragmentDirections.musicLocationsSettings())
-            }
+            getString(R.string.set_key_music_dirs) -> openOuter(R.id.music_locations_dialog)
         }
     }
 
@@ -64,29 +69,24 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
         // TODO: These seem like good things to put into a side navigation view, if I choose to
         //  do one.
         when (preference.key) {
-            getString(R.string.set_key_ui) -> {
-                L.d("Navigating to UI preferences")
-                findNavController().navigateSafe(RootPreferenceFragmentDirections.uiPreferences())
-            }
-            getString(R.string.set_key_personalize) -> {
-                L.d("Navigating to personalization preferences")
-                findNavController()
-                    .navigateSafe(RootPreferenceFragmentDirections.personalizePreferences())
-            }
-            getString(R.string.set_key_music) -> {
-                L.d("Navigating to music preferences")
-                findNavController()
-                    .navigateSafe(RootPreferenceFragmentDirections.musicPreferences())
-            }
-            getString(R.string.set_key_audio) -> {
-                L.d("Navigating to audio preferences")
-                findNavController().navigateSafe(RootPreferenceFragmentDirections.audioPeferences())
-            }
+            getString(R.string.set_key_ui) -> openOuter(R.id.ui_preferences_fragment)
+            getString(R.string.set_key_personalize) ->
+                openOuter(R.id.personalize_preferences_fragment)
+            getString(R.string.set_key_music) -> openOuter(R.id.music_preferences_fragment)
+            getString(R.string.set_key_audio) -> openOuter(R.id.audio_preferences_fragment)
             getString(R.string.set_key_reindex) -> musicModel.refresh()
             getString(R.string.set_key_rescan) -> musicModel.rescan()
             else -> return super.onPreferenceTreeClick(preference)
         }
 
         return true
+    }
+
+    // These cover the whole app, so they open from the activity's nav rather than the tab's
+    private fun openOuter(destination: Int) {
+        val nav: NavController = requireActivity().findNavController(R.id.nav_host)
+        if (nav.currentDestination?.id != R.id.main_fragment) return
+        L.d("Opening settings screen")
+        nav.navigate(destination)
     }
 }

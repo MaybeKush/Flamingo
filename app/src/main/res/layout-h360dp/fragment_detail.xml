@@ -14,6 +14,16 @@
         android:background="?attr/colorSurface"
         android:transitionGroup="true">
 
+        <!-- Playlist art, behind the header and the first rows -->
+        <ImageView
+            android:id="@+id/detail_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="420dp"
+            android:foreground="@drawable/bg_backdrop_fade"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
         <org.oxycblt.auxio.ui.CoordinatorAppBarLayout
             android:id="@+id/detail_appbar"
             style="@style/Widget.Auxio.AppBarLayout"
@@ -51,6 +61,7 @@
                         tools:ignore="ContentDescription" />
 
                     <View
+                        android:id="@+id/detail_scrim"
                         android:layout_width="0dp"
                         android:layout_height="190dp"
                         android:background="@drawable/bg_header_scrim"
@@ -128,56 +139,68 @@
                         android:textSize="14sp"
                         android:textStyle="bold"
                         app:layout_constrainedWidth="true"
-                        app:layout_constraintBottom_toTopOf="@+id/detail_shuffle_button"
+                        app:layout_constraintBottom_toTopOf="@+id/detail_actions_start"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintHorizontal_bias="0"
                         app:layout_constraintStart_toStartOf="parent"
                         tools:text="Info B" />
 
-                <org.oxycblt.auxio.ui.RippleFixMaterialButton
-                    android:id="@+id/detail_shuffle_button"
-                    style="@style/Widget.Flamingo.PlayerButton"
-                    android:layout_width="56dp"
+                <LinearLayout
+                    android:id="@+id/detail_actions_start"
+                    android:layout_width="wrap_content"
                     android:layout_height="40dp"
-                    android:contentDescription="@string/lbl_shuffle"
-                    app:icon="@drawable/ic_shuffle_on_24"
-                    android:layout_marginStart="12dp"
+                    android:orientation="horizontal"
+                    android:layout_marginStart="9dp"
                     android:layout_marginBottom="12dp"
                     app:layout_constraintBottom_toBottomOf="@+id/detail_cover"
-                    app:layout_constraintStart_toStartOf="parent" />
+                    app:layout_constraintStart_toStartOf="parent">
 
-                <org.oxycblt.auxio.ui.RippleFixMaterialButton
-                    android:id="@+id/detail_play_button"
-                    style="@style/Widget.Flamingo.PlayerButton"
-                    android:layout_width="56dp"
-                    android:layout_height="40dp"
-                    android:contentDescription="@string/lbl_play"
-                    app:icon="@drawable/ic_play_24"
-                    android:layout_marginStart="6dp"
-                    app:layout_constraintBottom_toBottomOf="@+id/detail_shuffle_button"
-                    app:layout_constraintStart_toEndOf="@+id/detail_shuffle_button" />
+                    <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                        android:id="@+id/detail_shuffle_button"
+                        style="@style/Widget.Flamingo.PlayerButton"
+                        android:layout_width="56dp"
+                        android:layout_height="40dp"
+                        android:layout_marginHorizontal="3dp"
+                        android:contentDescription="@string/lbl_shuffle"
+                        app:icon="@drawable/ic_shuffle_on_24" />
 
-                <org.oxycblt.auxio.ui.RippleFixMaterialButton
-                    android:id="@+id/detail_locate_button"
-                    style="@style/Widget.Flamingo.PlayerButton"
-                    android:layout_width="56dp"
-                    android:layout_height="40dp"
-                    android:contentDescription="@string/desc_locate"
-                    app:icon="@drawable/ic_locate_24"
-                    android:layout_marginStart="6dp"
-                    app:layout_constraintBottom_toBottomOf="@+id/detail_shuffle_button"
-                    app:layout_constraintStart_toEndOf="@+id/detail_play_button" />
+                    <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                        android:id="@+id/detail_play_button"
+                        style="@style/Widget.Flamingo.PlayerButton"
+                        android:layout_width="56dp"
+                        android:layout_height="40dp"
+                        android:layout_marginHorizontal="3dp"
+                        android:contentDescription="@string/lbl_play"
+                        app:icon="@drawable/ic_play_24" />
 
-                <org.oxycblt.auxio.ui.RippleFixMaterialButton
-                    android:id="@+id/detail_more_button"
-                    style="@style/Widget.Flamingo.PlayerButton"
-                    android:layout_width="44dp"
+                    <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                        android:id="@+id/detail_locate_button"
+                        style="@style/Widget.Flamingo.PlayerButton"
+                        android:layout_width="56dp"
+                        android:layout_height="40dp"
+                        android:layout_marginHorizontal="3dp"
+                        android:contentDescription="@string/desc_locate"
+                        app:icon="@drawable/ic_locate_24" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/detail_actions_end"
+                    android:layout_width="wrap_content"
                     android:layout_height="40dp"
-                    android:contentDescription="@string/desc_action_more"
-                    app:icon="@drawable/ic_more_vert_24"
-                    android:layout_marginEnd="12dp"
-                    app:layout_constraintBottom_toBottomOf="@+id/detail_shuffle_button"
-                    app:layout_constraintEnd_toEndOf="parent" />
+                    android:orientation="horizontal"
+                    android:layout_marginEnd="9dp"
+                    app:layout_constraintBottom_toBottomOf="@+id/detail_actions_start"
+                    app:layout_constraintEnd_toEndOf="parent">
+
+                    <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                        android:id="@+id/detail_more_button"
+                        style="@style/Widget.Flamingo.PlayerButton"
+                        android:layout_width="44dp"
+                        android:layout_height="40dp"
+                        android:layout_marginHorizontal="3dp"
+                        android:contentDescription="@string/desc_action_more"
+                        app:icon="@drawable/ic_more_vert_24" />
+                </LinearLayout>
 
                 </androidx.constraintlayout.widget.ConstraintLayout>
 

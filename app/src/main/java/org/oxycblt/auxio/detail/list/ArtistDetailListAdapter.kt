@@ -24,14 +24,13 @@ import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemParentBinding
-import org.oxycblt.auxio.databinding.ItemSongBinding
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.SelectableListListener
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
+import org.oxycblt.auxio.list.recycler.SongViewHolder
 import org.oxycblt.auxio.list.recycler.applyRowZoom
 import org.oxycblt.auxio.music.resolve
-import org.oxycblt.auxio.music.shownAlbum
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Album
@@ -51,14 +50,14 @@ class ArtistDetailListAdapter(private val listener: Listener<Music>) :
         when (getItem(position)) {
             // Support a special artist albums/songs.
             is Album -> ArtistAlbumViewHolder.VIEW_TYPE
-            is Song -> ArtistSongViewHolder.VIEW_TYPE
+            is Song -> SongViewHolder.VIEW_TYPE
             else -> super.getItemViewType(position)
         }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         when (viewType) {
             ArtistAlbumViewHolder.VIEW_TYPE -> ArtistAlbumViewHolder.from(parent)
-            ArtistSongViewHolder.VIEW_TYPE -> ArtistSongViewHolder.from(parent)
+            SongViewHolder.VIEW_TYPE -> SongViewHolder.from(parent)
             else -> super.onCreateViewHolder(parent, viewType)
         }
 
@@ -67,7 +66,7 @@ class ArtistDetailListAdapter(private val listener: Listener<Music>) :
         // Re-binding an item with new data and not just a changed selection/playing state.
         when (val item = getItem(position)) {
             is Album -> (holder as ArtistAlbumViewHolder).bind(item, listener, zoom)
-            is Song -> (holder as ArtistSongViewHolder).bind(item, listener, zoom)
+            is Song -> (holder as SongViewHolder).bind(item, listener, zoom)
         }
     }
 
@@ -81,7 +80,7 @@ class ArtistDetailListAdapter(private val listener: Listener<Music>) :
                             ArtistAlbumViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
 
                         is Song if newItem is Song ->
-                            ArtistSongViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
+                            SongViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
 
                         else -> DetailListAdapter.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
                     }
@@ -141,60 +140,6 @@ private class ArtistAlbumViewHolder private constructor(private val binding: Ite
             object : SimpleDiffCallback<Album>() {
                 override fun areContentsTheSame(oldItem: Album, newItem: Album) =
                     oldItem.name == newItem.name && oldItem.dates == newItem.dates
-            }
-    }
-}
-
-/**
- * A [RecyclerView.ViewHolder] that displays a [Song] in the context of an [Artist]. Use [from] to
- * create an instance.
- *
- * @author Alexander Capehart (OxygenCobalt)
- */
-private class ArtistSongViewHolder private constructor(private val binding: ItemSongBinding) :
-    SelectionIndicatorAdapter.ViewHolder(binding.root) {
-    /**
-     * Bind new data to this instance.
-     *
-     * @param song The new [Song] to bind.
-     * @param listener An [SelectableListListener] to bind interactions to.
-     */
-    fun bind(song: Song, listener: SelectableListListener<Song>, zoom: Int) {
-        listener.bind(song, this, menuButton = binding.songMenu)
-        binding.songMenu.isVisible = false
-        binding.songAlbumCover.bind(song)
-        binding.songName.text = song.name.resolve(binding.context)
-        binding.songInfo.text = song.shownAlbum(binding.context) ?: ""
-        applyRowZoom(zoom, binding.songAlbumCover, binding.songName, binding.songInfo)
-    }
-
-    override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
-        binding.root.isSelected = isActive
-        binding.songAlbumCover.setPlaying(isPlaying)
-    }
-
-    override fun updateSelectionIndicator(isSelected: Boolean) {
-        binding.root.isActivated = isSelected
-    }
-
-    companion object {
-        /** Unique ID for this ViewHolder type. */
-        const val VIEW_TYPE = IntegerTable.VIEW_TYPE_ARTIST_SONG
-
-        /**
-         * Create a new instance.
-         *
-         * @param parent The parent to inflate this instance from.
-         * @return A new instance.
-         */
-        fun from(parent: ViewGroup) =
-            ArtistSongViewHolder(ItemSongBinding.inflate(parent.context.inflater, parent, false))
-
-        /** A comparator that can be used with DiffUtil. */
-        val DIFF_CALLBACK =
-            object : SimpleDiffCallback<Song>() {
-                override fun areContentsTheSame(oldItem: Song, newItem: Song) =
-                    oldItem.name == newItem.name && oldItem.album.name == newItem.album.name
             }
     }
 }

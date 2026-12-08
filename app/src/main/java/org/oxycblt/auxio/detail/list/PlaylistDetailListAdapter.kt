@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
 import org.oxycblt.auxio.IntegerTable
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemEditHeaderBinding
 import org.oxycblt.auxio.databinding.ItemEditableSongBinding
 import org.oxycblt.auxio.list.EditableListListener
@@ -39,10 +40,8 @@ import org.oxycblt.auxio.list.adapter.PlayingIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
+import org.oxycblt.auxio.list.recycler.SongRow
 import org.oxycblt.auxio.list.recycler.SongViewHolder
-import org.oxycblt.auxio.list.recycler.applyRowZoom
-import org.oxycblt.auxio.music.resolve
-import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.inflater
@@ -232,7 +231,7 @@ private constructor(private val binding: ItemEditableSongBinding) :
     MaterialDragCallback.ViewHolder,
     PlaylistDetailListAdapter.ViewHolder {
     override val enabled: Boolean
-        get() = binding.songDragHandle.isVisible
+        get() = binding.interactBody.songDragHandle.isVisible
 
     override val root = binding.root
     override val body = binding.body
@@ -249,8 +248,12 @@ private constructor(private val binding: ItemEditableSongBinding) :
                 fillColor = binding.context.getAttrColorCompat(MR.attr.colorSurface)
             }
 
+    private val row = SongRow(binding.interactBody, editable = true)
+    private val base: Drawable = roundableBackground
+
     init {
-        binding.body.background = LayerDrawable(arrayOf(roundableBackground, liftableBackground))
+        binding.body.background = LayerDrawable(arrayOf(base, liftableBackground))
+        binding.interactBody.root.setBackgroundResource(R.drawable.ui_item_bg_clear)
     }
 
     /**
@@ -261,31 +264,34 @@ private constructor(private val binding: ItemEditableSongBinding) :
      */
     @SuppressLint("ClickableViewAccessibility")
     fun bind(song: Song, listener: PlaylistDetailListAdapter.Listener, zoom: Int) {
-        listener.bind(song, this, binding.interactBody, menuButton = binding.songMenu)
-        listener.bind(this, binding.songDragHandle)
-        binding.songAlbumCover.bind(song)
-        binding.songName.text = song.name.resolve(binding.context)
-        binding.songInfo.text = song.artists.resolveNames(binding.context)
-        applyRowZoom(zoom, binding.songAlbumCover, binding.songName, binding.songInfo)
+        listener.bind(
+            song,
+            this,
+            binding.interactBody.root,
+            menuButton = binding.interactBody.songMenu,
+        )
+        listener.bind(this, binding.interactBody.songDragHandle)
+        row.bind(song, zoom)
         // Not swiping this ViewHolder if it's being re-bound, ensure that the background is
         // not visible. See MaterialDragCallback for why this is done.
         binding.background.isInvisible = true
     }
 
     override fun updateSelectionIndicator(isSelected: Boolean) {
-        binding.interactBody.isActivated = isSelected
-        binding.songAlbumCover.isActivated = isSelected
+        binding.interactBody.root.isActivated = isSelected
+        binding.interactBody.songAlbumCover.isActivated = isSelected
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
-        binding.interactBody.isSelected = isActive
-        binding.songAlbumCover.setPlaying(isPlaying)
+        binding.interactBody.root.isSelected = isActive
+        binding.interactBody.songAlbumCover.setPlaying(isPlaying)
     }
 
     override fun updateEditing(editing: Boolean) {
-        binding.songDragHandle.isInvisible = !editing
-        binding.songMenu.isVisible = false
-        binding.interactBody.isEnabled = !editing
+        binding.interactBody.songDragHandle.isVisible = editing
+        binding.interactBody.root.isEnabled = !editing
+        // See-through for the art, solid while editing so the delete red stays hidden
+        base.alpha = if (editing) 255 else 0
     }
 
     companion object {

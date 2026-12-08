@@ -18,20 +18,31 @@
  
 package org.oxycblt.auxio.detail
 
+import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.view.MenuItem
+import android.widget.ImageView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import coil3.ImageLoader
+import coil3.request.ImageRequest
+import coil3.request.target
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
+import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.PlaylistDetailListAdapter
 import org.oxycblt.auxio.detail.list.PlaylistDragCallback
+import org.oxycblt.auxio.image.CoverOverrides
+import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.menu.Menu
@@ -63,6 +74,12 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class PlaylistDetailFragment :
     DetailFragment<Playlist, Song>(), PlaylistDetailListAdapter.Listener {
+    @Inject lateinit var imageLoader: ImageLoader
+    private val __onCoverChanged: () -> Unit = {
+        detailModel.currentPlaylist.value?.let {
+            bindBackdrop(it, detailModel.editedPlaylist.value ?: it.songs)
+        }
+    }
     // Information about what playlist to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an playlist.
     private val args: PlaylistDetailFragmentArgs by navArgs()
@@ -98,6 +115,12 @@ class PlaylistDetailFragment :
             }
 
         // --- UI SETUP ---
+        CoverOverrides.listen(__onCoverChanged)
+        if (binding.detailBackdrop != null) {
+            // Both would paint over the art
+            binding.detailAppbar?.background = null
+            binding.detailCoordinator?.setBackgroundColor(Color.BLACK)
+        }
 
         binding.detailEditToolbar.apply {
             setNavigationOnClickListener { detailModel.dropPlaylistEdit() }
@@ -182,6 +205,7 @@ class PlaylistDetailFragment :
 
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
         super.onDestroyBinding(binding)
+        CoverOverrides.unlisten(__onCoverChanged)
         binding.detailNormalToolbar.setOnMenuItemClickListener(null)
         touchHelper = null
         binding.detailRecycler.adapter = null
@@ -247,6 +271,8 @@ class PlaylistDetailFragment :
             binding.detailCover.bind(playlist)
         }
 
+        bindBackdrop(playlist, editedPlaylist ?: playlist.songs)
+
         binding.detailType.text = binding.context.getString(R.string.lbl_playlist)
         binding.detailName.text = playlist.name.resolve(binding.context)
         // Nothing about a playlist is applicable to the sub-head text.
@@ -289,6 +315,25 @@ class PlaylistDetailFragment :
 
     private fun updateList(list: List<Item>) {
         playlistListAdapter.update(list, detailModel.playlistSongInstructions.consume())
+    }
+
+    // Art goes edge to edge, the picked one or else the first song's
+    private fun bindBackdrop(playlist: Playlist, songs: List<Song>) {
+        val binding = requireBinding()
+        val backdrop: ImageView = binding.detailBackdrop ?: return
+        val context: Context = requireContext()
+        val picked: File = context.playlistCoverFile(playlist.uid.toString())
+        val art: Any? =
+            if (picked.exists()) picked
+            else songs.firstNotNullOfOrNull { CoverOverrides.forSong(context, it) ?: it.cover }
+        // No art at all keeps the usual placeholder
+        backdrop.isVisible = art != null
+        binding.detailCover.isInvisible = art != null
+        binding.detailScrim?.isVisible = art == null
+        if (art == null) return
+        val request: ImageRequest.Builder = ImageRequest.Builder(context).data(art).target(backdrop)
+        if (art is File) request.memoryCacheKeyExtra("mtime", art.lastModified().toString())
+        imageLoader.enqueue(request.build())
     }
 
     private fun updateEditedList(editedPlaylist: List<Song>?) {

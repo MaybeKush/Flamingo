@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.playback.state
 
+import java.util.Collections
 import javax.inject.Inject
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
@@ -178,12 +179,26 @@ interface PlaybackStateManager {
     fun addToQueue(song: Song) = addToQueue(listOf(song))
 
     /**
+     * Scatter [Song]s at random between the hand-added songs that are still coming up.
+     *
+     * @param songs The [Song]s to add.
+     */
+    fun mixIntoQueue(songs: List<Song>)
+
+    /**
      * Move a [Song] in the queue.
      *
      * @param src The position of the [Song] to move in the queue.
      * @param dst The destination position in the queue.
      */
     fun moveQueueItem(src: Int, dst: Int)
+
+    /**
+     * Shuffle some queue items among themselves, leaving the rest and the playing song alone.
+     *
+     * @param positions The queue positions to shuffle.
+     */
+    fun shuffleQueueItems(positions: Set<Int>)
 
     /**
      * Remove a [Song] from the queue.
@@ -530,19 +545,41 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
             val current = stateMirror.index
             val lastAdded = marks.lastIndexOf(true)
             val at = if (lastAdded > current) lastAdded + 1 else current + 1
-            val size = stateMirror.queue.size
             L.d("Adding ${songs.size} songs to queue at $at")
-            if (at == current + 1) {
-                stateHolder.playNext(songs, StateAck.PlayNext(at, songs.size))
-            } else {
-                stateHolder.addToQueue(songs, StateAck.AddToQueue(size, songs.size))
-                // Appended, now walk them up behind the other added songs
-                if (at < size) {
-                    for (i in songs.indices) {
-                        stateHolder.move(size + i, at + i, StateAck.Move(size + i, at + i))
-                    }
-                }
+            stateHolder.playNext(songs, StateAck.PlayNext(at, songs.size))
+        }
+    }
+
+    @Synchronized
+    override fun mixIntoQueue(songs: List<Song>) {
+        if (currentSong == null) {
+            L.d("Nothing playing, short-circuiting to new playback")
+            play(QueueCommand(songs.shuffled()))
+            return
+        }
+        val stateHolder = stateHolder ?: return
+        var at: Int = stateMirror.index + 1
+        val waiting: Int = (marks.lastIndexOf(true) + 1 - at).coerceAtLeast(0)
+        val mixed: List<Song> = songs.shuffled()
+        // true is a spot for one of the new songs
+        val spots: List<Boolean> = (List(waiting) { false } + List(mixed.size) { true }).shuffled()
+        var taken = 0
+        var run = 0
+        L.d("Mixing ${songs.size} songs in with $waiting queued ones")
+        // The extra false flushes the last run
+        for (isNew in spots + false) {
+            if (isNew) {
+                run++
+                continue
             }
+            if (run > 0) {
+                val batch: List<Song> = mixed.subList(taken, taken + run)
+                stateHolder.playNext(batch, StateAck.PlayNext(at, run))
+                taken += run
+                at += run
+                run = 0
+            }
+            at++
         }
     }
 
@@ -628,6 +665,25 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         val stateHolder = stateHolder ?: return
         L.d("Moving item $src to position $dst")
         stateHolder.move(src, dst, StateAck.Move(src, dst))
+    }
+
+    @Synchronized
+    override fun shuffleQueueItems(positions: Set<Int>) {
+        val stateHolder = stateHolder ?: return
+        val spots: List<Int> =
+            positions.filter { it != stateMirror.index && it in stateMirror.queue.indices }.sorted()
+        if (spots.size < 2) return
+        var pairs: List<Pair<Int, Int>> = listOf()
+        // Fisher-Yates, redone if it happens to change nothing
+        while (pairs.isEmpty()) {
+            pairs =
+                (spots.lastIndex downTo 1).mapNotNull { i ->
+                    val j: Int = (0..i).random()
+                    if (j == i) null else spots[i] to spots[j]
+                }
+        }
+        L.d("Shuffling ${spots.size} queue items")
+        stateHolder.swap(StateAck.Swap(pairs))
     }
 
     @Synchronized
@@ -737,6 +793,22 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
                     QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Add(ack.at, ack.size))
                 stateMirror = stateMirror.copy(queue = rawQueue.resolveSongs(), rawQueue = rawQueue)
                 fitMarksAfterInsert(ack.at, ack.size)
+                listeners.forEach {
+                    it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
+                }
+            }
+            is StateAck.Swap -> {
+                val rawQueue = stateHolder.resolveQueue()
+                val change = QueueChange(QueueChange.Type.MAPPING, UpdateInstructions.Diff)
+                stateMirror =
+                    stateMirror.copy(
+                        queue = rawQueue.resolveSongs(),
+                        index = rawQueue.resolveIndex(),
+                        rawQueue = rawQueue,
+                    )
+                // The stop line stays where it is, only the added marks travel
+                fitMarks()
+                for ((a, b) in ack.pairs) Collections.swap(marks, a, b)
                 listeners.forEach {
                     it.onQueueChanged(stateMirror.queue, stateMirror.index, change)
                 }

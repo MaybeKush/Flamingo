@@ -40,3 +40,6 @@
 -dontwarn org.openjsse.javax.net.ssl.SSLParameters
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
+
+# Kuromoji finds its dictionary next to its own classes, so they can't be moved or renamed
+-keep class com.atilika.kuromoji.** { *; }

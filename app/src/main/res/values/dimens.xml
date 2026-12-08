@@ -16,8 +16,6 @@
     <dimen name="size_touchable_large">64dp</dimen>
     <dimen name="size_touchable_huge">80dp</dimen>
     <dimen name="size_queue_bar">36dp</dimen>
-    <!-- Gap + nav row + margin below the queue pill in the player -->
-    <dimen name="size_player_nav_reserve">68dp</dimen>
     <dimen name="size_fast_scroll_popup">96dp</dimen>
 
     <dimen name="size_hero_small">128dp</dimen>

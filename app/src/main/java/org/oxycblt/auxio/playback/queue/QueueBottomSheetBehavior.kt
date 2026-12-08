@@ -32,10 +32,8 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.getDimenPixels
-import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
-import org.oxycblt.auxio.util.systemGestureInsetsCompat
 
 /**
  * The [BaseBottomSheetBehavior] for the queue bottom sheet. This is placed within the playback
@@ -47,11 +45,6 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
     BaseBottomSheetBehavior<V>(context, attributeSet) {
     private var barHeight = 0
     private var barSpacing = context.getDimenPixels(R.dimen.spacing_small)
-    private val navReserve = context.getDimenPixels(R.dimen.size_player_nav_reserve)
-
-    // System gesture area under the sheet, MainFragment sits the player nav row above it
-    var bottomInset = 0
-        private set
 
     init {
         // Not hide-able (and not programmatically hide-able)
@@ -107,15 +100,8 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
         }
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {
+        // Peek keeps the main nav bar baked in, so the pill sits right on top of it
         super.applyWindowInsets(child, insets)
-        // Dispatched gesture inset has the main nav bar baked in, that bar is gone with the player
-        val dispatched: Int = insets.systemGestureInsetsCompat.bottom
-        val real: Int = child.realBottomGestureInset(dispatched)
-        peekHeight -= dispatched - real
-        bottomInset = real
-        // Leave room under the pill for the player nav row
-        if (child.rootView.findViewById<View>(R.id.main_player_nav) != null)
-            peekHeight += navReserve
         // Offset our expanded panel by the size of the playback bar, as that is shown when
         // we slide up the panel. Use ideal bar height as fallback when the bar hasn't been
         // measured yet (can occur when window insets are applied before onDependentViewChanged).

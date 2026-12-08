@@ -25,9 +25,11 @@ import android.content.pm.PackageManager
 import android.graphics.PointF
 import android.os.Build
 import android.os.TransactionTooLargeException
+import android.provider.MediaStore
 import android.view.View
 import android.view.WindowInsets
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AppCompatButton
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -452,3 +454,17 @@ inline fun <reified T> ActivityResultLauncher<T>.safeLaunch(context: Context, pa
     } catch (e: ActivityNotFoundException) {
         context.showToast(R.string.err_no_app)
     }
+
+/** Asks the system to delete the files of [songs], the system shows its own confirmation. */
+fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(context: Context, songs: List<Song>) {
+    if (songs.isEmpty()) return
+    try {
+        // Implement this (below Android 11 there is no system delete request)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw UnsupportedOperationException()
+        val request = MediaStore.createDeleteRequest(context.contentResolver, songs.map { it.uri })
+        launch(IntentSenderRequest.Builder(request.intentSender).build())
+    } catch (e: Exception) {
+        L.e("Couldn't request delete: $e")
+        context.showToast(R.string.lng_delete_failed)
+    }
+}

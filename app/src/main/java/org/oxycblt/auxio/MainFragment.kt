@@ -24,18 +24,16 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
@@ -44,7 +42,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
-import androidx.core.view.marginBottom
+import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
@@ -91,10 +89,15 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
+import org.oxycblt.auxio.playback.queue.QueueFragment
+import org.oxycblt.auxio.playback.ui.rateOnHold
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
+import org.oxycblt.auxio.ui.EatInsetsFrameLayout
 import org.oxycblt.auxio.ui.LaunchMemory
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
@@ -104,8 +107,8 @@ import org.oxycblt.auxio.util.getDimen
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.lazyReflectedMethod
 import org.oxycblt.auxio.util.navigateSafe
-import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
+import org.oxycblt.auxio.util.requestDelete
 import org.oxycblt.auxio.util.share
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -160,6 +163,24 @@ class MainFragment :
         __hideOffset =
             (__hideOffset + dy.coerceIn(-MAX_SCROLL_STEP, MAX_SCROLL_STEP)).coerceAtLeast(0f)
     }
+    private val swipePages =
+        object : EatInsetsFrameLayout.Pages {
+            override val current: Int
+                get() = __page
+
+            override fun neighbour(direction: Int): Int? = neighbourPage(direction)
+
+            override fun open(page: Int) = openPage(page, false)
+
+            override fun coveredFrom(): Int {
+                val binding = requireBinding()
+                val sheet = IntArray(2)
+                val bar = IntArray(2)
+                binding.playbackSheet.getLocationInWindow(sheet)
+                binding.mainNavBar.getLocationInWindow(bar)
+                return min(sheet[1], bar[1])
+            }
+        }
     private var __destId = R.id.home_fragment
     private var __page = R.id.home_fragment
     private val navDestinationListener =
@@ -167,8 +188,8 @@ class MainFragment :
             __destId = destination.id
             __hideOffset = 0f
             // Swiping between pages would fight swipes inside detail screens
-            binding?.mainExploreContainer?.onPageSwipe =
-                if (destination.id in PAGE_IDS) ::onPageSwipe else null
+            binding?.mainExploreContainer?.pages =
+                if (destination.id in PAGE_IDS) swipePages else null
             if (destination.id in PAGE_IDS) __page = destination.id
             syncNavSelection()
             rootBackCallback?.refresh()
@@ -187,6 +208,7 @@ class MainFragment :
     // Player is opened before the saved song is back, don't hide it until we know there is none
     private var __awaitingRestore = false
     private var __lyricsLockedQueue = false
+    private var __queueWasOpen = false
     private var rootBackCallback: RootBackPressedCallback? = null
     private var categoryBackCallback: CategoryBackPressedCallback? = null
 
@@ -201,6 +223,8 @@ class MainFragment :
     @SuppressLint("PrivateResource")
     override fun onBindingCreated(binding: FragmentMainBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+
+        arrangeButtons(binding)
 
         val playbackSheetBehavior =
             binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
@@ -301,10 +325,17 @@ class MainFragment :
         }
         binding.actionMore.setOnClickListener {
             PopupMenu(requireContext(), it).apply {
-                menu.add(0, R.id.action_sort, 0, R.string.lbl_sort)
-                menu.add(0, R.id.action_filter, 1, R.string.lbl_filter_songs)
-                menu.add(0, R.id.action_settings, 2, R.string.set_root_title)
-                menu.add(0, R.id.action_about, 3, R.string.lbl_about)
+                val items =
+                    mapOf(
+                        "sort" to Pair(R.id.action_sort, R.string.lbl_sort),
+                        "filter" to Pair(R.id.action_filter, R.string.lbl_filter_songs),
+                        "settings" to Pair(R.id.action_settings, R.string.set_root_title),
+                        "about" to Pair(R.id.action_about, R.string.lbl_about),
+                    )
+                LayoutArea.HOME_MORE.shown(requireContext()).forEachIndexed { i, key ->
+                    val (id, title) = items.getValue(key)
+                    menu.add(0, id, i, title)
+                }
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         R.id.action_settings -> homeModel.showSettings()
@@ -316,20 +347,7 @@ class MainFragment :
                 show()
             }
         }
-        binding.mainExploreContainer.onPageSwipe = ::onPageSwipe
-        // Same pages as the nav bar, picking one closes the player first
-        mapOf(
-                binding.playerNavHome to R.id.nav_home,
-                binding.playerNavSearch to R.id.nav_search,
-                binding.playerNavPlaylists to R.id.nav_playlists,
-                binding.playerNavSettings to R.id.nav_settings,
-            )
-            .forEach { (button, itemId) ->
-                button?.setOnClickListener {
-                    playbackModel.openMain()
-                    requireBinding().mainNavBar.selectedItemId = itemId
-                }
-            }
+        binding.mainExploreContainer.pages = swipePages
         binding.mainNavBar.setOnItemSelectedListener { onNavItemSelected(it.itemId) }
         binding.mainNavBar.setOnItemReselectedListener { onNavItemReselected(it.itemId) }
 
@@ -546,15 +564,21 @@ class MainFragment :
         val hideRatio: Float = __hideOffset / hideDistance
         binding.playbackSheet.translationY = playbackSheetBehavior.peekHeight * hideRatio
 
-        binding.mainNavBar.alpha = playbackOutRatio
         binding.mainActionRow.alpha = playbackOutRatio * (1f - __selectFade)
         binding.mainActionRow.translationY =
             actionRowShift(binding, binding.mainActionRow) - locateLift + hideDistance * hideRatio
         binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
             actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
-        binding.mainNavBar.translationY =
-            binding.mainNavBar.height * playbackRatio + binding.mainNavBar.height * hideRatio
+        // Lists end above the selection panel, so the last songs can still be scrolled out from
+        // under
+        val covered: Int =
+            if (listModel.selected.value.isEmpty()) 0 else binding.mainSelectScroller.height
+        if (binding.mainExploreContainer.paddingBottom != covered) {
+            binding.mainExploreContainer.updatePadding(bottom = covered)
+        }
+        // Same nav bar stays put over the player, it only hides on scroll
+        binding.mainNavBar.translationY = binding.mainNavBar.height * hideRatio
         val playbackInRatio = min(playbackRatio * 3f, 1f)
 
         val playbackMaxXScaleDelta = maxScaleXDistance / binding.playbackSheet.width
@@ -603,6 +627,13 @@ class MainFragment :
             binding.playbackPanelFragment.alpha = min(playbackInRatio, queuePanelRatio)
             binding.queueFragment.alpha = queueInRatio
 
+            // Closing the queue puts it back on the playing song for next time
+            val queueOpen: Boolean =
+                queueSheetBehavior.state != BackportBottomSheetBehavior.STATE_COLLAPSED
+            if (__queueWasOpen && !queueOpen)
+                binding.queueFragment.getFragment<QueueFragment>().showPlaying()
+            __queueWasOpen = queueOpen
+
             if (playbackModel.song.value != null) {
                 // Playback sheet intercepts queue sheet touch events, prevent that from
                 // occurring by disabling dragging whenever the queue sheet is expanded.
@@ -632,21 +663,6 @@ class MainFragment :
         } else if (__lyricsLockedQueue) {
             queueSheetBehavior?.isDraggable = true
             __lyricsLockedQueue = false
-        }
-
-        // Player nav row follows the panel and gives way to the queue list
-        binding.mainPlayerNav?.apply {
-            val queueFade: Float =
-                if (queueSheetBehavior == null) 1f
-                else 1 - min(max(queueSheetBehavior.calculateSlideOffset(), 0f) * 3, 1f)
-            alpha = min(playbackInRatio, queueFade)
-            isInvisible = alpha == 0f
-            // The expanded sheet hangs below the screen by the status bar height, so lift the row
-            // by however much it still overflows above the gesture area
-            val gestureInset: Int = binding.root.realBottomGestureInset(binding.root.height / 8)
-            val maxBottom: Int = binding.root.height - gestureInset - marginBottom
-            val overflow: Int = binding.playbackSheet.top + bottom - maxBottom
-            translationY = -max(queueSheetBehavior?.bottomInset ?: 0, overflow).toFloat()
         }
 
         binding.queueSheet.apply {
@@ -775,20 +791,21 @@ class MainFragment :
     }
 
     private fun onNavItemSelected(itemId: Int): Boolean {
+        closePlayerForNav()
+        requireBinding().mainExploreContainer.dropCover()
         when (itemId) {
             R.id.nav_home -> openPage(R.id.home_fragment, false)
             R.id.nav_search -> openPage(R.id.search_fragment, false)
             R.id.nav_playlists -> openPage(R.id.playlists_fragment, false)
-            R.id.nav_settings -> {
-                homeModel.showSettings()
-                return false
-            }
+            R.id.nav_settings -> openPage(R.id.settings_page, false)
         }
         return true
     }
 
     // Clicking the current page again takes the user to what it shows by default
     private fun onNavItemReselected(itemId: Int) {
+        // With the player up, tapping the current page just brings that page back
+        if (closePlayerForNav()) return
         when (itemId) {
             R.id.nav_home -> {
                 openPage(R.id.home_fragment, true)
@@ -802,21 +819,33 @@ class MainFragment :
         }
     }
 
-    // Pages follow the order of the nav bar, going past the last one opens settings
-    private fun onPageSwipe(direction: Int) {
-        val index: Int = PAGE_ORDER.indexOf(__page) + direction
-        if (index < 0) return
-        if (index >= PAGE_ORDER.size) {
-            homeModel.showSettings()
-            return
-        }
-        openPage(PAGE_ORDER[index], false)
+    private fun closePlayerForNav(): Boolean {
+        val behavior = requireBinding().playbackSheet.coordinatorLayoutBehavior
+        val sheet: PlaybackBottomSheetBehavior<*> =
+            behavior as? PlaybackBottomSheetBehavior<*> ?: return false
+        if (
+            sheet.targetState == BackportBottomSheetBehavior.STATE_COLLAPSED ||
+                sheet.targetState == BackportBottomSheetBehavior.STATE_HIDDEN
+        )
+            return false
+        playbackModel.openMain()
+        return true
+    }
+
+    // Swiping follows the order of the nav bar
+    private fun neighbourPage(direction: Int): Int? {
+        val pages: List<Int> = LayoutArea.NAV.shown(requireContext()).mapNotNull { PAGES[it] }
+        val current: Int = pages.indexOf(__page)
+        // On a page whose tab is hidden
+        if (current < 0) return R.id.home_fragment
+        return pages.getOrNull(current + direction)
     }
 
     // Every page keeps its own back stack, so going back to one restores where it was left
     private fun openPage(destId: Int, reset: Boolean) {
         val nav: NavController = requireBinding().exploreNavHost.findNavController()
         if (__page != destId) {
+            requireBinding().mainExploreContainer.snapshot()
             val options: NavOptions =
                 NavOptions.Builder()
                     .setLaunchSingleTop(true)
@@ -835,9 +864,10 @@ class MainFragment :
                 R.id.search_fragment -> R.id.nav_search
                 R.id.playlists_fragment -> R.id.nav_playlists
                 R.id.home_fragment -> R.id.nav_home
+                R.id.settings_page -> R.id.nav_settings
                 else -> return
             }
-        binding.mainNavBar.menu.findItem(itemId).isChecked = true
+        binding.mainNavBar.menu.findItem(itemId)?.isChecked = true
     }
 
     private fun onExploreNavigate() {
@@ -917,6 +947,58 @@ class MainFragment :
             }
     }
 
+    // The user picks the order and what's shown for all of these
+    private fun arrangeButtons(binding: FragmentMainBinding) {
+        val context = requireContext()
+        val menu = binding.mainNavBar.menu
+        val ids =
+            mapOf(
+                "home" to R.id.nav_home,
+                "search" to R.id.nav_search,
+                "playlists" to R.id.nav_playlists,
+                "settings" to R.id.nav_settings,
+            )
+        val tabs = ids.mapValues { (_, id) -> menu.findItem(id).let { Pair(it.title, it.icon) } }
+        menu.clear()
+        for (key in LayoutArea.NAV.shown(context)) {
+            val (title, icon) = tabs.getValue(key)
+            menu.add(0, ids.getValue(key), 0, title).icon = icon
+        }
+
+        LayoutArea.ACTION_ROW.arrange(
+            context,
+            mapOf(
+                "shuffle" to binding.actionShuffle,
+                "play" to binding.actionPlay,
+                "locate" to binding.actionLocate,
+                "search" to binding.actionSearch,
+                "select" to binding.actionSelect,
+                "more" to binding.actionMore,
+            ),
+            binding.mainActionRow,
+        )
+
+        val top = binding.selPlaylistAdd.parent as ViewGroup
+        val bottom = binding.selAlbumArt.parent as ViewGroup
+        LayoutArea.SELECTION.arrange(
+            context,
+            mapOf(
+                "playlist" to binding.selPlaylistAdd,
+                "queue" to binding.selQueueAdd,
+                "next" to binding.selPlayNext,
+                "mix" to binding.selMix,
+                "delete" to binding.selDelete,
+                "art" to binding.selAlbumArt,
+                "tags" to binding.selEditTags,
+                "rate" to binding.selRate,
+                "share" to binding.selShare,
+                "more" to binding.selMore,
+            ),
+            top,
+            bottom,
+        )
+    }
+
     private fun setupSelectionRow(binding: FragmentMainBinding) {
         binding.selPlayNext.setOnClickListener {
             playbackModel.playNext(listModel.takeSelection())
@@ -924,6 +1006,18 @@ class MainFragment :
         }
         binding.selQueueAdd.setOnClickListener {
             playbackModel.addToQueue(listModel.takeSelection())
+            requireContext().showToast(R.string.lng_queue_added)
+        }
+        binding.selPlayNext.shuffleOnSwipeUp {
+            playbackModel.playNext(listModel.takeSelection().shuffled())
+            requireContext().showToast(R.string.lng_play_next)
+        }
+        binding.selQueueAdd.shuffleOnSwipeUp {
+            playbackModel.addToQueue(listModel.takeSelection().shuffled())
+            requireContext().showToast(R.string.lng_queue_added)
+        }
+        binding.selMix.setOnClickListener {
+            playbackModel.mixIntoQueue(listModel.takeSelection())
             requireContext().showToast(R.string.lng_queue_added)
         }
         binding.selPlaylistAdd.setOnClickListener {
@@ -940,6 +1034,13 @@ class MainFragment :
                     listModel.dropSelection()
                 }
                 .show()
+        }
+        binding.selRate.rateOnHold(
+            requireActivity().onBackPressedDispatcher,
+            { homeModel.commonRating(listModel.peekSelection()) },
+        ) { rating ->
+            homeModel.rateAll(listModel.peekSelection(), rating)
+            listModel.dropSelection()
         }
         binding.selShare.setOnClickListener { requireContext().share(listModel.takeSelection()) }
         binding.selEditTags.setOnClickListener {
@@ -972,17 +1073,10 @@ class MainFragment :
     }
 
     private fun deleteSelection() {
-        val uris: List<Uri> = listModel.selected.value.filterIsInstance<Song>().map { it.uri }
-        if (uris.isEmpty()) return
-        try {
-            // Implement this (below Android 11 there is no system delete request)
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw UnsupportedOperationException()
-            val request = MediaStore.createDeleteRequest(requireContext().contentResolver, uris)
-            deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
-        } catch (e: Exception) {
-            L.e("Couldn't request delete: $e")
-            requireContext().showToast(R.string.lng_delete_failed)
-        }
+        deleteLauncher.requestDelete(
+            requireContext(),
+            listModel.selected.value.filterIsInstance<Song>(),
+        )
     }
 
     private fun singleSelectedSong(): Song? = listModel.selected.value.singleOrNull() as? Song
@@ -1124,13 +1218,11 @@ class MainFragment :
     }
 
     private fun handleShowOuter(outer: Outer?) {
-        val directions =
-            when (outer) {
-                is Outer.Settings -> MainFragmentDirections.preferences()
-                is Outer.About -> MainFragmentDirections.about()
-                null -> return
-            }
-        findNavController().navigateSafe(directions)
+        when (outer) {
+            is Outer.Settings -> openPage(R.id.settings_page, false)
+            is Outer.About -> findNavController().navigateSafe(MainFragmentDirections.about())
+            null -> return
+        }
         homeModel.showOuter.consume()
     }
 
@@ -1372,10 +1464,14 @@ class MainFragment :
     }
 
     private companion object {
-        val PAGE_IDS: Set<Int> =
-            setOf(R.id.home_fragment, R.id.search_fragment, R.id.playlists_fragment)
-        val PAGE_ORDER: List<Int> =
-            listOf(R.id.home_fragment, R.id.search_fragment, R.id.playlists_fragment)
+        val PAGES: Map<String, Int> =
+            mapOf(
+                "home" to R.id.home_fragment,
+                "playlists" to R.id.playlists_fragment,
+                "search" to R.id.search_fragment,
+                "settings" to R.id.settings_page,
+            )
+        val PAGE_IDS: Set<Int> = PAGES.values.toSet()
         const val ACTION_ROW_GAP = 8
         const val RESTORE_GIVE_UP_MS = 15000L
         const val MAX_SCROLL_STEP = 150

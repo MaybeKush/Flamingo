@@ -19,23 +19,35 @@
 package org.oxycblt.auxio.playback.ui
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
 import androidx.core.content.ContextCompat
 import com.google.android.material.color.MaterialColors
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.min
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.FeatherButton
 
 /**
- * Row of five stars that pops up while the rating star is held. [ratingAt] turns a finger position
- * into a rating, so dragging right fills more stars.
+ * Five stars that pop up while a rating star is held. [ratingAt] turns a finger position into a
+ * rating, so dragging right (up when [vertical]) fills more stars.
  */
-class RatingSliderView(context: Context) : View(context) {
+class RatingSliderView(context: Context, private val vertical: Boolean = false) : View(context) {
     var rating = 0
         private set
 
@@ -62,8 +74,14 @@ class RatingSliderView(context: Context) : View(context) {
         elevation = 8 * density
     }
 
-    /** The rating for a touch [x] in this view's coordinates, 0 when left of the first star. */
-    fun ratingAt(x: Float): Int = ceil((x - pad) / slot).toInt().coerceIn(0, STARS)
+    /**
+     * The rating for a touch at [position] (x, or y when upright) in this view's coordinates, 0
+     * when before the first star.
+     */
+    fun ratingAt(position: Float): Int {
+        val along: Float = if (vertical) measuredHeight - position else position
+        return ceil((along - pad) / slot).toInt().coerceIn(0, STARS)
+    }
 
     fun setRating(value: Int) {
         val next: Int = value.coerceIn(0, STARS)
@@ -81,8 +99,8 @@ class RatingSliderView(context: Context) : View(context) {
         alpha = 0f
         scaleX = 0.85f
         scaleY = 0.85f
-        pivotX = 0f
-        pivotY = height / 2f
+        pivotX = if (vertical) measuredWidth / 2f else 0f
+        pivotY = if (vertical) measuredHeight.toFloat() else height / 2f
         animate()
             .alpha(1f)
             .scaleX(1f)
@@ -92,7 +110,7 @@ class RatingSliderView(context: Context) : View(context) {
             .start()
     }
 
-    fun hide() {
+    fun hide(onEnd: () -> Unit = {}) {
         animate().cancel()
         animate()
             .alpha(0f)
@@ -100,7 +118,10 @@ class RatingSliderView(context: Context) : View(context) {
             .scaleY(0.9f)
             .setDuration(160)
             .setInterpolator(DecelerateInterpolator())
-            .withEndAction { visibility = INVISIBLE }
+            .withEndAction {
+                visibility = INVISIBLE
+                onEnd()
+            }
             .start()
     }
 
@@ -118,13 +139,13 @@ class RatingSliderView(context: Context) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width: Int = (pad * 2 + slot * STARS).toInt()
-        val height: Int = (36 * density).toInt()
-        setMeasuredDimension(width, height)
+        val long: Int = (pad * 2 + slot * STARS).toInt()
+        val short: Int = (36 * density).toInt()
+        if (vertical) setMeasuredDimension(short, long) else setMeasuredDimension(long, short)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val radius: Float = height / 2f
+        val radius: Float = min(width, height) / 2f
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
         canvas.drawRoundRect(bounds, radius, radius, backgroundPaint)
         bounds.inset(strokePaint.strokeWidth / 2, strokePaint.strokeWidth / 2)
@@ -132,9 +153,10 @@ class RatingSliderView(context: Context) : View(context) {
         for (i in 0 until STARS) {
             val star = if (i < rating) filled else empty
             star.setTint(if (i < rating) accent else dim)
-            val cx: Float = pad + slot * (i + 0.5f)
+            val along: Float = pad + slot * (i + 0.5f)
             val half: Float = starSize / 2 * scales[i]
-            val cy: Float = height / 2f
+            val cx: Float = if (vertical) width / 2f else along
+            val cy: Float = if (vertical) height - along else height / 2f
             star.setBounds(
                 (cx - half).toInt(),
                 (cy - half).toInt(),
@@ -147,5 +169,125 @@ class RatingSliderView(context: Context) : View(context) {
 
     private companion object {
         const val STARS = 5
+    }
+}
+
+/**
+ * The player's rating star, but upright: hold and slide up to rate. A plain tap leaves the stars up
+ * so one can be picked, since it could be rating a lot of songs at once.
+ */
+@SuppressLint("ClickableViewAccessibility")
+fun FeatherButton.rateOnHold(
+    back: OnBackPressedDispatcher,
+    current: () -> Int,
+    onRate: (Int) -> Unit,
+) {
+    holdsTouch = true
+    val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
+    var popup: RatingPopup? = null
+    var downY = 0f
+    var dragging = false
+    setOnTouchListener { view, event ->
+        if (!view.isEnabled) return@setOnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                view.parent?.requestDisallowInterceptTouchEvent(true)
+                downY = event.rawY
+                dragging = false
+                popup = RatingPopup(view, current(), onRate).apply { open(back) }
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.rawY - downY) >= slop) dragging = true
+                if (dragging) popup?.track(event.rawY)
+            }
+            MotionEvent.ACTION_UP -> if (dragging) popup?.finish()
+            MotionEvent.ACTION_CANCEL -> popup?.close()
+        }
+        true
+    }
+}
+
+// The upright slider over a see-through layer that closes it when tapped
+private class RatingPopup(
+    private val anchor: View,
+    private val current: Int,
+    private val onRate: (Int) -> Unit,
+) {
+    private val content: ViewGroup = anchor.rootView.findViewById(android.R.id.content)
+    private val scrim = FrameLayout(anchor.context)
+    private val slider = RatingSliderView(anchor.context, vertical = true)
+    private val backCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = close()
+        }
+    private var __top = 0f
+
+    @SuppressLint("ClickableViewAccessibility")
+    fun open(back: OnBackPressedDispatcher) {
+        slider.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val at = IntArray(2)
+        val origin = IntArray(2)
+        anchor.getLocationOnScreen(at)
+        content.getLocationOnScreen(origin)
+        val params =
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.LEFT,
+            )
+        params.leftMargin = at[0] - origin[0] + (anchor.width - slider.measuredWidth) / 2
+        params.topMargin = at[1] - origin[1] + anchor.height - slider.measuredHeight
+        __top = (origin[1] + params.topMargin).toFloat()
+        scrim.addView(slider, params)
+        content.addView(
+            scrim,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        slider.setRating(current)
+        slider.show()
+        back.addCallback(backCallback)
+        scrim.setOnClickListener { close() }
+        // Only reached once the finger that opened it is gone
+        var downY = 0f
+        var moved = false
+        slider.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.rawY
+                    moved = false
+                    track(event.rawY)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val slop: Int = ViewConfiguration.get(slider.context).scaledTouchSlop
+                    if (abs(event.rawY - downY) >= slop) moved = true
+                    track(event.rawY)
+                }
+                // Tapping the star it already has takes it off, like in the player
+                MotionEvent.ACTION_UP ->
+                    finish(if (!moved && slider.rating == current) 0 else slider.rating)
+            }
+            true
+        }
+    }
+
+    fun track(rawY: Float) {
+        val before: Int = slider.rating
+        slider.setRating(slider.ratingAt(rawY - __top))
+        if (slider.rating != before)
+            slider.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    fun finish(rating: Int = slider.rating) {
+        onRate(rating)
+        close()
+    }
+
+    fun close() {
+        backCallback.remove()
+        scrim.isClickable = false
+        slider.setOnTouchListener(null)
+        slider.hide { content.removeView(scrim) }
     }
 }

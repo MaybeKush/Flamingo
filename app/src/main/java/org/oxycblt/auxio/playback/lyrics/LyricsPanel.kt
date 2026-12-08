@@ -24,6 +24,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.CheckBox
 import android.widget.FrameLayout
@@ -34,6 +35,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.musikr.Song
 
 /**
@@ -117,6 +119,16 @@ class LyricsPanel(context: Context, onSeek: (Long) -> Unit) : FrameLayout(contex
         // Swallow taps so nothing leaks to the player underneath
         isClickable = true
         visibility = GONE
+        LayoutArea.LYRICS.arrange(
+            context,
+            mapOf(
+                "find" to findViewById<View>(R.id.lyrics_tool_find),
+                "romanize" to romanizeButton,
+                "edit" to findViewById<View>(R.id.lyrics_tool_edit),
+                "browser" to findViewById<View>(R.id.lyrics_tool_browser),
+            ),
+            findViewById<ViewGroup>(R.id.lyrics_tools),
+        )
     }
 
     fun setSong(song: Song, name: String, artist: String) {

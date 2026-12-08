@@ -20,6 +20,7 @@ package org.oxycblt.auxio.playback
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -75,17 +76,17 @@ import org.oxycblt.auxio.playback.waveform.WaveformRepository
 import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.ui.LaunchMemory
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.fadeIn
+import org.oxycblt.auxio.ui.fitButtons
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.coordinatorLayoutBehavior
 import org.oxycblt.auxio.util.dampen
-import org.oxycblt.auxio.util.realBottomGestureInset
 import org.oxycblt.auxio.util.recycler
 import org.oxycblt.auxio.util.smoothScrollByPageTo
 import org.oxycblt.auxio.util.systemBarInsetsCompat
-import org.oxycblt.auxio.util.systemGestureInsetsCompat
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
@@ -117,6 +118,8 @@ class PlaybackPanelFragment :
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
     private var __waveformToken = 0
+    private var __barsBottom = 0
+    private var __queuePad = 0
     private val listModel: ListViewModel by activityViewModels()
     private val queueModel: QueueViewModel by viewModels()
     private var equalizerLauncher: ActivityResultLauncher<Intent>? = null
@@ -281,16 +284,14 @@ class PlaybackPanelFragment :
         }
         binding.root.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.systemBarInsetsCompat
-            // Room for the next-track pill and the nav row, those sit in the main layout
-            val hasNavRow: Boolean = view.rootView.findViewById<View>(R.id.main_player_nav) != null
-            view.updatePadding(
-                bottom =
-                    if (hasNavRow)
-                        resources.getDimensionPixelSize(R.dimen.size_queue_bar) +
-                            resources.getDimensionPixelSize(R.dimen.size_player_nav_reserve) +
-                            view.realBottomGestureInset(insets.systemGestureInsetsCompat.bottom)
-                    else bars.bottom,
-            )
+            // bars.bottom already holds the main nav bar, plus room for the next-track pill if the
+            // queue is a bottom sheet in this layout
+            val hasQueuePill: Boolean =
+                view.rootView.findViewById<View>(R.id.queue_handle_wrapper) != null
+            __barsBottom = bars.bottom
+            __queuePad =
+                if (hasQueuePill) resources.getDimensionPixelSize(R.dimen.size_queue_bar) else 0
+            applyBottomPad(playbackModel.lyricsProgress)
             insets
         }
 
@@ -361,6 +362,7 @@ class PlaybackPanelFragment :
             }
         }
         setupRating(binding)
+        arrangeButtons(binding)
         binding.playbackLyrics.setOnClickListener { toggleLyrics() }
         binding.playbackSlotEq.setOnClickListener {
             EqualizerDialog().show(childFragmentManager, "equalizer")
@@ -423,13 +425,23 @@ class PlaybackPanelFragment :
     //        }
     //    }
 
+    // The queue pill fades out under full lyrics, so its room goes with it
+    private fun applyBottomPad(lyricsProgress: Float) {
+        val root: View = binding?.root ?: return
+        val bottom: Int = __barsBottom + (__queuePad * (1f - lyricsProgress)).toInt()
+        if (root.paddingBottom != bottom) root.updatePadding(bottom = bottom)
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun setupLyrics(binding: FragmentPlaybackPanelBinding) {
         val panel = LyricsPanel(requireContext()) { ms -> playbackModel.seekTo(ms / 100) }
         panel.onClose = { toggleLyrics(false) }
         playbackModel.closeLyrics = { toggleLyrics(false) }
         panel.onPlayPause = { playbackModel.togglePlaying() }
-        panel.onProgress = { playbackModel.lyricsProgress = it }
+        panel.onProgress = {
+            playbackModel.lyricsProgress = it
+            applyBottomPad(it)
+        }
         panel.onOpenChanged = { binding.playbackLyrics.isChecked = it }
         val actions =
             LyricsActions(requireContext(), lyricsRepository, viewLifecycleOwner.lifecycleScope)
@@ -453,6 +465,32 @@ class PlaybackPanelFragment :
 
     // Hold the star, drag right for more stars, the rating is whatever you let go on
     @SuppressLint("ClickableViewAccessibility")
+    private fun arrangeButtons(binding: FragmentPlaybackPanelBinding) {
+        LayoutArea.PLAYER.arrange(
+            requireContext(),
+            mapOf(
+                "rate" to binding.playbackRate,
+                "more" to binding.playbackMore,
+                "eq" to binding.playbackSlotEq,
+                "sleep" to binding.playbackSlotSleep,
+                "repeat" to binding.playbackRepeat,
+                "shuffle" to binding.playbackShuffle,
+                "edit" to binding.playbackSlotEdit,
+                "playlist" to binding.playbackSlotPlaylist,
+                "lyrics" to binding.playbackLyrics,
+            ),
+            binding.playbackCoverStart,
+            binding.playbackCoverEnd,
+            binding.playbackUpperStart,
+            binding.playbackUpperEnd,
+            binding.playbackLowerStart,
+            binding.playbackLowerEnd,
+        )
+        fitButtons(42, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
+        fitButtons(68, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
+        fitButtons(68, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
+    }
+
     private fun setupRating(binding: FragmentPlaybackPanelBinding) {
         val slider = RatingSliderView(requireContext())
         slider.visibility = View.INVISIBLE
@@ -461,25 +499,40 @@ class PlaybackPanelFragment :
                 ConstraintLayout.LayoutParams.WRAP_CONTENT,
                 ConstraintLayout.LayoutParams.WRAP_CONTENT,
             )
-        params.startToStart = binding.playbackRate.id
-        params.bottomToBottom = binding.playbackRate.id
+        params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+        params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
         // Added last so it draws over the cover, lyrics and the other buttons
         binding.playbackContent.addView(slider, params)
         var moved = false
+        var dragging = false
+        var downX = 0f
+        // The rate button can be anywhere, so the touch gets mapped into the slider
+        var offset = 0f
+        val slop: Int = ViewConfiguration.get(requireContext()).scaledTouchSlop
         binding.playbackRate.setOnTouchListener { view, event ->
             val song: Song = playbackModel.song.value ?: return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     moved = false
+                    dragging = false
+                    downX = event.x
+                    val area = Rect(0, 0, view.width, view.height)
+                    binding.playbackContent.offsetDescendantRectToMyCoords(view, area)
+                    val room: Int = maxOf(0, binding.playbackContent.width - slider.width)
+                    slider.x = area.left.coerceIn(0, room).toFloat()
+                    slider.y = (area.bottom - slider.height).toFloat()
+                    offset = area.left - slider.x
                     slider.show()
-                    slider.setRating(maxOf(1, slider.ratingAt(event.x)))
+                    slider.setRating(1)
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && abs(event.x - downX) < slop) return@setOnTouchListener true
+                    dragging = true
                     val before: Int = slider.rating
-                    slider.setRating(slider.ratingAt(event.x))
+                    slider.setRating(slider.ratingAt(event.x + offset))
                     if (slider.rating != before) {
                         moved = true
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -632,7 +685,8 @@ class PlaybackPanelFragment :
         val anchor: View = requireBinding().playbackSlotSleep
         PopupMenu(requireContext(), anchor).apply {
             if (sleepTimer.remainingMs.value != null) menu.add(0, 0, 0, R.string.lbl_sleep_cancel)
-            SLEEP_MINUTES.forEachIndexed { i, minutes ->
+            LayoutArea.SLEEP.shown(requireContext()).forEachIndexed { i, key ->
+                val minutes: Int = key.toInt()
                 menu.add(0, minutes, i + 1, getString(R.string.fmt_sleep_minutes, minutes))
             }
             setOnMenuItemClickListener {
@@ -814,7 +868,5 @@ class PlaybackPanelFragment :
         }
     }
 
-    private companion object {
-        val SLEEP_MINUTES = intArrayOf(5, 10, 15, 30, 45, 60, 90)
-    }
+    private companion object {}
 }

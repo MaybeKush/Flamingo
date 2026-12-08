@@ -231,6 +231,11 @@
     </dialog>
 
     <fragment
+        android:id="@+id/settings_page"
+        android:name="org.oxycblt.auxio.settings.RootPreferenceFragment"
+        android:label="settings_page" />
+
+    <fragment
         android:id="@+id/search_fragment"
         android:name="org.oxycblt.auxio.search.SearchFragment"
         android:label="search_fragment"

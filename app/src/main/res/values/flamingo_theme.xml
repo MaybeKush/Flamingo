@@ -79,7 +79,7 @@
         <item name="tint">?attr/colorOnSurface</item>
     </style>
 
-    <color name="flamingo_select_panel">#FF121214</color>
+    <color name="flamingo_select_panel">#FF000000</color>
     <color name="flamingo_button">#FF232325</color>
     <color name="flamingo_button_dim">#B3232325</color>
     <color name="flamingo_pill">#D9161618</color>
@@ -95,6 +95,22 @@
     </style>
 
     <!-- Poweramp-like dark rounded rectangle buttons for the player -->
+    <style name="Widget.Flamingo.SelectionButton" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">62dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:paddingTop">11dp</item>
+        <item name="android:drawablePadding">5dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="drawableTint">?attr/colorOnSurface</item>
+    </style>
+
     <style name="Widget.Flamingo.PlayerButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
         <item name="iconSize">24dp</item>
         <item name="android:minWidth">0dp</item>

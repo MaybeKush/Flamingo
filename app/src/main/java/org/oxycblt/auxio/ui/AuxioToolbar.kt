@@ -215,6 +215,10 @@ constructor(
     val titleContainer: View
         get() = binding.toolbarTitleContainer
 
+    fun hideNavigation() {
+        binding.toolbarNavigationButton.visibility = View.GONE
+    }
+
     fun setNavigationOnClickListener(listener: OnClickListener) {
         binding.toolbarNavigationButton.setOnClickListener(listener)
     }

@@ -131,99 +131,80 @@
                     app:icon="@drawable/ic_close_24" />
             </LinearLayout>
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:clipChildren="false"
+                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-                <com.google.android.material.button.MaterialButton
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_playlist_add"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_playlist_add"
-                    android:tooltipText="@string/lbl_playlist_add"
-                    app:icon="@drawable/ic_add_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_playlist"
+                    app:drawableTopCompat="@drawable/ic_add_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_queue_add"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_queue_add"
-                    android:tooltipText="@string/lbl_queue_add"
-                    app:icon="@drawable/ic_sel_queue_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_queue"
+                    app:drawableTopCompat="@drawable/ic_sel_queue_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_play_next"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_play_next"
-                    android:tooltipText="@string/lbl_play_next"
-                    app:icon="@drawable/ic_sel_play_next_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_next"
+                    app:drawableTopCompat="@drawable/ic_sel_play_next_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
+                    android:id="@+id/sel_mix"
+                    style="@style/Widget.Flamingo.SelectionButton"
+                    android:contentDescription="@string/lbl_mix_queue"
+                    android:text="@string/lbl_sel_mix"
+                    app:drawableTopCompat="@drawable/ic_sel_mix_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_delete"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_delete"
-                    android:tooltipText="@string/lbl_delete"
-                    app:icon="@drawable/ic_delete_24" />
+                    android:text="@string/lbl_sel_delete"
+                    app:drawableTopCompat="@drawable/ic_delete_24" />
             </LinearLayout>
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:clipChildren="false"
+                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-                <com.google.android.material.button.MaterialButton
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_album_art"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_set_cover"
-                    android:tooltipText="@string/lbl_set_cover"
-                    app:icon="@drawable/ic_image_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_art"
+                    app:drawableTopCompat="@drawable/ic_image_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_edit_tags"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_edit_tags"
-                    android:tooltipText="@string/lbl_edit_tags"
-                    app:icon="@drawable/ic_edit_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_tags"
+                    app:drawableTopCompat="@drawable/ic_edit_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_rate"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_rate_selection"
-                    android:tooltipText="@string/lbl_rate_selection"
-                    app:icon="@drawable/ic_star_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_rate"
+                    app:drawableTopCompat="@drawable/ic_star_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_share"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_share"
-                    android:tooltipText="@string/lbl_share"
-                    app:icon="@drawable/ic_share_24" />
-                <com.google.android.material.button.MaterialButton
+                    android:text="@string/lbl_sel_share"
+                    app:drawableTopCompat="@drawable/ic_share_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_more"
-                    style="@style/Widget.Flamingo.ActionButton"
-                    android:layout_width="56dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="4dp"
+                    style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_more"
-                    android:tooltipText="@string/lbl_more"
-                    app:icon="@drawable/ic_more_vert_24" />
+                    android:text="@string/lbl_sel_more"
+                    app:drawableTopCompat="@drawable/ic_more_vert_24" />
             </LinearLayout>
         </LinearLayout>
         <org.oxycblt.auxio.ui.EdgeFrameLayout
@@ -332,67 +313,6 @@
                 android:layout_height="0dp"
                 android:layout_weight="1" />
 
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/main_player_nav"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_gravity="bottom"
-            android:layout_marginHorizontal="12dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_player_nav"
-            android:elevation="2dp"
-            android:orientation="horizontal"
-            android:visibility="invisible">
-
-            <ImageButton
-                android:id="@+id/player_nav_home"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/nav_home"
-                android:padding="13dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_home_24"
-                android:tint="?attr/colorOnSurface" />
-
-            <ImageButton
-                android:id="@+id/player_nav_search"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/nav_search"
-                android:padding="13dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_search_24"
-                android:tint="?attr/colorOnSurface" />
-
-            <ImageButton
-                android:id="@+id/player_nav_playlists"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/nav_playlists"
-                android:padding="13dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_playlist_24"
-                android:tint="?attr/colorOnSurface" />
-
-            <ImageButton
-                android:id="@+id/player_nav_settings"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/nav_settings"
-                android:padding="13dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_settings_24"
-                android:tint="?attr/colorOnSurface" />
         </LinearLayout>
 
         <View

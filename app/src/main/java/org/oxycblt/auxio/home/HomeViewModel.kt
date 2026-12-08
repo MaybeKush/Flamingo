@@ -100,6 +100,10 @@ constructor(
     /** Set the rating of a [Song], 0 clears it. */
     fun rate(song: Song, rating: Int) = statsRepository.rate(song.statsKey(), rating)
 
+    /** The rating all [songs] share, 0 if they differ. */
+    fun commonRating(songs: List<Song>): Int =
+        songs.map { stats.value[it.statsKey()]?.rating ?: 0 }.distinct().singleOrNull() ?: 0
+
     /** Set the rating of many [Song]s at once, 0 clears it. */
     fun rateAll(songs: List<Song>, rating: Int) =
         statsRepository.rateAll(songs.map { it.statsKey() }, rating)

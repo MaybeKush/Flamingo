@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.LayoutArea
 
 /** The list of categories shown when the user goes back from the default Home list. */
 @AndroidEntryPoint
@@ -44,14 +45,16 @@ class HomeOverviewFragment : Fragment() {
         val recycler: RecyclerView =
             inflater.inflate(R.layout.fragment_home_overview, container, false) as RecyclerView
         recycler.layoutManager = LinearLayoutManager(requireContext())
-        recycler.adapter = CategoryAdapter { homeModel.showCategory(it) }
+        val categories: List<HomeCategory> =
+            LayoutArea.HOME_CATEGORIES.order(requireContext(), HomeCategory.entries) { it.name }
+        recycler.adapter = CategoryAdapter(categories) { homeModel.showCategory(it) }
         return recycler
     }
 
-    private class CategoryAdapter(private val onClick: (HomeCategory) -> Unit) :
-        RecyclerView.Adapter<CategoryAdapter.Holder>() {
-        private val categories: List<HomeCategory> = HomeCategory.entries
-
+    private class CategoryAdapter(
+        private val categories: List<HomeCategory>,
+        private val onClick: (HomeCategory) -> Unit,
+    ) : RecyclerView.Adapter<CategoryAdapter.Holder>() {
         override fun getItemCount() = categories.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =

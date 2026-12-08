@@ -165,4 +165,14 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
         playbackManager.moveQueueItem(adapterFrom, adapterTo)
         return true
     }
+
+    /**
+     * Shuffle the queue items at the given positions among themselves.
+     *
+     * @param positions The adapter positions to shuffle.
+     */
+    fun shuffleItems(positions: Set<Int>) {
+        L.d("Shuffling ${positions.size} queue items")
+        playbackManager.shuffleQueueItems(positions)
+    }
 }

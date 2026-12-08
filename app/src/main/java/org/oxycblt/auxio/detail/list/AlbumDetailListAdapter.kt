@@ -20,28 +20,18 @@ package org.oxycblt.auxio.detail.list
 
 import android.view.ViewGroup
 import androidx.core.view.isGone
-import androidx.core.view.isInvisible
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
 import org.oxycblt.auxio.IntegerTable
-import org.oxycblt.auxio.R
-import org.oxycblt.auxio.databinding.ItemAlbumSongBinding
 import org.oxycblt.auxio.databinding.ItemDiscHeaderBinding
-import org.oxycblt.auxio.detail.list.AlbumSongViewHolder.Companion.from
 import org.oxycblt.auxio.detail.list.DiscDividerViewHolder.Companion.from
 import org.oxycblt.auxio.detail.list.DiscHeaderViewHolder.Companion.from
 import org.oxycblt.auxio.list.Divider
 import org.oxycblt.auxio.list.Header
 import org.oxycblt.auxio.list.Item
-import org.oxycblt.auxio.list.SelectableListListener
-import org.oxycblt.auxio.list.adapter.SelectionIndicatorAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
-import org.oxycblt.auxio.list.recycler.applyRowZoom
-import org.oxycblt.auxio.music.areNamesTheSame
+import org.oxycblt.auxio.list.recycler.SongViewHolder
 import org.oxycblt.auxio.music.resolve
-import org.oxycblt.auxio.music.resolveNames
-import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.inflater
@@ -62,7 +52,7 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
             // Support sub-headers for each disc, and special album songs.
             is DiscHeader -> DiscHeaderViewHolder.VIEW_TYPE
             is DiscDivider -> DiscDividerViewHolder.VIEW_TYPE
-            is Song -> AlbumSongViewHolder.VIEW_TYPE
+            is Song -> SongViewHolder.VIEW_TYPE
             else -> super.getItemViewType(position)
         }
 
@@ -70,7 +60,7 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
         when (viewType) {
             DiscHeaderViewHolder.VIEW_TYPE -> DiscHeaderViewHolder.from(parent)
             DiscDividerViewHolder.VIEW_TYPE -> DiscDividerViewHolder.from(parent)
-            AlbumSongViewHolder.VIEW_TYPE -> AlbumSongViewHolder.from(parent)
+            SongViewHolder.VIEW_TYPE -> SongViewHolder.from(parent)
             else -> super.onCreateViewHolder(parent, viewType)
         }
 
@@ -78,7 +68,7 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
         super.onBindViewHolder(holder, position)
         when (val item = getItem(position)) {
             is DiscHeader -> (holder as DiscHeaderViewHolder).bind(item)
-            is Song -> (holder as AlbumSongViewHolder).bind(item, listener, zoom)
+            is Song -> (holder as SongViewHolder).bind(item, listener, zoom)
         }
     }
 
@@ -95,7 +85,7 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
                             DiscDividerViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
 
                         is Song if newItem is Song ->
-                            AlbumSongViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
+                            SongViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
 
                         // Fall back to DetailAdapter's differ to handle other headers.
                         else -> DetailListAdapter.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
@@ -201,100 +191,6 @@ class DiscDividerViewHolder private constructor(divider: MaterialDivider) :
             object : SimpleDiffCallback<DiscDivider>() {
                 override fun areContentsTheSame(oldItem: DiscDivider, newItem: DiscDivider) =
                     oldItem.anchor == newItem.anchor
-            }
-    }
-}
-
-/**
- * A [RecyclerView.ViewHolder] that displays a [Song] in the context of an [Album]. Use [from] to
- * create an instance.
- *
- * @author Alexander Capehart (OxygenCobalt)
- */
-private class AlbumSongViewHolder private constructor(private val binding: ItemAlbumSongBinding) :
-    SelectionIndicatorAdapter.ViewHolder(binding.root) {
-    /**
-     * Bind new data to this instance.
-     *
-     * @param song The new [Song] to bind.
-     * @param listener A [SelectableListListener] to bind interactions to.
-     */
-    fun bind(song: Song, listener: SelectableListListener<Song>, zoom: Int) {
-        listener.bind(song, this, menuButton = binding.songMenu)
-        binding.songMenu.isVisible = false
-        applyRowZoom(zoom, null, binding.songName, null)
-
-        val track = song.track
-        if (track != null) {
-            binding.songTrackCover.contentDescription =
-                binding.context.getString(R.string.desc_track_number, track)
-            binding.songTrackText.apply {
-                isVisible = true
-                text = context.getString(R.string.fmt_number, song.track)
-            }
-            binding.songTrackPlaceholder.isInvisible = true
-        } else {
-            binding.songTrackCover.contentDescription =
-                binding.context.getString(R.string.def_track)
-            binding.songTrackText.apply {
-                isInvisible = true
-                text = null
-            }
-            binding.songTrackPlaceholder.isVisible = true
-        }
-
-        binding.songName.text = song.name.resolve(binding.context)
-        // Show duration, and include featured artists when they differ from the album artists.
-        val duration = song.durationMs.formatDurationMs(false)
-        val albumArtists = song.album.artists
-        val featuredArtists =
-            song.artists.filterNot { songArtist ->
-                albumArtists.any { albumArtist -> albumArtist.uid == songArtist.uid }
-            }
-        binding.songDuration.text =
-            if (featuredArtists.isNotEmpty()) {
-                binding.context.getString(
-                    R.string.fmt_two,
-                    duration,
-                    featuredArtists.resolveNames(binding.context),
-                )
-            } else {
-                duration
-            }
-    }
-
-    override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
-        binding.root.isSelected = isActive
-        binding.songTrackCover.setPlaying(isPlaying)
-    }
-
-    override fun updateSelectionIndicator(isSelected: Boolean) {
-        binding.root.isActivated = isSelected
-    }
-
-    companion object {
-        /** A unique ID for this [RecyclerView.ViewHolder] type. */
-        const val VIEW_TYPE = IntegerTable.VIEW_TYPE_ALBUM_SONG
-
-        /**
-         * Create a new instance.
-         *
-         * @param parent The parent to inflate this instance from.
-         * @return A new instance.
-         */
-        fun from(parent: ViewGroup) =
-            AlbumSongViewHolder(
-                ItemAlbumSongBinding.inflate(parent.context.inflater, parent, false),
-            )
-
-        /** A comparator that can be used with DiffUtil. */
-        val DIFF_CALLBACK =
-            object : SimpleDiffCallback<Song>() {
-                override fun areContentsTheSame(oldItem: Song, newItem: Song) =
-                    oldItem.name == newItem.name &&
-                        oldItem.durationMs == newItem.durationMs &&
-                        oldItem.artists.areNamesTheSame(newItem.artists) &&
-                        oldItem.album.artists.areNamesTheSame(newItem.album.artists)
             }
     }
 }

@@ -18,13 +18,16 @@
  
 package org.oxycblt.auxio.detail
 
+import android.content.Context
 import androidx.annotation.StringRes
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicType
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -62,13 +65,17 @@ interface DetailGenerator {
 
 class DetailGeneratorFactoryImpl
 @Inject
-constructor(private val listSettings: ListSettings, private val musicRepository: MusicRepository) :
-    DetailGenerator.Factory {
+constructor(
+    @ApplicationContext private val context: Context,
+    private val listSettings: ListSettings,
+    private val musicRepository: MusicRepository,
+) : DetailGenerator.Factory {
     override fun create(invalidator: DetailGenerator.Invalidator): DetailGenerator =
-        DetailGeneratorImpl(invalidator, listSettings, musicRepository)
+        DetailGeneratorImpl(context, invalidator, listSettings, musicRepository)
 }
 
 private class DetailGeneratorImpl(
+    private val context: Context,
     private val invalidator: DetailGenerator.Invalidator,
     private val listSettings: ListSettings,
     private val musicRepository: MusicRepository,
@@ -161,10 +168,15 @@ private class DetailGeneratorImpl(
                 artist.implicitAlbums.toMutableList()
         }
 
-        val sections =
-            grouping.mapTo(mutableListOf<DetailSection>()) { (category, albums) ->
+        // Off unless turned on, but an artist with no songs would be left with an empty page
+        val showAlbums: Boolean =
+            artist.songs.isEmpty() || "albums" in LayoutArea.ARTIST_PAGE.shown(context)
+        val sections = mutableListOf<DetailSection>()
+        if (showAlbums) {
+            grouping.mapTo(sections) { (category, albums) ->
                 DetailSection.Albums(category, ARTIST_ALBUM_SORT.albums(albums))
             }
+        }
         if (artist.songs.isNotEmpty()) {
             val songs = DetailSection.Songs(listSettings.artistSongSort.songs(artist.songs))
             sections.add(songs)

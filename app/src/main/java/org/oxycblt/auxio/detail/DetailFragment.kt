@@ -38,7 +38,11 @@ import kotlin.math.min
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
+import org.oxycblt.auxio.detail.list.AlbumDetailListAdapter
+import org.oxycblt.auxio.detail.list.ArtistDetailListAdapter
 import org.oxycblt.auxio.detail.list.DetailListAdapter
+import org.oxycblt.auxio.detail.list.GenreDetailListAdapter
+import org.oxycblt.auxio.detail.list.PlaylistDetailListAdapter
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
@@ -48,6 +52,7 @@ import org.oxycblt.auxio.list.recycler.PinchZoomListener
 import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.ui.popIn
 import org.oxycblt.auxio.util.collectImmediately
@@ -195,6 +200,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
                 insets
             }
             binding.detailType.setOnClickListener { findNavController().navigateUp() }
+            arrangeHeaderButtons(binding)
             binding.detailLocateButton?.setOnClickListener { locatePlaying() }
             binding.detailMoreButton?.setOnClickListener { onOpenParentMenu() }
             binding.detailToolbar.onVisibleChanged = { fadeToolbar() }
@@ -208,7 +214,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
         binding.detailRecycler.apply { adapter = getDetailListAdapter() }
         val detailZoom =
-            ZoomController(requireContext(), "list_zoom_detail", ListZoom.GRID_FROM - 1) {
+            ZoomController(requireContext(), detailZoomKey(), ListZoom.GRID_FROM - 1) {
                 getDetailListAdapter().zoom = it
             }
         getDetailListAdapter().zoom = detailZoom.level
@@ -225,9 +231,36 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
                 },
             )
         collectImmediately(homeModel.locateRequest, ::handleLocateRequest)
+        collectImmediately(homeModel.stats) { getDetailListAdapter().refreshStats() }
 
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
         spacingTop = (8 * resources.displayMetrics.density).toInt()
+    }
+
+    // Each kind of page remembers its own row size
+    private fun detailZoomKey(): String =
+        when (getDetailListAdapter()) {
+            is AlbumDetailListAdapter -> "list_zoom_album"
+            is ArtistDetailListAdapter -> "list_zoom_artist"
+            is GenreDetailListAdapter -> "list_zoom_genre"
+            is PlaylistDetailListAdapter -> "list_zoom_playlist"
+            else -> "list_zoom_detail"
+        }
+
+    // Wide layouts don't have these rows, their buttons stay put
+    private fun arrangeHeaderButtons(binding: FragmentDetailBinding) {
+        val start: ViewGroup = binding.detailActionsStart ?: return
+        val end: ViewGroup = binding.detailActionsEnd ?: return
+        val buttons =
+            listOf(
+                    "shuffle" to binding.detailShuffleButton,
+                    "play" to binding.detailPlayButton,
+                    "locate" to binding.detailLocateButton,
+                    "more" to binding.detailMoreButton,
+                )
+                .mapNotNull { (key, button) -> button?.let { key to it } }
+                .toMap()
+        LayoutArea.DETAIL.arrange(requireContext(), buttons, start, end)
     }
 
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
@@ -259,6 +292,12 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             detailHeader.scaleX = 1 - 0.2f * outRatio / (5f / 3f)
             detailHeader.scaleY = 1 - 0.2f * outRatio / (5f / 3f)
             detailHeader.alpha = 1 - outRatio
+        }
+
+        // Art behind the header leaves with it
+        binding.detailBackdrop?.let {
+            it.translationY = verticalOffset.toFloat()
+            it.alpha = 1 - ratio
         }
 
         __scrollRatio = ratio

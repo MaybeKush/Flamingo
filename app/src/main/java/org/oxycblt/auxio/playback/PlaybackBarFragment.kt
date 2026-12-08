@@ -20,6 +20,7 @@ package org.oxycblt.auxio.playback
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -39,6 +40,7 @@ import org.oxycblt.auxio.playback.gesture.SwipeDirection
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -54,6 +56,10 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
     private val detailModel: DetailViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
     private var __prefs: SharedPreferences? = null
+    private val __holdLonger = Runnable {
+        binding?.root?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        homeModel.requestSource(SourceTarget.LIBRARY)
+    }
     private var __scrubbing = false
     private var __scrubDs = 0L
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -233,10 +239,18 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
 
         // --- UI SETUP ---
         binding.root.apply {
-            setOnTouchListener(swipeListener)
+            setOnTouchListener { view, event ->
+                val handled: Boolean = swipeListener.onTouch(view, event)
+                val lifted: Boolean =
+                    event.actionMasked == MotionEvent.ACTION_UP ||
+                        event.actionMasked == MotionEvent.ACTION_CANCEL
+                if (lifted || swipeListener.isSwiping) view.removeCallbacks(__holdLonger)
+                handled
+            }
             setOnClickListener { playbackModel.openPlayback() }
             setOnLongClickListener {
-                homeModel.requestSource(SourceTarget.PLAYING_SOURCE)
+                locateInOpenPage()
+                postDelayed(__holdLonger, HOLD_LONGER_MS)
                 true
             }
         }
@@ -268,6 +282,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
 
     override fun onDestroyBinding(binding: FragmentPlaybackBarBinding) {
         super.onDestroyBinding(binding)
+        binding.root.removeCallbacks(__holdLonger)
         __prefs?.unregisterOnSharedPreferenceChangeListener(prefListener)
         __prefs = null
         binding.playbackSecondaryAction.clearPendingIcon()
@@ -386,5 +401,20 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                 }
             }
         }
+    }
+
+    // Jumps to the song in whatever list is open, wobbles if it isn't in there
+    private fun locateInOpenPage() {
+        homeModel.requestLocate()
+        view?.postDelayed(
+            {
+                if (!homeModel.locateFound) binding?.root?.shake()
+            },
+            120,
+        )
+    }
+
+    private companion object {
+        const val HOLD_LONGER_MS = 700L
     }
 }

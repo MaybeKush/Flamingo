@@ -326,23 +326,10 @@ class ExoPlaybackStateHolder(
     }
 
     override fun playNext(songs: List<Song>, ack: StateAck.PlayNext) {
-        val currTimeline = player.currentTimeline
-        val nextIndex =
-            if (currTimeline.isEmpty) {
-                C.INDEX_UNSET
-            } else {
-                currTimeline.getNextWindowIndex(
-                    player.currentMediaItemIndex,
-                    Player.REPEAT_MODE_OFF,
-                    player.shuffleModeEnabled,
-                )
-            }
-
-        if (nextIndex == C.INDEX_UNSET) {
-            player.addMediaItems(songs.map { it.buildMediaItem(parent) })
-        } else {
-            player.addMediaItems(nextIndex, songs.map { it.buildMediaItem(parent) })
-        }
+        // ack.at is a spot in the play order, which shuffle scrambles
+        val at: Int? = player.unscrambleQueueIndices().getOrNull(ack.at)
+        val items = songs.map { it.buildMediaItem(parent) }
+        if (at == null) player.addMediaItems(items) else player.addMediaItems(at, items)
         playbackManager.ack(this, ack)
         deferSave()
     }
@@ -354,6 +341,20 @@ class ExoPlaybackStateHolder(
 
     override fun addToQueue(songs: List<Song>, ack: StateAck.AddToQueue) {
         player.addMediaItems(songs.map { it.buildMediaItem(parent) })
+        playbackManager.ack(this, ack)
+        deferSave()
+    }
+
+    override fun swap(ack: StateAck.Swap) {
+        // Items trade places but the spots don't, so these only need working out once
+        val indices = player.unscrambleQueueIndices()
+        if (indices.isEmpty()) return
+        for ((a, b) in ack.pairs) {
+            val low: Int = minOf(indices[a], indices[b])
+            val high: Int = maxOf(indices[a], indices[b])
+            player.moveMediaItem(low, high)
+            player.moveMediaItem(high - 1, low)
+        }
         playbackManager.ack(this, ack)
         deferSave()
     }

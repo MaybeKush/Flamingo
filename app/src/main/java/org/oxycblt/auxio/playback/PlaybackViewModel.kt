@@ -612,6 +612,16 @@ constructor(
         playbackManager.addToQueue(songs)
     }
 
+    /**
+     * Scatter [Song]s at random between the hand-added songs in the queue.
+     *
+     * @param songs The [Song]s to add.
+     */
+    fun mixIntoQueue(songs: List<Song>) {
+        L.d("Mixing ${songs.size} songs into the queue")
+        playbackManager.mixIntoQueue(songs)
+    }
+
     // --- STATUS FUNCTIONS ---
 
     /** Toggle [isPlaying] (i.e from playing to paused) */

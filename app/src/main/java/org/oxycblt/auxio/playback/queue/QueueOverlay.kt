@@ -36,7 +36,10 @@ import org.oxycblt.auxio.util.getAttrColorCompat
 class QueueOverlay(
     context: Context,
     private val recycler: RecyclerView,
+    // Fraction of the width, negative until it's been moved
+    private var __knob: Float,
     private val onGap: (Int) -> Unit,
+    private val onKnob: (Float) -> Unit,
 ) : RecyclerView.ItemDecoration(), RecyclerView.OnItemTouchListener {
     private val dp: Float = context.resources.displayMetrics.density
     private val border =
@@ -56,6 +59,9 @@ class QueueOverlay(
     private var gap = -1
     private var dragging = false
     private var __y = 0f
+    // Where on the knob the finger landed, so grabbing it never makes it jump
+    private var __grabX = 0f
+    private var __grabY = 0f
     private val autoScroll =
         object : Runnable {
             override fun run() {
@@ -145,18 +151,27 @@ class QueueOverlay(
         val width = if (dragging) 5f * dp else 3f * dp
         line.strokeWidth = width
         c.drawLine(0f, y, parent.width.toFloat(), y, line)
-        // Plain knob on the left, that's where it gets grabbed
+        // Plain knob, that's where it gets grabbed
         val radius: Float = if (dragging) 13f * dp else 11f * dp
-        c.drawCircle(KNOB_X * dp, y, radius, line)
+        c.drawCircle(knobX(parent.width), y, radius, line)
+    }
+
+    private fun knobX(width: Int): Float {
+        val inset: Float = KNOB_X * dp
+        val x: Float = if (__knob < 0f) inset else __knob * width
+        return x.coerceIn(inset, maxOf(inset, width - inset))
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             val y = lineY(rv) ?: return false
-            if (abs(e.y - y) > 22 * dp || e.x > 64 * dp) return false
+            val x: Float = knobX(rv.width)
+            if (abs(e.y - y) > 22 * dp || abs(e.x - x) > 40 * dp) return false
             dragging = true
-            __y = e.y
+            __grabX = e.x - x
+            __grabY = e.y - y
+            __y = y
             rv.parent?.requestDisallowInterceptTouchEvent(true)
             rv.postOnAnimation(autoScroll)
             rv.invalidate()
@@ -168,12 +183,17 @@ class QueueOverlay(
     override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                __y = e.y
+                __knob = (e.x - __grabX) / rv.width
+                // Pinned to the ends of the line
+                __knob = knobX(rv.width) / rv.width
+                __y = e.y - __grabY
+                rv.invalidate()
                 pick()
             }
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
                 dragging = false
+                if (__knob >= 0f) onKnob(__knob)
                 rv.invalidate()
             }
         }

@@ -19,11 +19,15 @@
 package org.oxycblt.auxio.search
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.postDelayed
 import androidx.core.widget.addTextChangedListener
@@ -31,6 +35,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
@@ -54,6 +59,7 @@ import org.oxycblt.auxio.music.PlaylistMessage
 import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
+import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
@@ -87,6 +93,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
     override val playbackModel: PlaybackViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
+    private var __lastLocate = 0L
     private val searchAdapter = SearchAdapter(this)
     private val searchZoom by lazy {
         ZoomController(requireContext(), "list_zoom_search", ListZoom.GRID_FROM - 1) {
@@ -149,9 +156,40 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 // Run the search with the updated text as the query
                 searchModel.search(text?.toString()?.trim())
             }
+
+            // A tap that brings the keyboard up selects everything, taps while typing don't
+            var selectOnRelease = false
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN ->
+                        selectOnRelease =
+                            !view.hasFocus() ||
+                                ViewCompat.getRootWindowInsets(view)
+                                    ?.isVisible(WindowInsetsCompat.Type.ime()) != true
+                    // Posted so it lands after the tap has placed the cursor
+                    MotionEvent.ACTION_UP -> if (selectOnRelease) view.post { selectAll() }
+                }
+                false
+            }
         }
 
         val filters = searchModel.filters
+        LayoutArea.SEARCH_TYPES.arrange(
+            requireContext(),
+            mapOf(
+                "songs" to binding.searchFilterSongs,
+                "albums" to binding.searchFilterAlbums,
+                "artists" to binding.searchFilterArtists,
+                "genres" to binding.searchFilterGenres,
+                "playlists" to binding.searchFilterPlaylists,
+            ),
+            binding.searchFilters,
+        )
+        LayoutArea.SEARCH_OPTIONS.arrange(
+            requireContext(),
+            mapOf("fuzzy" to binding.searchOptionFuzzy, "lyrics" to binding.searchOptionLyrics),
+            binding.searchOptions,
+        )
         binding.searchFilterSongs.isChecked = MusicType.SONGS in filters
         binding.searchFilterAlbums.isChecked = MusicType.ALBUMS in filters
         binding.searchFilterArtists.isChecked = MusicType.ARTISTS in filters
@@ -199,6 +237,8 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         // --- VIEWMODEL SETUP ---
 
         collectImmediately(searchModel.searchResults, ::updateSearchResults)
+        collectImmediately(homeModel.stats) { searchAdapter.refreshStats() }
+        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collect(homeModel.searchFocusRequest.flow, ::handleFocusRequest)
         collectImmediately(listModel.selected, ::updateSelection)
         collect(listModel.menu.flow, ::handleMenu)
@@ -243,6 +283,22 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         }
     }
 
+    private fun handleLocate(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        // Old requests are stale, only act on fresh ones
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        val song: Song = playbackModel.song.value ?: return
+        val pos: Int = searchModel.searchResults.value.indexOf(song)
+        if (pos == -1) return
+        val recycler = requireBinding().searchRecycler
+        (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+            pos,
+            recycler.height / 3,
+        )
+        homeModel.reportLocated()
+    }
+
     private fun updateSearchResults(results: List<Item>) {
         val binding = requireBinding()
         // Don't show the RecyclerView (and it's stray overscroll effects) when there
@@ -268,6 +324,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         if (request == null) return
         homeModel.searchFocusRequest.consume()
         showKeyboard(requireBinding().searchEditText)
+        requireBinding().searchEditText.selectAll()
     }
 
     private fun handleShow(show: Show?) {

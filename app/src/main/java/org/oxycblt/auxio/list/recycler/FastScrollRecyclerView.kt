@@ -48,6 +48,8 @@ import androidx.core.view.isInvisible
 import androidx.core.view.updatePaddingRelative
 import androidx.core.widget.TextViewCompat
 import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.textview.MaterialTextView
@@ -437,6 +439,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             hidePopup()
             return
         }
+        // Was never set back, so a list that started empty could never be fast scrolled
+        fastScrollingPossible = true
+        if (dragging) return
         val extentY = computeVerticalScrollExtent()
         val fraction = (offsetY).toFloat() / (computeVerticalScrollRange() - extentY)
         thumbOffset = (thumbOffsetRange * fraction).toInt()
@@ -507,19 +512,27 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     private fun scrollToThumbOffset(thumbOffset: Int) {
-        val rangeY = computeVerticalScrollRange() - computeVerticalScrollExtent()
-        val previousThumbOffset = this.thumbOffset.coerceAtLeast(0).coerceAtMost(thumbOffsetRange)
-        val previousOffsetY = rangeY * (previousThumbOffset / thumbOffsetRange.toFloat())
-        val newThumbOffset = thumbOffset.coerceAtLeast(0).coerceAtMost(thumbOffsetRange)
-        val newOffsetY = rangeY * (newThumbOffset / thumbOffsetRange.toFloat())
-        if (newOffsetY == 0f) {
-            // Hacky workaround to drift in vertical scroll offset where we just snap
-            // to the top if the thumb offset hit zero.
-            scrollToPosition(0)
+        val thumbRange: Int = thumbOffsetRange
+        val manager = layoutManager as? LinearLayoutManager ?: return
+        val itemCount: Int = adapter?.itemCount ?: 0
+        if (thumbRange <= 0 || itemCount == 0) return
+        val newThumbOffset: Int = thumbOffset.coerceIn(0, thumbRange)
+        // Thumb sticks to the finger while dragging, updateThumbState leaves it alone
+        this.thumbOffset = newThumbOffset
+        val scrollRange: Int = computeVerticalScrollRange()
+        val rangeY: Int = scrollRange - computeVerticalScrollExtent()
+        if (newThumbOffset == 0 || rangeY <= 0) {
+            manager.scrollToPositionWithOffset(0, 0)
             return
         }
-        val dy = newOffsetY - previousOffsetY
-        scrollBy(0, max(dy.roundToInt(), -computeVerticalScrollOffset()))
+        // Jump straight to the row. scrollBy over a 3k list binds every row in between
+        val span: Int = (manager as? GridLayoutManager)?.spanCount ?: 1
+        val rowSize: Float = scrollRange.toFloat() / itemCount * span
+        if (rowSize <= 0f) return
+        val targetY: Float = rangeY * (newThumbOffset / thumbRange.toFloat())
+        val row: Int = (targetY / rowSize).toInt()
+        val position: Int = (row * span).coerceAtMost(itemCount - 1)
+        manager.scrollToPositionWithOffset(position, -(targetY - row * rowSize).roundToInt())
     }
 
     // --- SCROLLBAR APPEARANCE ---

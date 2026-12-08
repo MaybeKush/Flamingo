@@ -26,6 +26,8 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.content.ContextCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
@@ -45,6 +47,8 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.stats.SongStats
+import org.oxycblt.auxio.stats.SortStats
+import org.oxycblt.auxio.stats.statsKey
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.inflater
@@ -61,17 +65,7 @@ import org.oxycblt.musikr.Song
  */
 class SongViewHolder private constructor(private val binding: ItemSongBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
-    private val layout =
-        ItemLayoutSwitcher(
-            binding.root,
-            R.id.song_album_cover,
-            R.id.song_name,
-            R.id.song_info,
-            R.id.song_extra,
-            R.id.song_menu,
-        )
-    private var __styledZoom = Int.MIN_VALUE
-    private var __styledMenu: Boolean? = null
+    private val row = SongRow(binding)
 
     /**
      * Bind new data to this instance.
@@ -87,48 +81,7 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
         showMenu: Boolean = false,
     ) {
         listener.bind(song, this, menuButton = binding.songMenu)
-        binding.songAlbumCover.bind(song)
-        binding.songName.text = song.name.resolve(binding.context)
-        applyZoom(song, zoom, stats, showMenu)
-    }
-
-    private fun applyZoom(song: Song, zoom: Int, stats: SongStats?, showMenu: Boolean) {
-        val context = binding.context
-        val grid = ListZoom.isGrid(zoom)
-        val detailed = ListZoom.isDetailed(zoom)
-        // Everything here only depends on zoom, skip the view churn when rebinding at the same one
-        if (zoom != __styledZoom || showMenu != __styledMenu) {
-            layout.fit(zoom)
-            if (!grid) {
-                val coverPx =
-                    (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
-                val params = binding.songAlbumCover.layoutParams
-                if (params.width != coverPx || params.height != coverPx) {
-                    params.width = coverPx
-                    params.height = coverPx
-                    binding.songAlbumCover.layoutParams = params
-                }
-            }
-            binding.songMenu.isVisible = showMenu && !grid
-            binding.songInfo.isVisible = ListZoom.showInfo(zoom)
-            binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
-            binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
-            binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
-            binding.songExtra.isVisible = detailed
-            __styledZoom = zoom
-            __styledMenu = showMenu
-        }
-        val artists = song.artists.resolveNames(context)
-        binding.songInfo.text = if (detailed) song.artistLine(context) else artists
-        if (detailed) {
-            val parts = mutableListOf<String>()
-            if (stats != null && stats.playCount > 0) parts.add("▶${stats.playCount}")
-            parts.add(song.durationMs.formatDurationMs(false))
-            binding.songExtra.text = parts.joinToString(" | ")
-            val rating: Int = stats?.rating ?: 0
-            binding.songRating.isVisible = rating > 0
-            binding.songRating.text = "★".repeat(rating)
-        } else binding.songRating.isVisible = false
+        row.bind(song, zoom, stats, showMenu)
     }
 
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
@@ -534,6 +487,109 @@ private fun applyParentZoom(
     binding.parentInfo.isVisible = ListZoom.showInfo(zoom)
     binding.parentName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
     binding.parentInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+}
+
+/**
+ * The one song row every list uses. [editable] rows (queue, playlist) keep the menu's spot for the
+ * drag handle and never go grid.
+ */
+class SongRow(private val binding: ItemSongBinding, private val editable: Boolean = false) {
+    private val layout =
+        ItemLayoutSwitcher(
+            binding.root,
+            R.id.song_album_cover,
+            R.id.song_name,
+            R.id.song_info,
+            R.id.song_extra,
+            R.id.song_menu,
+        )
+    private var __styledZoom = Int.MIN_VALUE
+    private var __styledMenu: Boolean? = null
+
+    init {
+        // The swipe-to-remove body under it already paints the surface
+        if (editable) {
+            binding.root.setBackgroundResource(R.drawable.ui_selection_bg)
+            binding.songInfo.setTextColor(
+                ContextCompat.getColorStateList(
+                    binding.context,
+                    R.color.sel_selectable_text_secondary,
+                ),
+            )
+        }
+    }
+
+    fun bind(song: Song, zoom: Int, stats: SongStats? = null, showMenu: Boolean = false) {
+        val level: Int = if (editable) zoom.coerceAtMost(ListZoom.GRID_FROM - 1) else zoom
+        binding.songAlbumCover.bind(song)
+        binding.songName.text = song.name.resolve(binding.context)
+        applyZoom(song, level, stats, showMenu)
+    }
+
+    private fun applyZoom(song: Song, zoom: Int, stats: SongStats?, showMenu: Boolean) {
+        val context = binding.context
+        val grid = ListZoom.isGrid(zoom)
+        val detailed = ListZoom.isDetailed(zoom)
+        val showStats = ListZoom.showStats(zoom)
+        // Everything here only depends on zoom, skip the view churn when rebinding at the same one
+        if (zoom != __styledZoom || showMenu != __styledMenu) {
+            val handleShown: Boolean = binding.songDragHandle.isVisible
+            layout.fit(zoom)
+            if (!grid) {
+                val coverPx =
+                    (ListZoom.coverDp(zoom) * context.resources.displayMetrics.density).toInt()
+                val params = binding.songAlbumCover.layoutParams
+                if (params.width != coverPx || params.height != coverPx) {
+                    params.width = coverPx
+                    params.height = coverPx
+                    binding.songAlbumCover.layoutParams = params
+                }
+            }
+            // Editable rows keep the spot so the text never runs under the handle
+            if (editable) binding.songMenu.isInvisible = true
+            else binding.songMenu.isVisible = showMenu && !grid
+            binding.songDragHandle.isVisible = handleShown
+            binding.songInfo.isVisible = ListZoom.showInfo(zoom)
+            binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
+            binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
+            binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+            binding.songExtra.isVisible = showStats
+            binding.songSide.isVisible = !grid && !showStats
+            binding.songSide.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
+            __styledZoom = zoom
+            __styledMenu = showMenu
+        }
+        binding.songInfo.text =
+            if (detailed) song.artistLine(context) else song.artists.resolveNames(context)
+        if (grid) {
+            binding.songPlays.isVisible = false
+            binding.songRating.isVisible = false
+            return
+        }
+        // Key building allocates a path string, so only look it up when the line is shown
+        val songStats: SongStats? =
+            stats ?: SortStats.snapshot.takeIf { it.isNotEmpty() }?.get(song.statsKey())
+        val duration: String = song.durationMs.formatDurationMs(false)
+        val plays: Int = songStats?.playCount ?: 0
+        if (!showStats) {
+            // Stacked if the row has two lines, else side by side
+            binding.songSide.text =
+                when {
+                    plays == 0 -> duration
+                    ListZoom.showInfo(zoom) -> "$duration\n▶$plays"
+                    else -> "▶$plays  $duration"
+                }
+            binding.songPlays.isVisible = false
+            binding.songRating.isVisible = false
+            return
+        }
+        binding.songExtra.text = duration
+        binding.songPlays.isVisible = plays > 0
+        binding.songPlays.text = "▶$plays"
+        val rating: Int = songStats?.rating ?: 0
+        binding.songRating.isVisible = rating > 0
+        binding.songRating.text = "★".repeat(rating)
+    }
 }
 
 /** Rearranges an item between a row (list) and a cover-on-top cell (grid) depending on zoom. */
