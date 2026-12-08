@@ -64,6 +64,7 @@ import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.confirmRemove
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
@@ -182,7 +183,15 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
         binding.queueSelectionClose.setOnClickListener { setSelection(setOf()) }
         binding.queueSelectionDelete.setOnClickListener {
-            deleteLauncher.requestDelete(requireContext(), selectedSongs())
+            val songs: List<Song> = selectedSongs()
+            if (songs.isEmpty()) return@setOnClickListener
+            requireContext()
+                .confirmRemove(
+                    R.string.lng_remove_from_queue,
+                    songs.size,
+                    onRemove = ::removeSelected,
+                    onDeleteFiles = { deleteLauncher.requestDelete(requireContext(), songs) },
+                )
         }
         binding.queueSelectionRate.setOnClickListener {
             val songs: List<Song> = selectedSongs()
@@ -210,10 +219,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             else listModel.openMenu(R.menu.selection, songs)
             setSelection(setOf())
         }
-        binding.queueSelectionRemove.setOnClickListener {
-            __selected.sortedDescending().forEach { queueModel.removeQueueDataItem(it) }
-            setSelection(setOf())
-        }
+        binding.queueSelectionRemove.setOnClickListener { removeSelected() }
         binding.queueSelectionShare.setOnClickListener {
             requireContext().share(selectedSongs())
             setSelection(setOf())
@@ -374,6 +380,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         if (position == RecyclerView.NO_POSITION) return
         __anchor = position
         setSelection(if (position in __selected) __selected - position else __selected + position)
+    }
+
+    private fun removeSelected() {
+        __selected.sortedDescending().forEach { queueModel.removeQueueDataItem(it) }
+        setSelection(setOf())
     }
 
     private fun selectedSongs(): List<Song> {

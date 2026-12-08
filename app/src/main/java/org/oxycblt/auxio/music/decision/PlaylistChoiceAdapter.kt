@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.music.decision
 
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.databinding.ItemPickerChoiceBinding
 import org.oxycblt.auxio.list.ClickableListListener
@@ -58,8 +59,11 @@ class PlaylistChoiceViewHolder private constructor(private val binding: ItemPick
         listener.bind(choice, this)
         binding.pickerImage.apply {
             bind(choice.playlist)
-            isActivated = choice.alreadyAdded
+            // The checkbox says it already
+            isActivated = choice.alreadyAdded && choice.checked == null
         }
+        binding.pickerCheck.isVisible = choice.checked != null
+        binding.pickerCheck.isChecked = choice.checked == true
         binding.pickerName.text = choice.playlist.name.resolve(binding.context)
     }
 
@@ -80,7 +84,8 @@ class PlaylistChoiceViewHolder private constructor(private val binding: ItemPick
             object : SimpleDiffCallback<PlaylistChoice>() {
                 override fun areContentsTheSame(oldItem: PlaylistChoice, newItem: PlaylistChoice) =
                     oldItem.playlist.name == newItem.playlist.name &&
-                        oldItem.alreadyAdded == newItem.alreadyAdded
+                        oldItem.alreadyAdded == newItem.alreadyAdded &&
+                        oldItem.checked == newItem.checked
             }
     }
 }

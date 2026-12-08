@@ -20,6 +20,7 @@ package org.oxycblt.auxio.settings
 
 import android.os.Bundle
 import android.view.View
+import androidx.annotation.StringRes
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
@@ -28,10 +29,13 @@ import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.transition.MaterialFadeThrough
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.ui.AuxioToolbar
+import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.showToast
 import timber.log.Timber as L
 
 /**
@@ -42,6 +46,7 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
     private val musicModel: MusicViewModel by activityViewModels()
+    @Inject lateinit var bulkTasks: BulkTasks
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +61,22 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
         super.onViewCreated(view, savedInstanceState)
         // It's a tab, nothing to go back to
         view.findViewById<AuxioToolbar>(R.id.preferences_toolbar).hideNavigation()
+        collectImmediately(bulkTasks.lyrics) {
+            showProgress(
+                R.string.set_key_bulk_lyrics,
+                R.string.set_key_bulk_lyrics_cancel,
+                R.string.set_bulk_lyrics_desc,
+                it,
+            )
+        }
+        collectImmediately(bulkTasks.waveforms) {
+            showProgress(
+                R.string.set_key_bulk_waveforms,
+                R.string.set_key_bulk_waveforms_cancel,
+                R.string.set_bulk_waveforms_desc,
+                it,
+            )
+        }
     }
 
     override fun onOpenDialogPreference(preference: WrappedDialogPreference) {
@@ -76,10 +97,43 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
             getString(R.string.set_key_audio) -> openOuter(R.id.audio_preferences_fragment)
             getString(R.string.set_key_reindex) -> musicModel.refresh()
             getString(R.string.set_key_rescan) -> musicModel.rescan()
+            getString(R.string.set_key_bulk_lyrics) -> startBulk(bulkTasks.findLyrics())
+            getString(R.string.set_key_bulk_lyrics_cancel) -> bulkTasks.cancelLyrics()
+            getString(R.string.set_key_bulk_waveforms) -> startBulk(bulkTasks.makeWaveforms())
+            getString(R.string.set_key_bulk_waveforms_cancel) -> bulkTasks.cancelWaveforms()
             else -> return super.onPreferenceTreeClick(preference)
         }
 
         return true
+    }
+
+    private fun startBulk(started: Boolean) {
+        if (!started) requireContext().showToast(R.string.lng_bulk_not_ready)
+    }
+
+    private fun showProgress(
+        @StringRes key: Int,
+        @StringRes cancelKey: Int,
+        @StringRes idleRes: Int,
+        progress: BulkTasks.Progress?,
+    ) {
+        findPreference<Preference>(getString(cancelKey))?.isVisible =
+            progress?.state == BulkTasks.State.RUNNING
+        val row: Preference = findPreference(getString(key)) ?: return
+        if (progress == null) {
+            row.summary = getString(idleRes)
+            return
+        }
+        val res: Int =
+            when (progress.state) {
+                BulkTasks.State.RUNNING -> R.string.fmt_bulk_running
+                BulkTasks.State.DONE -> R.string.fmt_bulk_done
+                BulkTasks.State.CANCELLED -> R.string.fmt_bulk_cancelled
+                BulkTasks.State.UNREACHABLE -> R.string.fmt_bulk_unreachable
+            }
+        row.summary =
+            if (progress.state == BulkTasks.State.DONE) getString(res, progress.made)
+            else getString(res, progress.done, progress.total, progress.made)
     }
 
     // These cover the whole app, so they open from the activity's nav rather than the tab's

@@ -96,6 +96,9 @@
     <string name="fmt_dead_space_dp">%d dp</string>
     <string name="lbl_set_cover">Album art</string>
     <string name="lng_delete_failed">Can\'t delete these songs</string>
+    <string name="lng_remove_from_playlist">Remove %s from this playlist?</string>
+    <string name="lng_remove_from_queue">Remove %s from the queue?</string>
+    <string name="lbl_delete_files_instead">Delete the actual files instead</string>
     <string name="lbl_lyrics_loading">Loading lyrics…</string>
     <string name="lbl_lyrics_find">Find lyrics</string>
     <string name="lbl_lyrics_romanize">Romanize</string>
@@ -184,4 +187,15 @@
     <string name="lbl_shuffle_selected">Shuffle selected</string>
     <string name="lbl_sel_shuffled">Shuffled</string>
     <string name="lbl_mix_queue">Mix into queue</string>
+    <string name="set_bulk">All songs</string>
+    <string name="set_bulk_lyrics">Find lyrics for all songs</string>
+    <string name="set_bulk_lyrics_desc">Looks online for songs that have none</string>
+    <string name="set_bulk_waveforms">Make all waveforms</string>
+    <string name="set_bulk_waveforms_desc">Gets the seekbar ready for songs that have none</string>
+    <string name="set_bulk_cancel">Cancel</string>
+    <string name="fmt_bulk_running">%1$d of %2$d checked, %3$d new</string>
+    <string name="fmt_bulk_done">Done, %1$d new</string>
+    <string name="fmt_bulk_cancelled">Cancelled at %1$d of %2$d, %3$d new</string>
+    <string name="fmt_bulk_unreachable">Can\'t reach the lyrics server. Stopped at %1$d of %2$d, %3$d new</string>
+    <string name="lng_bulk_not_ready">Music is still loading</string>
 </resources>

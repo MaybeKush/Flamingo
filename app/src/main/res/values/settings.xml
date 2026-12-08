@@ -12,6 +12,10 @@
 
     <string name="set_key_reindex" translatable="false">auxio_reindex</string>
     <string name="set_key_rescan" translatable="false">auxio_rescan</string>
+    <string name="set_key_bulk_lyrics" translatable="false">flamingo_bulk_lyrics</string>
+    <string name="set_key_bulk_lyrics_cancel" translatable="false">flamingo_bulk_lyrics_cancel</string>
+    <string name="set_key_bulk_waveforms" translatable="false">flamingo_bulk_waveforms</string>
+    <string name="set_key_bulk_waveforms_cancel" translatable="false">flamingo_bulk_waveforms_cancel</string>
     <string name="set_key_observing" translatable="false">auxio_observing</string>
     <string name="set_key_music_dirs" translatable="false">auxio_music_dirs</string>
     <string name="set_key_excluded_dirs" translatable="false">auxio_excluded_dirs</string>

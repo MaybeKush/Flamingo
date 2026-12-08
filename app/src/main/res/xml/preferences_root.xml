@@ -45,4 +45,34 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/set_bulk">
+
+        <Preference
+            app:key="@string/set_key_bulk_lyrics"
+            app:persistent="false"
+            app:summary="@string/set_bulk_lyrics_desc"
+            app:title="@string/set_bulk_lyrics" />
+
+        <Preference
+            app:icon="@drawable/ic_close_24"
+            app:isPreferenceVisible="false"
+            app:key="@string/set_key_bulk_lyrics_cancel"
+            app:persistent="false"
+            app:title="@string/set_bulk_cancel" />
+
+        <Preference
+            app:key="@string/set_key_bulk_waveforms"
+            app:persistent="false"
+            app:summary="@string/set_bulk_waveforms_desc"
+            app:title="@string/set_bulk_waveforms" />
+
+        <Preference
+            app:icon="@drawable/ic_close_24"
+            app:isPreferenceVisible="false"
+            app:key="@string/set_key_bulk_waveforms_cancel"
+            app:persistent="false"
+            app:title="@string/set_bulk_cancel" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>

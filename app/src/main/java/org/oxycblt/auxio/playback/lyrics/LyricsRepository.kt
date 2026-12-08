@@ -94,6 +94,20 @@ constructor(
         return load(song)
     }
 
+    /** Saves the best match without loading it, throws if the server couldn't be asked. */
+    suspend fun fetchQuietly(song: Song): Boolean {
+        val seconds: Int = (song.durationMs / 1000).toInt()
+        val match: LyricsCandidate? =
+            online.bestOrThrow(searchTitle(song), searchArtist(song), seconds)
+        return save(song, match?.raw ?: return false)
+    }
+
+    /** Has lyrics from anywhere, or was emptied on purpose. */
+    suspend fun hasLyrics(song: Song): Boolean =
+        withContext(Dispatchers.IO) {
+            isCleared(song) || runCatching { find(song) }.getOrNull() != null
+        }
+
     suspend fun search(title: String, artist: String): List<LyricsCandidate> =
         online.search(title, artist)
 

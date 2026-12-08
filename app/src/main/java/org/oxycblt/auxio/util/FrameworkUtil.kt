@@ -31,6 +31,8 @@ import android.view.WindowInsets
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatButton
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ShareCompat
@@ -44,6 +46,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.lang.reflect.Field
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.MusicParent
@@ -454,6 +457,35 @@ inline fun <reified T> ActivityResultLauncher<T>.safeLaunch(context: Context, pa
     } catch (e: ActivityNotFoundException) {
         context.showToast(R.string.err_no_app)
     }
+
+/**
+ * Delete for lists that only point at songs, like playlists and the queue. Takes them off the list,
+ * or deletes the files if that box gets ticked.
+ */
+fun Context.confirmRemove(
+    @StringRes questionRes: Int,
+    count: Int,
+    onRemove: () -> Unit,
+    onDeleteFiles: () -> Unit,
+) {
+    var deleteFiles = false
+    MaterialAlertDialogBuilder(this)
+        .setTitle(getString(questionRes, getPlural(R.plurals.fmt_song_count, count)))
+        .setMultiChoiceItems(
+            arrayOf(getString(R.string.lbl_delete_files_instead)),
+            booleanArrayOf(false),
+        ) { dialog, _, checked ->
+            deleteFiles = checked
+            (dialog as AlertDialog)
+                .getButton(AlertDialog.BUTTON_POSITIVE)
+                .setText(if (checked) R.string.lbl_delete else R.string.lbl_remove)
+        }
+        .setNegativeButton(R.string.lbl_cancel, null)
+        .setPositiveButton(R.string.lbl_remove) { _, _ ->
+            if (deleteFiles) onDeleteFiles() else onRemove()
+        }
+        .show()
+}
 
 /** Asks the system to delete the files of [songs], the system shows its own confirmation. */
 fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(context: Context, songs: List<Song>) {

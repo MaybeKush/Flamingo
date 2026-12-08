@@ -279,6 +279,27 @@ constructor(
         }
     }
 
+    /** Puts [song] into the playlists in [add] and takes it out of those in [remove]. */
+    fun setPlaylistsOf(song: Song, add: List<Playlist>, remove: List<Playlist>) {
+        if (add.isEmpty() && remove.isEmpty()) return
+        // One at a time in one job, each change builds on the library the last one left
+        viewModelScope.launch(Dispatchers.IO) {
+            add.forEach { musicRepository.addToPlaylist(listOf(song), it) }
+            remove.forEach { playlist ->
+                musicRepository.rewritePlaylist(playlist, playlist.songs.filterNot { it == song })
+            }
+            if (add.isNotEmpty()) playlistMessage.put(PlaylistMessage.AddSuccess)
+        }
+    }
+
+    /** Take [songs] out of [playlist], the files stay. */
+    fun removeFromPlaylist(playlist: Playlist, songs: List<Song>) {
+        val gone: Set<Song> = songs.toSet()
+        viewModelScope.launch(Dispatchers.IO) {
+            musicRepository.rewritePlaylist(playlist, playlist.songs.filterNot { it in gone })
+        }
+    }
+
     /**
      * Delete a [Playlist].
      *

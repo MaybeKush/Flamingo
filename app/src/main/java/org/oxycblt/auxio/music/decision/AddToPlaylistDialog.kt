@@ -59,6 +59,7 @@ class AddToPlaylistDialog :
 
     override fun onConfigDialog(builder: AlertDialog.Builder) {
         builder.setTitle(R.string.lbl_playlists).setNegativeButton(R.string.lbl_cancel, null)
+        if (isChecklist()) builder.setPositiveButton(R.string.lbl_ok) { _, _ -> saveChecks() }
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
@@ -85,6 +86,11 @@ class AddToPlaylistDialog :
     }
 
     override fun onClick(item: PlaylistChoice, viewHolder: RecyclerView.ViewHolder) {
+        if (item.checked != null) {
+            pickerModel.wantedChecks[item.playlist.uid] = !item.checked
+            updatePlaylistChoices(pickerModel.playlistAddChoices.value)
+            return
+        }
         musicModel.addToPlaylist(pickerModel.currentSongsToAdd.value ?: return, item.playlist)
         findNavController().navigateUp()
     }
@@ -97,6 +103,8 @@ class AddToPlaylistDialog :
         //  I could also roll some kind of new playlist textbox into the dialog, but that's
         //  a lot harder.
         val songs = pickerModel.currentSongsToAdd.value ?: return
+        // Making a playlist closes this dialog too, so keep what was ticked
+        if (isChecklist()) saveChecks()
         findNavController()
             .navigateSafe(
                 AddToPlaylistDialogDirections.newPlaylist(
@@ -115,6 +123,24 @@ class AddToPlaylistDialog :
     }
 
     private fun updatePlaylistChoices(choices: List<PlaylistChoice>) {
-        choiceAdapter.update(choices, null)
+        choiceAdapter.update(
+            if (isChecklist()) choices.map { it.copy(checked = isTicked(it)) } else choices,
+            null,
+        )
+    }
+
+    // One song gets a checklist of where it is, more than one just picks where they go
+    private fun isChecklist(): Boolean = args.songUids.size == 1
+
+    private fun isTicked(choice: PlaylistChoice): Boolean =
+        pickerModel.wantedChecks[choice.playlist.uid] ?: choice.alreadyAdded
+
+    private fun saveChecks() {
+        val song: Song = pickerModel.currentSongsToAdd.value?.singleOrNull() ?: return
+        val (remove, add) =
+            pickerModel.playlistAddChoices.value
+                .filter { isTicked(it) != it.alreadyAdded }
+                .partition { it.alreadyAdded }
+        musicModel.setPlaylistsOf(song, add.map { it.playlist }, remove.map { it.playlist })
     }
 }

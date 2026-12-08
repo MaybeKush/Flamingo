@@ -76,8 +76,20 @@ constructor(
         }
     }
 
+    /** Reads [song] again, for when its lyrics changed. */
+    suspend fun reread(song: Song) {
+        loadFromDisk()
+        texts[key(song)] = lyricsRepository.textOf(song) ?: ""
+    }
+
+    /** Writes the index out, if it was ever loaded. */
+    fun flush() {
+        if (__loaded) save()
+    }
+
     private fun key(song: Song): String = song.uid.toString()
 
+    @Synchronized
     private fun loadFromDisk() {
         if (__loaded) return
         __loaded = true
@@ -90,6 +102,7 @@ constructor(
         }
     }
 
+    @Synchronized
     private fun save() {
         runCatching {
             file.bufferedWriter().use { out ->

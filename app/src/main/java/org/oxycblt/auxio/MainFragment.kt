@@ -100,6 +100,7 @@ import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.confirmRemove
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.coordinatorLayoutBehavior
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -418,6 +419,8 @@ class MainFragment :
         // FIXME: This is a consequence of sharing events across several consumers. There has to be
         //  a better way of doing this.
         collect(detailModel.toShow.flow, ::handleShow)
+        collect(listModel.menu.flow, ::leaveSettingsFor)
+        collect(musicModel.playlistDecision.flow, ::leaveSettingsFor)
         collectImmediately(detailModel.editedPlaylist, detailBackCallback::invalidateEnabled)
         collectImmediately(homeModel.showOuter.flow, ::handleShowOuter)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
@@ -832,6 +835,12 @@ class MainFragment :
         return true
     }
 
+    // The Settings tab can't open menus or playlist dialogs asked for by the player,
+    // so Home goes underneath and picks them up
+    private fun leaveSettingsFor(pending: Any?) {
+        if (pending != null && __destId == R.id.settings_page) openPage(R.id.home_fragment, false)
+    }
+
     // Swiping follows the order of the nav bar
     private fun neighbourPage(direction: Int): Int? {
         val pages: List<Int> = LayoutArea.NAV.shown(requireContext()).mapNotNull { PAGES[it] }
@@ -1073,10 +1082,25 @@ class MainFragment :
     }
 
     private fun deleteSelection() {
-        deleteLauncher.requestDelete(
-            requireContext(),
-            listModel.selected.value.filterIsInstance<Song>(),
-        )
+        val songs: List<Song> = listModel.selected.value.filterIsInstance<Song>()
+        if (songs.isEmpty()) return
+        val playlist: Playlist? =
+            detailModel.currentPlaylist.value.takeIf { __destId == R.id.playlist_detail_fragment }
+        // Everywhere else is the library, where delete means the file
+        if (playlist == null) {
+            deleteLauncher.requestDelete(requireContext(), songs)
+            return
+        }
+        requireContext()
+            .confirmRemove(
+                R.string.lng_remove_from_playlist,
+                songs.size,
+                onRemove = {
+                    musicModel.removeFromPlaylist(playlist, songs)
+                    listModel.dropSelection()
+                },
+                onDeleteFiles = { deleteLauncher.requestDelete(requireContext(), songs) },
+            )
     }
 
     private fun singleSelectedSong(): Song? = listModel.selected.value.singleOrNull() as? Song

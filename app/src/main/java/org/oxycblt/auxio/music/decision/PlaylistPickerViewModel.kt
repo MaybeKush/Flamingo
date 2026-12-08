@@ -71,6 +71,9 @@ class PlaylistPickerViewModel @Inject constructor(private val musicRepository: M
     val currentSongsToAdd: StateFlow<List<Song>?>
         field = MutableStateFlow<List<Song>?>(null)
 
+    /** Checkboxes the user flipped, by playlist. Applied on OK. */
+    val wantedChecks = mutableMapOf<Music.UID, Boolean>()
+
     /** The [Playlist]s that [currentSongsToAdd] could be added to. */
     val playlistAddChoices: StateFlow<List<PlaylistChoice>>
         field = MutableStateFlow<List<PlaylistChoice>>(listOf())
@@ -350,4 +353,9 @@ sealed interface ChosenName {
  *   [Playlist].
  * @author Alexander Capehart (OxygenCobalt)
  */
-data class PlaylistChoice(val playlist: Playlist, val alreadyAdded: Boolean)
+data class PlaylistChoice(
+    val playlist: Playlist,
+    val alreadyAdded: Boolean,
+    /** Null unless the choices are a checklist. */
+    val checked: Boolean? = null,
+)

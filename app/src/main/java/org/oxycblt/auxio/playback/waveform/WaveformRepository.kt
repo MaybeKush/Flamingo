@@ -33,13 +33,16 @@ import javax.inject.Singleton
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -56,6 +59,8 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
     private val __decodeLock = Mutex()
     private var __prefetchJob: Job? = null
     private var __prefetchUid: Any? = null
+    private var __bulkJob: Job? = null
+    private var __bulkUid: Any? = null
 
     init {
         __scope.launch {
@@ -70,7 +75,31 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
     suspend fun get(song: Song, onProgress: ((FloatArray) -> Unit)? = null): FloatArray? {
         // The visible song wins over a background prefetch of some other song
         if (__prefetchUid != song.uid) __prefetchJob?.cancel()
+        if (__bulkUid != song.uid && readCache(cacheFileOf(song)) == null) __bulkJob?.cancel()
         return load(song, onProgress)
+    }
+
+    fun isCached(song: Song): Boolean = cacheFileOf(song).length() == BUCKETS.toLong()
+
+    /**
+     * Caches [song] for the bulk job. True if it worked, false if the file can't be decoded, null
+     * if it had to make way for the song on screen.
+     */
+    suspend fun cacheInBackground(song: Song): Boolean? {
+        val decode: Deferred<FloatArray?> = __scope.async { load(song, null) }
+        __bulkJob = decode
+        __bulkUid = song.uid
+        return try {
+            decode.await()
+            isCached(song)
+        } catch (e: CancellationException) {
+            decode.cancel()
+            // Throws if it was the bulk job itself that got cancelled
+            currentCoroutineContext().ensureActive()
+            null
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /** Decode [song] in the background so it's ready when it starts playing. */

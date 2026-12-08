@@ -1,0 +1,176 @@
+/*
+ * Copyright (c) 2026 Auxio Project
+ * BulkTasks.kt is part of Auxio.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+package org.oxycblt.auxio.settings
+
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.playback.lyrics.LyricsBusyException
+import org.oxycblt.auxio.playback.lyrics.LyricsIndex
+import org.oxycblt.auxio.playback.lyrics.LyricsRepository
+import org.oxycblt.auxio.playback.waveform.WaveformRepository
+import org.oxycblt.musikr.Song
+import timber.log.Timber as L
+
+/** Jobs over the whole library. They keep going after Settings is left. */
+@Singleton
+class BulkTasks
+@Inject
+constructor(
+    private val musicRepository: MusicRepository,
+    private val lyricsRepository: LyricsRepository,
+    private val lyricsIndex: LyricsIndex,
+    private val waveformRepository: WaveformRepository,
+) {
+    enum class State {
+        RUNNING,
+        DONE,
+        CANCELLED,
+        /** Gave up, the server wouldn't answer. */
+        UNREACHABLE,
+    }
+
+    /** [done] of [total] songs looked at, [made] of those got something new. */
+    data class Progress(val state: State, val done: Int, val total: Int, val made: Int)
+
+    private val __scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var __lyricsJob: Job? = null
+    private var __waveformJob: Job? = null
+
+    private val _lyrics = MutableStateFlow<Progress?>(null)
+    val lyrics: StateFlow<Progress?> = _lyrics
+
+    private val _waveforms = MutableStateFlow<Progress?>(null)
+    val waveforms: StateFlow<Progress?> = _waveforms
+
+    /** Looks online for every song without lyrics. False if the library isn't loaded yet. */
+    fun findLyrics(): Boolean {
+        if (__lyricsJob?.isActive == true) return true
+        val songs: List<Song> = musicRepository.library?.songs?.toList() ?: return false
+        _lyrics.value = Progress(State.RUNNING, 0, songs.size, 0)
+        __lyricsJob = __scope.launch {
+            var made = 0
+            var failures = 0
+            var index = 0
+            try {
+                while (index < songs.size) {
+                    ensureActive()
+                    val song: Song = songs[index]
+                    var asked = false
+                    if (!lyricsRepository.hasLyrics(song)) {
+                        asked = true
+                        try {
+                            if (lyricsRepository.fetchQuietly(song)) {
+                                lyricsIndex.reread(song)
+                                made++
+                            }
+                            failures = 0
+                        } catch (e: IOException) {
+                            L.w("Lyrics request failed: $e")
+                            if (++failures >= MAX_FAILURES) {
+                                _lyrics.value = Progress(State.UNREACHABLE, index, songs.size, made)
+                                return@launch
+                            }
+                            // Waits longer each time, or as long as the server asks, then retries
+                            val asks: Long = (e as? LyricsBusyException)?.retryAfterMs ?: 0
+                            delay(maxOf(asks, BACKOFF_MS shl (failures - 1)))
+                            continue
+                        }
+                    }
+                    index++
+                    report(_lyrics, index, made)
+                    // Only songs that went online need spacing out
+                    if (asked) delay(LYRICS_GAP_MS)
+                }
+                _lyrics.value = Progress(State.DONE, index, songs.size, made)
+            } finally {
+                lyricsIndex.flush()
+            }
+        }
+        return true
+    }
+
+    /** Draws the seekbar waveform of every song that hasn't got one. */
+    fun makeWaveforms(): Boolean {
+        if (__waveformJob?.isActive == true) return true
+        val library: List<Song> = musicRepository.library?.songs?.toList() ?: return false
+        _waveforms.value = Progress(State.RUNNING, 0, library.size, 0)
+        __waveformJob = __scope.launch {
+            val songs: List<Song> = library.filterNot(waveformRepository::isCached)
+            _waveforms.update {
+                if (it?.state == State.RUNNING) it.copy(total = songs.size) else it
+            }
+            var made = 0
+            var index = 0
+            while (index < songs.size) {
+                ensureActive()
+                val result: Boolean? = waveformRepository.cacheInBackground(songs[index])
+                // The song on screen needed the decoder, try this one again shortly
+                if (result == null) {
+                    delay(INTERRUPTED_MS)
+                    continue
+                }
+                if (result) made++
+                index++
+                report(_waveforms, index, made)
+                // Breathing room, decoding flat out heats the phone
+                delay(WAVEFORM_GAP_MS)
+            }
+            _waveforms.value = Progress(State.DONE, index, songs.size, made)
+        }
+        return true
+    }
+
+    fun cancelLyrics() = cancel(__lyricsJob, _lyrics)
+
+    fun cancelWaveforms() = cancel(__waveformJob, _waveforms)
+
+    private fun cancel(job: Job?, progress: MutableStateFlow<Progress?>) {
+        job?.cancel()
+        progress.update {
+            if (it?.state == State.RUNNING) it.copy(state = State.CANCELLED) else it
+        }
+    }
+
+    // Never brings a cancelled job back to running
+    private fun report(progress: MutableStateFlow<Progress?>, done: Int, made: Int) {
+        progress.update {
+            if (it?.state == State.RUNNING) it.copy(done = done, made = made) else it
+        }
+    }
+
+    private companion object {
+        const val LYRICS_GAP_MS = 1000L
+        const val WAVEFORM_GAP_MS = 300L
+        const val INTERRUPTED_MS = 3000L
+        const val BACKOFF_MS = 5000L
+        const val MAX_FAILURES = 5
+    }
+}

@@ -19,18 +19,32 @@
 package org.oxycblt.auxio.detail
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
+import android.util.LruCache
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageView
-import android.widget.ScrollView
+import android.widget.LinearLayout
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.view.isInvisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverOverrides
@@ -72,73 +86,165 @@ class CoverSearch(private val activity: FragmentActivity) {
 
     private fun search(term: String, onPicked: suspend (ByteArray) -> Boolean) {
         if (term.isEmpty()) return
-        activity.lifecycleScope.launch {
-            val options: List<CoverFetcher.Option> =
-                withContext(Dispatchers.IO) {
-                    try {
-                        CoverFetcher().search(term)
-                    } catch (e: Exception) {
-                        emptyList()
-                    }
-                }
-            if (options.isEmpty()) {
-                context.showToast(R.string.lng_cover_none)
-                return@launch
-            }
-            showGrid(options, onPicked)
-        }
+        Catalogue(term, onPicked).show()
     }
 
-    // Every result as a tile, tapping one saves it
-    private fun showGrid(
-        options: List<CoverFetcher.Option>,
-        onPicked: suspend (ByteArray) -> Boolean,
-    ) {
-        val dp: Float = activity.resources.displayMetrics.density
-        val margin: Int = (3 * dp).toInt()
-        val cell: Int = ((activity.resources.displayMetrics.widthPixels * 0.78f) / COLUMNS).toInt()
-        val grid =
-            GridLayout(activity).apply {
-                columnCount = COLUMNS
-                setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), 0)
+    // Every result as a tile, tapping one saves it. Reaching the end loads more
+    private inner class Catalogue(
+        term: String,
+        private val onPicked: suspend (ByteArray) -> Boolean,
+    ) : RecyclerView.Adapter<Tile>() {
+        private val sources = ArrayDeque(CoverFetcher().sourcesFor(term))
+        private val options = ArrayList<CoverFetcher.Option>()
+        private val seen = HashSet<String>()
+        private val jobs = SupervisorJob(activity.lifecycleScope.coroutineContext[Job])
+        private val scope = CoroutineScope(activity.lifecycleScope.coroutineContext + jobs)
+        private val thumbGate = Semaphore(THUMB_LOADS)
+        private val thumbs =
+            object : LruCache<String, Bitmap>(THUMB_CACHE_BYTES) {
+                override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
             }
-        val dialog =
-            MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.lbl_album_art)
-                .setView(ScrollView(activity).apply { addView(grid) })
-                .setNegativeButton(android.R.string.cancel, null)
-                .create()
-        for (option in options) {
-            val tile =
-                ImageView(activity).apply {
-                    layoutParams =
-                        GridLayout.LayoutParams().apply {
-                            width = cell
-                            height = cell
-                            setMargins(margin, margin, margin, margin)
-                        }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    setBackgroundColor(0x33FFFFFF)
-                    setOnClickListener {
-                        dialog.dismiss()
-                        save(option.full, onPicked)
+        private val grid = RecyclerView(activity)
+        private val progress = LinearProgressIndicator(activity).apply { isIndeterminate = true }
+        private var __dialog: AlertDialog? = null
+        private var __loading = false
+        private var __failed = false
+
+        fun show() {
+            val metrics = activity.resources.displayMetrics
+            val pad: Int = (12 * metrics.density).toInt()
+            grid.layoutManager = GridLayoutManager(activity, COLUMNS)
+            grid.adapter = this
+            grid.setPadding(pad, 0, pad, 0)
+            grid.addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                        if (!__failed) loadIfNearEnd()
+                    }
+
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                        // A fresh drag retries a failed load
+                        if (newState == RecyclerView.SCROLL_STATE_DRAGGING) loadIfNearEnd()
+                    }
+                },
+            )
+            val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            content.addView(progress)
+            content.addView(
+                grid,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (metrics.heightPixels * GRID_HEIGHT).toInt(),
+                ),
+            )
+            __dialog =
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.lbl_album_art)
+                    .setView(content)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setOnDismissListener { jobs.cancel() }
+                    .show()
+            loadMore()
+        }
+
+        override fun getItemCount(): Int = options.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Tile {
+            val margin: Int = (3 * activity.resources.displayMetrics.density).toInt()
+            val image =
+                object : AppCompatImageView(activity) {
+                    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                        super.onMeasure(widthMeasureSpec, widthMeasureSpec)
                     }
                 }
-            grid.addView(tile)
-            activity.lifecycleScope.launch {
-                val bytes: ByteArray? =
+            image.layoutParams =
+                RecyclerView.LayoutParams(
+                        RecyclerView.LayoutParams.MATCH_PARENT,
+                        RecyclerView.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { setMargins(margin, margin, margin, margin) }
+            image.scaleType = ImageView.ScaleType.CENTER_CROP
+            image.setBackgroundColor(0x33FFFFFF)
+            return Tile(image)
+        }
+
+        override fun onBindViewHolder(holder: Tile, position: Int) {
+            val option: CoverFetcher.Option = options[position]
+            val cached: Bitmap? = thumbs.get(option.thumb)
+            holder.job?.cancel()
+            holder.image.setImageBitmap(cached)
+            holder.image.setOnClickListener {
+                __dialog?.dismiss()
+                save(option.full, onPicked)
+            }
+            if (cached != null) return
+            holder.job = scope.launch {
+                val bitmap: Bitmap? = thumbGate.withPermit {
                     withContext(Dispatchers.IO) {
                         try {
-                            CoverFetcher().download(option.thumb)
+                            val bytes: ByteArray = CoverFetcher().download(option.thumb)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         } catch (e: Exception) {
                             null
                         }
                     }
-                val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                if (bitmap != null) tile.setImageBitmap(bitmap)
+                }
+                if (bitmap == null) return@launch
+                thumbs.put(option.thumb, bitmap)
+                holder.image.setImageBitmap(bitmap)
             }
         }
-        dialog.show()
+
+        override fun onViewRecycled(holder: Tile) {
+            holder.job?.cancel()
+        }
+
+        private fun loadIfNearEnd() {
+            val manager = grid.layoutManager as GridLayoutManager
+            if (manager.findLastVisibleItemPosition() >= options.size - LOAD_AHEAD) loadMore()
+        }
+
+        private fun loadMore() {
+            if (__loading) return
+            val source: CoverFetcher.Source = sources.firstOrNull() ?: return
+            __loading = true
+            __failed = false
+            progress.isInvisible = false
+            scope.launch {
+                val found: List<CoverFetcher.Option>? =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            CoverFetcher().search(source)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                __loading = false
+                progress.isInvisible = true
+                if (found == null) {
+                    __failed = true
+                    if (options.isEmpty()) giveUp(R.string.lng_cover_failed)
+                    return@launch
+                }
+                sources.removeFirst()
+                val fresh: List<CoverFetcher.Option> = found.filter { seen.add(it.thumb) }
+                val start: Int = options.size
+                options.addAll(fresh)
+                notifyItemRangeInserted(start, fresh.size)
+                if (sources.isEmpty() && options.isEmpty()) giveUp(R.string.lng_cover_none)
+                // Might still be at the end, like when a search found nothing new
+                else grid.post { loadIfNearEnd() }
+            }
+        }
+
+        private fun giveUp(@StringRes messageRes: Int) {
+            context.showToast(messageRes)
+            __dialog?.dismiss()
+        }
+    }
+
+    private class Tile(val image: ImageView) : RecyclerView.ViewHolder(image) {
+        var job: Job? = null
     }
 
     private fun save(url: String, onPicked: suspend (ByteArray) -> Boolean) {
@@ -162,6 +268,10 @@ class CoverSearch(private val activity: FragmentActivity) {
 
     private companion object {
         const val COLUMNS = 3
+        const val LOAD_AHEAD = 12
+        const val THUMB_LOADS = 4
+        const val THUMB_CACHE_BYTES = 24 * 1024 * 1024
+        const val GRID_HEIGHT = 0.6f
     }
 }
 
