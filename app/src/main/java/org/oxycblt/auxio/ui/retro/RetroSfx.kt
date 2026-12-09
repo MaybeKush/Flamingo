@@ -23,13 +23,12 @@ import android.app.Dialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -80,32 +79,32 @@ enum class Sfx(@RawRes val res: Int, val isButton: Boolean = false) {
 private class Sound(val track: AudioTrack, val rate: Int)
 
 /**
- * The Retro theme's sound effects, out of the phone's own speaker whatever the music plays on
- * unless that's turned off. Does nothing under any other theme.
+ * The Retro theme's sound effects. Does nothing under any other theme.
  */
 object RetroSfx {
     // The files are all the same loudness, buttons land right at full volume
     private const val VOLUME = 0.869f
     private const val BUTTON_BOOST = 1.15f
+    // Under music the sounds back off, the queue sound is quieter either way
+    private const val MUSIC_DUCK = 0.5f
+    private const val QUEUE_DUCK = 0.5f
     private const val GATHER_MS = 50L
     private const val BIG_DP = 56
+    private const val TAB_QUIET_MS = 600L
 
+    /** Set by the player, the sounds are quieter while it's true. */
+    var musicPlaying = false
     private var __on = false
     private val __sounds = mutableMapOf<Sfx, Sound>()
     private var __app: Context? = null
     // Each load gets a number, a slower older one can't land over a newer one
     private var __loads = 0
     private var __strength = 1f
-    private var __speakerOnly = true
+    private var __tabUntil = 0L
     private val __settingsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             val app: Context = __app ?: return@OnSharedPreferenceChangeListener
             when (key) {
-                app.getString(R.string.set_key_sfx_speaker) -> {
-                    __speakerOnly = prefs.getBoolean(key, true)
-                    val device: AudioDeviceInfo? = if (__speakerOnly) speakerOf(app) else null
-                    for (sound in __sounds.values) sound.track.setPreferredDevice(device)
-                }
                 app.getString(R.string.set_key_sfx_strength) -> {
                     __strength = prefs.getFloat(key, 1f)
                     reload()
@@ -114,14 +113,17 @@ object RetroSfx {
         }
     private var __pending: Sfx? = null
     private var __button: Sfx? = null
+    private var __buttonExempt = false
     private val __handler = Handler(Looper.getMainLooper())
     private val __flush = Runnable {
         val button: Sfx? = __button
         // A button beats a plain click
         val other: Sfx? = __pending.takeUnless { button != null && it == Sfx.CLICK }
+        val exempt: Boolean = __buttonExempt
         __button = null
+        __buttonExempt = false
         __pending = null
-        button?.let { start(it, VOLUME * BUTTON_BOOST) }
+        button?.let { start(it, VOLUME * BUTTON_BOOST, exempt) }
         other?.let { start(it, VOLUME) }
     }
 
@@ -140,7 +142,6 @@ object RetroSfx {
         __on = true
         val app: Context = context.applicationContext
         __app = app
-        __speakerOnly = prefs.getBoolean(app.getString(R.string.set_key_sfx_speaker), true)
         __strength = prefs.getFloat(app.getString(R.string.set_key_sfx_strength), 1f)
         prefs.registerOnSharedPreferenceChangeListener(__settingsListener)
         reload()
@@ -156,9 +157,8 @@ object RetroSfx {
         val app: Context = __app ?: return
         val load: Int = ++__loads
         val gain: Float = __strength
-        val speaker: AudioDeviceInfo? = if (__speakerOnly) speakerOf(app) else null
         Thread {
-            val loaded: Map<Sfx, Sound> = load(app, gain, speaker)
+            val loaded: Map<Sfx, Sound> = load(app, gain)
             __handler.post {
                 if (__on && load == __loads) {
                     release()
@@ -169,13 +169,7 @@ object RetroSfx {
             .start()
     }
 
-    private fun speakerOf(context: Context): AudioDeviceInfo? =
-        context
-            .getSystemService(AudioManager::class.java)
-            ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            ?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-
-    private fun load(context: Context, gain: Float, speaker: AudioDeviceInfo?): Map<Sfx, Sound> {
+    private fun load(context: Context, gain: Float): Map<Sfx, Sound> {
         // Game usage follows the media volume and leaves the music alone
         val attributes: AudioAttributes =
             AudioAttributes.Builder()
@@ -207,7 +201,6 @@ object RetroSfx {
                     continue
                 }
             track.write(wav.pcm, 0, wav.pcm.size)
-            track.setPreferredDevice(speaker)
             sounds[sfx] = Sound(track, wav.rate)
         }
         return sounds
@@ -252,16 +245,29 @@ object RetroSfx {
         return null
     }
 
-    fun play(sfx: Sfx) {
+    /** [exempt] sounds stay at full volume while a song plays. */
+    fun play(sfx: Sfx, exempt: Boolean = false) {
         if (!__on || __strength <= 0f) return
+        // The page a tab opens is covered by the tab's own sound
+        if (
+            (sfx == Sfx.TRANSITION || sfx == Sfx.TRANSITION_BACK) &&
+                SystemClock.uptimeMillis() < __tabUntil
+        )
+            return
         if (__pending == null && __button == null) __handler.postDelayed(__flush, GATHER_MS)
         val waiting: Sfx? = if (sfx.isButton) __button else __pending
         if (waiting != null && sfx < waiting) return
-        if (sfx.isButton) __button = sfx else __pending = sfx
+        if (sfx.isButton) {
+            __button = sfx
+            __buttonExempt = exempt
+        } else __pending = sfx
     }
 
-    private fun start(sfx: Sfx, volume: Float) {
+    private fun start(sfx: Sfx, requested: Float, exempt: Boolean = false) {
         val sound: Sound = __sounds[sfx] ?: return
+        var volume: Float = requested
+        if (sfx == Sfx.QUEUE) volume *= QUEUE_DUCK
+        if (musicPlaying && !exempt) volume *= MUSIC_DUCK
         val track: AudioTrack = sound.track
         val pitch: Float = 0.9f + Random.nextFloat() * 0.2f
         // Same sound again cuts the last one short and starts over
@@ -275,7 +281,12 @@ object RetroSfx {
     }
 
     /** For views that handle their own touches, the rest are picked up by [touch]. */
-    fun tapped(view: View) = play(soundOf(view))
+    fun tapped(view: View) {
+        if (view is NavigationBarItemView) __tabUntil = SystemClock.uptimeMillis() + TAB_QUIET_MS
+        val playPause: Boolean =
+            view.id == R.id.playback_play_pause || view.id == R.id.lyrics_strip_play_pause
+        play(soundOf(view), playPause)
+    }
 
     /** Every touch of a window goes through here, [dispatch] hands it on. */
     fun touch(window: Window, event: MotionEvent, dispatch: () -> Boolean): Boolean {
@@ -339,7 +350,7 @@ object RetroSfx {
 
     @SuppressLint("RestrictedApi")
     private fun soundOf(view: View): Sfx {
-        if (view is NavigationBarItemView) return Sfx.TRANSITION
+        if (view is NavigationBarItemView) return Sfx.TOGGLE
         if (view.id == R.id.playback_repeat || view.id == R.id.playback_shuffle) return Sfx.TOGGLE
         if (view is Chip && !view.isCheckable) return Sfx.SMALL_BUTTON
         // The second one is for settings rows with a switch in them

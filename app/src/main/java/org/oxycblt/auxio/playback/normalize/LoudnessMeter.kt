@@ -118,7 +118,7 @@ class LoudnessMeter(sampleRate: Int, private val channels: Int) {
         // Same reference as ReplayGain 2
         const val TARGET_LUFS = -18.0
         const val MAX_CUT_DB = 20.0
-        const val MAX_BOOST_DB = 12.0
+        const val MAX_BOOST_DB = 20.0
         const val STEPS_PER_BLOCK = 4
         // A 1 second blast touches about this many blocks
         const val GLITCH_BLOCKS = 15

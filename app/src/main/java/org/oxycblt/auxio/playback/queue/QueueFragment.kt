@@ -49,6 +49,7 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
+import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -145,6 +146,9 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueOpenQueues.setOnClickListener {
             QueuesDialog().show(childFragmentManager, "queues")
         }
+        binding.queueEndButton.setOnClickListener {
+            binding.context.showQueueEnds(queueModel.queueEnd.value, queueModel::setQueueEnd)
+        }
         binding.queueStopToggle.setOnClickListener {
             if (queueModel.stopMarker.value >= 0) queueModel.setStopMarker(-1)
             // Right below the playing song
@@ -181,6 +185,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         collectImmediately(queueModel.added, queueAdapter::setAdded)
         collectImmediately(homeModel.stats) { queueAdapter.refreshStats() }
         collectImmediately(queueModel.stopMarker, ::updateStopMarker)
+        collectImmediately(queueModel.queueEnd) { requireBinding().queueEndButton.setIconResource(it.icon) }
     }
 
     private fun arrangeSelectionButtons(binding: FragmentQueueBinding) {

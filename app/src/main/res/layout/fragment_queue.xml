@@ -31,6 +31,20 @@
                 android:layout_weight="1" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/queue_end_button"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_queue_end"
+                app:icon="@drawable/ic_repeat_on_24"
+                app:iconGravity="textEnd" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/queue_open_queues"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"

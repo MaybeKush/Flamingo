@@ -32,18 +32,14 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.random.Random
 
 // The blobs behind the whole app. There's only one, on the activity, so pages and tabs slide over
-// it instead of bringing their own. The blobs drift slowly while the app is on screen
+// it instead of bringing their own. They stay put, only a song change recolors them
 class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
     // Reshuffled per app start
     private val random = Random(session)
@@ -54,11 +50,6 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         val radius: Float,
         val hue: Float,
         val alpha: Int,
-        // Fractions of the screen, and how long one loop takes
-        val driftX: Float,
-        val driftY: Float,
-        val period: Float,
-        val phase: Float,
     ) {
         var from = 0
         var to = 0
@@ -98,7 +89,7 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         invalidateSelf()
     }
 
-    /** What's under [x], [y] (from the top left), for picking button colors. Drift is left out. */
+    /** What's under [x], [y] (from the top left), for picking button colors. */
     fun colorAt(x: Float, y: Float): Int {
         val width: Float = bounds.width().toFloat()
         val height: Float = bounds.height().toFloat()
@@ -115,9 +106,6 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         val bounds: Rect = bounds
         if (bounds.isEmpty) return
         val now: Long = SystemClock.uptimeMillis()
-        // Stays still with animations turned off in the system settings
-        val moving: Boolean =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
         if (__fading) {
             val ratio: Float = ((now - __fadeStart) / FADE_MS).coerceIn(0f, 1f)
             for (blob in blobs) {
@@ -130,12 +118,6 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         val height: Float = bounds.height().toFloat()
         canvas.drawColor(Color.BLACK)
         for (blob in blobs) {
-            val turn: Float = if (moving) (now % LOOP_MS) / blob.period * 2f * PI.toFloat() else 0f
-            val x: Float = bounds.left + (blob.x + blob.driftX * sin(turn + blob.phase)) * width
-            // Whole multiples of the turn only, or the loop would jump when it wraps
-            val y: Float =
-                bounds.top + (blob.y + blob.driftY * cos(turn + blob.phase * 1.7f)) * height
-            val scale: Float = 1f + 0.06f * sin(turn * 2f + blob.phase)
             val radius: Float = blob.radius * width
             val shader: RadialGradient =
                 blob.shader?.takeIf { blob.shaderRadius == radius }
@@ -145,15 +127,39 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
                     }
             blobPaint.shader = shader
             canvas.save()
-            canvas.translate(x, y)
-            canvas.scale(scale, scale)
+            canvas.translate(bounds.left + blob.x * width, bounds.top + blob.y * height)
             canvas.drawCircle(0f, 0f, radius, blobPaint)
             canvas.restore()
         }
         canvas.drawRect(bounds, grainPaint)
-        if (!moving && !__fading) return
+        if (!__fading) return
         unscheduleSelf(tick)
         scheduleSelf(tick, now + FRAME_MS)
+    }
+
+    /**
+     * Draws what's on screen into [bitmap], whose top left sits at [left], [top] on the backdrop.
+     * Touches nothing the screen draw uses, so it can run off the main thread.
+     */
+    fun renderInto(bitmap: Bitmap, left: Int, top: Int) {
+        val width: Float = bounds.width().toFloat()
+        val height: Float = bounds.height().toFloat()
+        val colors: List<Int> = blobs.map { it.color }
+        val canvas = Canvas(bitmap)
+        canvas.translate(-left.toFloat(), -top.toFloat())
+        canvas.drawColor(Color.BLACK)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        for ((i, blob) in blobs.withIndex()) {
+            val radius: Float = blob.radius * width
+            paint.shader = blobShader(radius, colors[i])
+            canvas.save()
+            canvas.translate(blob.x * width, blob.y * height)
+            canvas.drawCircle(0f, 0f, radius, paint)
+            canvas.restore()
+        }
+        val grain = Paint()
+        grain.shader = BitmapShader(acrylicGrain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        canvas.drawRect(0f, 0f, width, height, grain)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -183,18 +189,12 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
             radius * (1f + jitter(0.3f)),
             hue,
             alpha,
-            0.08f + random.nextFloat() * 0.06f,
-            0.04f + random.nextFloat() * 0.04f,
-            // Whole fractions of the loop, so it wraps around without a jump
-            LOOP_MS / (2 + random.nextInt(3)),
-            random.nextFloat() * 2f * PI.toFloat(),
         )
     }
 
     private companion object {
         const val FRAME_MS = 33L
         const val FADE_MS = 400f
-        const val LOOP_MS = 72_000f
         val session: Int = Random.nextInt()
     }
 }

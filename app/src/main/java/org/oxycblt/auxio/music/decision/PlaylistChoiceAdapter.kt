@@ -20,7 +20,10 @@ package org.oxycblt.auxio.music.decision
 
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemPickerChoiceBinding
 import org.oxycblt.auxio.list.ClickableListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
@@ -28,6 +31,7 @@ import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.context
+import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.inflater
 
 /**
@@ -78,10 +82,17 @@ class PlaylistChoiceViewHolder private constructor(private val binding: ItemPick
          * @param parent The parent to inflate this instance from.
          * @return A new instance.
          */
-        fun from(parent: ViewGroup) =
-            PlaylistChoiceViewHolder(
-                ItemPickerChoiceBinding.inflate(parent.context.inflater, parent, false),
-            )
+        fun from(parent: ViewGroup): PlaylistChoiceViewHolder {
+            val binding = ItemPickerChoiceBinding.inflate(parent.context.inflater, parent, false)
+            // Shorter rows than the other pickers, playlists can be a long list
+            val pad: Int = parent.context.getDimenPixels(R.dimen.spacing_tiny)
+            binding.root.updatePadding(top = pad, bottom = pad)
+            binding.pickerImage.updateLayoutParams {
+                width = parent.context.getDimenPixels(R.dimen.size_picker_cover)
+                height = width
+            }
+            return PlaylistChoiceViewHolder(binding)
+        }
 
         /** A comparator that can be used with DiffUtil. */
         val DIFF_CALLBACK =

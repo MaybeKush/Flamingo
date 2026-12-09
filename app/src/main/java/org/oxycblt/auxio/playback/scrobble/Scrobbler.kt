@@ -56,20 +56,14 @@ constructor(@ApplicationContext context: Context, private val api: ScrobbleApi) 
     fun needsLogin(service: ScrobbleService): Boolean =
         account(service)?.optBoolean("expired") == true
 
-    suspend fun login(
-        service: ScrobbleService,
-        user: String,
-        password: String,
-        apiKey: String,
-        apiSecret: String,
-    ) {
+    suspend fun login(service: ScrobbleService, user: String, password: String) {
         val login: ScrobbleLogin =
-            withContext(Dispatchers.IO) { api.login(service, user, password, apiKey, apiSecret) }
+            withContext(Dispatchers.IO) { api.login(service, user, password) }
         store(service, login)
         flush()
     }
 
-    val hasBrowserLogin: Boolean
+    val hasLastfmLogin: Boolean
         get() = api.hasAppKey
 
     suspend fun requestToken(): String = withContext(Dispatchers.IO) { api.requestToken() }

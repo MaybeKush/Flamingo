@@ -75,6 +75,12 @@ interface PlaybackCommand {
         fun genre(genre: Genre, shuffle: ShuffleMode): PlaybackCommand?
 
         fun playlist(playlist: Playlist, shuffle: ShuffleMode): PlaybackCommand?
+
+        /**
+         * Playback of the category after [parent] in its list (next artist, album, ...). With [wrap]
+         * the one after the last is the first. Null when there is none.
+         */
+        fun nextCategory(parent: MusicParent?, wrap: Boolean, shuffle: ShuffleMode): PlaybackCommand?
     }
 }
 
@@ -143,6 +149,44 @@ constructor(
 
     override fun playlist(playlist: Playlist, shuffle: ShuffleMode) =
         newCommand(null, playlist, playlist.songs, shuffle)
+
+    override fun nextCategory(
+        parent: MusicParent?,
+        wrap: Boolean,
+        shuffle: ShuffleMode,
+    ): PlaybackCommand? {
+        val library = musicRepository.library ?: return null
+        val siblings: List<MusicParent> =
+            when (parent) {
+                is Album -> listSettings.albumSort.albums(library.albums)
+                is Artist -> listSettings.artistSort.artists(library.artists)
+                is Genre -> listSettings.genreSort.genres(library.genres)
+                is Playlist -> listSettings.playlistSort.playlists(library.playlists)
+                else -> return null
+            }
+        val at: Int = siblings.indexOfFirst { it.uid == parent.uid }
+        if (at < 0) return null
+        // Empty categories are skipped
+        for (step in 1..siblings.size) {
+            var to: Int = at + step
+            if (to >= siblings.size) {
+                if (!wrap) return null
+                to -= siblings.size
+            }
+            val next: MusicParent = siblings[to]
+            val command: PlaybackCommand? =
+                when (next) {
+                    is Album -> newCommand(null, next, listSettings.albumSongSort, shuffle)
+                    is Artist -> newCommand(null, next, listSettings.artistSongSort, shuffle)
+                    is Genre -> newCommand(null, next, listSettings.genreSongSort, shuffle)
+                    is Playlist ->
+                        if (next.songs.isEmpty()) null
+                        else newCommand(null, next, next.songs, shuffle)
+                }
+            if (command != null) return command
+        }
+        return null
+    }
 
     private fun <T : MusicParent> newCommand(
         song: Song,

@@ -293,10 +293,14 @@ class PlaylistPickerViewModel @Inject constructor(private val musicRepository: M
         val library = musicRepository.library ?: return
         L.d("Refreshing playlist choices")
         playlistAddChoices.value =
-            Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING).playlists(library.playlists).map {
-                val songSet = it.songs.toSet()
-                PlaylistChoice(it, songs.all(songSet::contains))
-            }
+            Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING)
+                .playlists(library.playlists)
+                // Stable, so equal counts stay by name
+                .sortedByDescending { it.songs.size }
+                .map {
+                    val songSet = it.songs.toSet()
+                    PlaylistChoice(it, songs.all(songSet::contains))
+                }
     }
 
     private companion object {

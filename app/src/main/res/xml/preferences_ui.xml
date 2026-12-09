@@ -46,12 +46,6 @@
         app:key="@string/set_key_retro_header"
         app:title="@string/set_style_retro">
 
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="@string/set_key_sfx_speaker"
-            app:summary="@string/set_sfx_speaker_desc"
-            app:title="@string/set_sfx_speaker" />
-
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_sfx_strength"
             app:title="@string/set_sfx_strength" />

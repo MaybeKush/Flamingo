@@ -33,6 +33,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.Spatial
 import org.oxycblt.auxio.util.getDimen
@@ -123,6 +124,8 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
         isCurrentlyActive: Boolean,
     ) {
         val holder = viewHolder as ViewHolder
+        if (isCurrentlyActive)
+            (recyclerView.adapter as? FlexibleListAdapter<*, *>)?.holdFollow(true)
 
         // Hook drag events to "lifting" the item (i.e raising it's elevation). Make sure
         // this is only done once when the item is initially picked up.
@@ -171,6 +174,7 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
     override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         // When an elevated item is cleared, we reset the elevation using another animation.
         val holder = viewHolder as ViewHolder
+        (recyclerView.adapter as? FlexibleListAdapter<*, *>)?.holdFollow(false)
 
         // This function can be called multiple times, so only start the animation when the view's
         // translationZ is already non-zero.

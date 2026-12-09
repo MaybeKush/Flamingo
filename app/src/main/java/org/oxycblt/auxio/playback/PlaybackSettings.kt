@@ -79,6 +79,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val seekStepSec: Int
     /** What starting new playback does with the songs queued by hand. */
     var queuedAction: QueuedAction
+    /** What happens when the queue runs out. */
+    var queueEnd: QueueEnd
     /** Playback speed counted in dial ticks, [SPEED_TICKS_NORMAL] is 1x. */
     var speedTicks: Int
     val speed: Float
@@ -102,6 +104,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
         fun onPauseOnRepeatChanged() {}
 
         fun onSpeedChanged() {}
+
+        fun onQueueEndChanged() {}
     }
 }
 
@@ -199,6 +203,17 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             }
         }
 
+    override var queueEnd: QueueEnd
+        get() =
+            QueueEnd.entries.getOrElse(
+                sharedPreferences.getInt(getString(R.string.set_key_queue_end), 0),
+            ) {
+                QueueEnd.STOP
+            }
+        set(value) {
+            sharedPreferences.edit { putInt(getString(R.string.set_key_queue_end), value.ordinal) }
+        }
+
     override var speedTicks: Int
         get() = sharedPreferences.getInt(getString(R.string.set_key_speed), SPEED_TICKS_NORMAL)
         set(value) {
@@ -286,6 +301,7 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
                 listener.onPauseOnRepeatChanged()
             }
             getString(R.string.set_key_speed) -> listener.onSpeedChanged()
+            getString(R.string.set_key_queue_end) -> listener.onQueueEndChanged()
         }
     }
 

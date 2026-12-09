@@ -40,12 +40,15 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.fs.Format
 import org.oxycblt.musikr.metadata.TagWriter
@@ -70,6 +73,10 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
     private val __backup = File(context.noBackupFilesDir, "normalize_backup")
     private val __backupOwner = File(context.noBackupFilesDir, "normalize_backup_uri")
     private val __fileLock = Any()
+    private val __autoScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val __autoLock = Mutex()
+    // Songs already tried on their own, so a broken one isn't decoded on every play
+    private val __asked = HashSet<String>()
 
     private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes
@@ -106,7 +113,18 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
         return null
     }
 
+    /**
+     * Measures [song] in the background if it has no volume yet, so a song nobody ran "Normalize
+     * all" on still plays normalized. It takes over once the measuring is done.
+     */
+    fun measureSoon(song: Song) {
+        if (!needsAnalysis(song)) return
+        synchronized(__asked) { if (!__asked.add(keyOf(song))) return }
+        __autoScope.launch { __autoLock.withLock { analyze(song) } }
+    }
+
     fun clearMeasured() {
+        synchronized(__asked) { __asked.clear() }
         __forced.edit { clear() }
         __gains.edit { clear() }
         _changes.update { it + 1 }

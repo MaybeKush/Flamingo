@@ -45,6 +45,8 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
     @Suppress("LeakingThis") private val differ = FlexibleListDiffer(this, diffCallback)
 
     private var __recycler: RecyclerView? = null
+    private var __held = false
+    private var __pending: AcrylicPalette? = null
 
     final override fun getItemCount() = differ.currentList.size
 
@@ -62,12 +64,29 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
      * The rows were inflated with the old song's accent, so they're built again with the new one.
      */
     override fun follow(palette: AcrylicPalette) {
+        // Rebuilding the rows under a finger would drop the drag
+        if (__held) {
+            __pending = palette
+            return
+        }
         val recycler: RecyclerView = __recycler ?: return
         val state: Parcelable? = recycler.layoutManager?.onSaveInstanceState()
-        recycler.swapAdapter(this, true)
+        // The recycler may hold this inside a ConcatAdapter
+        recycler.swapAdapter(recycler.adapter, true)
         // Or the old rows come straight back out of the pool
         recycler.recycledViewPool.clear()
         state?.let { recycler.layoutManager?.onRestoreInstanceState(it) }
+    }
+
+    /** Puts off [follow] while a row is being dragged, it runs once [hold] is false again. */
+    fun holdFollow(hold: Boolean) {
+        if (__held == hold) return
+        __held = hold
+        if (hold) return
+        __pending?.let {
+            __pending = null
+            follow(it)
+        }
     }
 
     /** The current list stored by the adapter's differ instance. */

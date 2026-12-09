@@ -37,11 +37,11 @@ fun Context.showRepeatModes(current: RepeatMode, onPick: (RepeatMode) -> Unit) {
                 this,
                 R.layout.item_repeat_mode,
                 R.id.repeat_mode_name,
-                RepeatMode.entries,
+                RepeatMode.selectable,
             ) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val row: View = super.getView(position, convertView, parent)
-                val mode: RepeatMode = RepeatMode.entries[position]
+                val mode: RepeatMode = RepeatMode.selectable[position]
                 row.findViewById<ImageView>(R.id.repeat_mode_icon).setImageResource(mode.icon)
                 row.findViewById<TextView>(R.id.repeat_mode_name).setText(mode.nameRes)
                 row.findViewById<TextView>(R.id.repeat_mode_info).setText(mode.infoRes)
@@ -51,6 +51,32 @@ fun Context.showRepeatModes(current: RepeatMode, onPick: (RepeatMode) -> Unit) {
         }
     SfxDialogBuilder(this)
         .setTitle(R.string.lbl_repeat_mode)
-        .setAdapter(adapter) { _, position -> onPick(RepeatMode.entries[position]) }
+        .setAdapter(adapter) { _, position -> onPick(RepeatMode.selectable[position]) }
+        .show()
+}
+
+/** Every end of queue behavior with what it does, for the queue's end button. */
+fun Context.showQueueEnds(current: QueueEnd, onPick: (QueueEnd) -> Unit) {
+    val adapter =
+        object :
+            ArrayAdapter<QueueEnd>(
+                this,
+                R.layout.item_repeat_mode,
+                R.id.repeat_mode_name,
+                QueueEnd.entries,
+            ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row: View = super.getView(position, convertView, parent)
+                val end: QueueEnd = QueueEnd.entries[position]
+                row.findViewById<ImageView>(R.id.repeat_mode_icon).setImageResource(end.icon)
+                row.findViewById<TextView>(R.id.repeat_mode_name).setText(end.nameRes)
+                row.findViewById<TextView>(R.id.repeat_mode_info).setText(end.infoRes)
+                row.findViewById<View>(R.id.repeat_mode_current).isInvisible = end != current
+                return row
+            }
+        }
+    SfxDialogBuilder(this)
+        .setTitle(R.string.lbl_queue_end_title)
+        .setAdapter(adapter) { _, position -> onPick(QueueEnd.entries[position]) }
         .show()
 }

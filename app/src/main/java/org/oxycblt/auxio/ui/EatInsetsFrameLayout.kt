@@ -24,6 +24,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Picture
 import android.graphics.Rect
@@ -45,8 +46,12 @@ import androidx.annotation.AttrRes
 import androidx.core.animation.doOnEnd
 import androidx.core.view.children
 import com.google.android.material.color.MaterialColors
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.min
+import org.oxycblt.auxio.ui.acrylic.AcrylicDrawable
+import org.oxycblt.auxio.ui.acrylic.acrylicPage
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.isSeeThrough
 import org.oxycblt.auxio.ui.retro.pixelSteps
@@ -169,19 +174,74 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             if (context.isSeeThrough) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
         val shot: Bitmap = Bitmap.createBitmap(width, bottom - at[1], config)
         // Reads the screen itself, drawing the views by hand would choke on the covers
+        val blobs = if (context.isAcrylic) acrylicPage() else null
+        val backdropAt = IntArray(2)
+        blobs?.first?.getLocationInWindow(backdropAt)
         runCatching {
             PixelCopy.request(
                 window,
                 Rect(at[0], at[1], at[0] + width, bottom),
                 shot,
-                {},
+                { result ->
+                    if (result != PixelCopy.SUCCESS || blobs == null) return@request
+                    keyOutBackdrop(
+                        shot,
+                        page,
+                        blobs.second,
+                        at[0] - backdropAt[0],
+                        at[1] - backdropAt[1],
+                    )
+                },
                 Handler(Looper.getMainLooper()),
             )
         }
             .onSuccess {
-                snapshots.put(page, shot)
+                if (blobs == null) snapshots.put(page, shot)
                 recordStrip(page)
             }
+    }
+
+    // The blobs are one layer on the activity and don't slide, so the picture can't carry them
+    private fun keyOutBackdrop(shot: Bitmap, page: Int, blobs: AcrylicDrawable, left: Int, top: Int) {
+        thread {
+            val width: Int = shot.width
+            val height: Int = shot.height
+            val backdrop: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            blobs.renderInto(backdrop, left, top)
+            val front = IntArray(width)
+            val back = IntArray(width)
+            for (y in 0 until height) {
+                shot.getPixels(front, 0, width, 0, y, width, 1)
+                backdrop.getPixels(back, 0, width, 0, y, width, 1)
+                for (x in 0 until width) front[x] = keyed(front[x], back[x])
+                shot.setPixels(front, 0, width, 0, y, width, 1)
+            }
+            backdrop.recycle()
+            post { snapshots.put(page, shot) }
+        }
+    }
+
+    // Same as the backdrop goes see-through, close to it goes partly see-through
+    private fun keyed(pixel: Int, under: Int): Int {
+        val diff: Int =
+            maxOf(
+                abs(Color.red(pixel) - Color.red(under)),
+                abs(Color.green(pixel) - Color.green(under)),
+                abs(Color.blue(pixel) - Color.blue(under)),
+            )
+        if (diff <= KEY_FROM) return Color.TRANSPARENT
+        if (diff >= KEY_TO) return pixel or 0xFF000000.toInt()
+        val alpha: Float = (diff - KEY_FROM) / (KEY_TO - KEY_FROM).toFloat()
+        // Takes the backdrop back out, so it blends right over whatever it lands on
+        val red: Int = ((Color.red(pixel) - Color.red(under) * (1f - alpha)) / alpha).toInt()
+        val green: Int = ((Color.green(pixel) - Color.green(under) * (1f - alpha)) / alpha).toInt()
+        val blue: Int = ((Color.blue(pixel) - Color.blue(under) * (1f - alpha)) / alpha).toInt()
+        return Color.argb(
+            (alpha * 255).toInt(),
+            red.coerceIn(0, 255),
+            green.coerceIn(0, 255),
+            blue.coerceIn(0, 255),
+        )
     }
 
     /** Takes down the picture that covers for a page while it loads. */
@@ -308,7 +368,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         val shot: Bitmap? = snapshots[page]
         // The picture stops where the bars start
         val top: Float = shot?.height?.toFloat() ?: 0f
-        canvas.drawRect(0f, top, width.toFloat(), height.toFloat(), fillPaint)
+        // Acrylic pages are see-through, a fill would show up as a block over the blobs
+        if (!context.isAcrylic)
+            canvas.drawRect(0f, top, width.toFloat(), height.toFloat(), fillPaint)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             strips[page]?.let { drawStrip(canvas, it, top) }
         if (shot == null) return
@@ -334,6 +396,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         runCatching { content.draw(canvas) }
         strip.endRecording()
         strips.put(page, strip)
+    }
+
+    private companion object {
+        const val KEY_FROM = 10
+        const val KEY_TO = 32
     }
 
     private fun window(): Window? {

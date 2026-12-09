@@ -20,3 +20,4 @@ captures/
 keystore.properties
 lastfm.properties
 *.jks
+claude.lock

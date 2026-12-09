@@ -53,6 +53,7 @@
     <string name="set_key_fade_seek" translatable="false">flamingo_fade_seek</string>
     <string name="set_key_fade_skip" translatable="false">flamingo_fade_skip</string>
     <string name="set_key_speed" translatable="false">flamingo_speed</string>
+    <string name="set_key_queue_end" translatable="false">flamingo_queue_end</string>
     <string name="set_key_speed_button" translatable="false">flamingo_speed_button</string>
     <string name="set_key_scrobble_lastfm" translatable="false">flamingo_scrobble_lastfm</string>
     <string name="set_key_scrobble_librefm" translatable="false">flamingo_scrobble_librefm</string>
@@ -70,7 +71,6 @@
     <string name="set_key_acrylic_header" translatable="false">flamingo_acrylic_header</string>
     <string name="set_key_acrylic_follow" translatable="false">flamingo_acrylic_follow</string>
     <string name="set_key_retro_header" translatable="false">flamingo_retro_header</string>
-    <string name="set_key_sfx_speaker" translatable="false">flamingo_sfx_speaker</string>
     <string name="set_key_sfx_strength" translatable="false">flamingo_sfx_strength</string>
     <string name="set_key_style" translatable="false">flamingo_style</string>
     <string name="set_key_normalize" translatable="false">flamingo_normalize</string>

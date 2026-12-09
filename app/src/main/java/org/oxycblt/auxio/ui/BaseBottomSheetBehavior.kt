@@ -29,6 +29,8 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.PIXEL_FRAME_MS
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getDimen
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemGestureInsetsCompat
@@ -55,6 +57,8 @@ abstract class BaseBottomSheetBehavior<V : View>(context: Context, attributeSet:
         // Disable isFitToContents to make the bottom sheet expand to the top of the screen and
         // not just how much the content takes up.
         isFitToContents = false
+        // Pixel art moves sheets at 12 fps
+        if (context.isRetro) settleStepMs = PIXEL_FRAME_MS
     }
 
     /**

@@ -21,6 +21,7 @@ package org.oxycblt.auxio.search
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -72,6 +73,7 @@ import org.oxycblt.auxio.ui.glass.GlassTint
 import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.retro.PixelField
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.retro.pixelateTree
@@ -216,7 +218,23 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         binding.searchFilterArtists.isChecked = MusicType.ARTISTS in filters
         binding.searchFilterGenres.isChecked = MusicType.GENRES in filters
         binding.searchFilterPlaylists.isChecked = MusicType.PLAYLISTS in filters
-        if (requireContext().isRetro) binding.searchFilters.pixelateTree()
+        if (requireContext().isRetro) {
+            binding.searchFilters.pixelateTree()
+            binding.searchOptions.pixelateTree()
+            // The typing area is its own box so it doesn't read as part of the list
+            val dp: Float = resources.displayMetrics.density
+            binding.searchEditText.apply {
+                background =
+                    InsetDrawable(
+                        PixelField(context),
+                        0,
+                        (6 * dp).toInt(),
+                        (8 * dp).toInt(),
+                        (6 * dp).toInt(),
+                    )
+                setPaddingRelative((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+            }
+        }
         if (requireContext().isGlass) setupGlass(binding)
         binding.searchFilters.apply {
             setOnCheckedStateChangeListener { _, ids ->

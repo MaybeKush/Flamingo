@@ -412,6 +412,60 @@ class PixelPanel(context: Context) : Drawable() {
 
 private const val PANEL_RADIUS = 4
 
+/**
+ * A text field sunk into the page: dark outline, a thin light border, a darker flat fill, no
+ * bevel. The border turns pink while typing.
+ */
+class PixelField(context: Context) : Drawable() {
+    private val __unit: Float =
+        (context.resources.displayMetrics.density * 2f).roundToInt().toFloat()
+    private val __paint = Paint()
+    private val __outline: Int = context.getColor(R.color.retro_outline)
+    private val __border: Int = context.getColor(R.color.retro_highlight)
+    private val __accent: Int = context.accentColor
+    private val __fill: Int =
+        ColorUtils.blendARGB(context.getColor(R.color.retro_page), Color.BLACK, 0.45f)
+    private val __outer = Path()
+    private val __ring = Path()
+    private val __inner = Path()
+    private var __focused = false
+
+    override fun onBoundsChange(bounds: Rect) {
+        val u: Float = __unit
+        __outer.reset()
+        __outer.addSteppedRect(RectF(bounds), u, 3)
+        __ring.reset()
+        __ring.addSteppedRect(RectF(bounds).apply { inset(u, u) }, u, 2)
+        __inner.reset()
+        __inner.addSteppedRect(RectF(bounds).apply { inset(u * 2, u * 2) }, u, 1)
+    }
+
+    override fun draw(canvas: Canvas) {
+        __paint.color = __outline
+        canvas.drawPath(__outer, __paint)
+        __paint.color = if (__focused) __accent else __border
+        canvas.drawPath(__ring, __paint)
+        __paint.color = __fill
+        canvas.drawPath(__inner, __paint)
+    }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val focused: Boolean = android.R.attr.state_focused in state
+        if (focused == __focused) return false
+        __focused = focused
+        invalidateSelf()
+        return true
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** Pixel circle, whole rows of [unit] so the edge steps. */
 fun Canvas.drawPixelDisc(cx: Float, cy: Float, radius: Float, unit: Float, paint: Paint) {
     val rows: Int = (radius / unit).roundToInt()

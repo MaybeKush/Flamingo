@@ -24,6 +24,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
+import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.QueueChange
 import org.oxycblt.auxio.playback.state.RepeatMode
@@ -39,8 +41,12 @@ import timber.log.Timber as L
  * @author Alexander Capehart (OxygenCobalt)
  */
 @HiltViewModel
-class QueueViewModel @Inject constructor(private val playbackManager: PlaybackStateManager) :
-    ViewModel(), PlaybackStateManager.Listener {
+class QueueViewModel
+@Inject
+constructor(
+    private val playbackManager: PlaybackStateManager,
+    private val playbackSettings: PlaybackSettings,
+) : ViewModel(), PlaybackStateManager.Listener {
 
     private val _queue = MutableStateFlow(listOf<Song>())
     /** The current queue. */
@@ -52,6 +58,15 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     /** Controls whether the queue should be force-scrolled to a particular location. */
     val scrollTo: Event<Int>
         field = MutableEvent<Int>()
+
+    /** What happens when the queue runs out. */
+    val queueEnd: StateFlow<QueueEnd>
+        field = MutableStateFlow(playbackSettings.queueEnd)
+
+    fun setQueueEnd(end: QueueEnd) {
+        playbackSettings.queueEnd = end
+        queueEnd.value = end
+    }
 
     /** For each queue position, whether it was added by hand. */
     val added: StateFlow<List<Boolean>>

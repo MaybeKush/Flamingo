@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.detail
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
@@ -87,6 +88,7 @@ import org.oxycblt.auxio.ui.glass.GlassDrawable
 import org.oxycblt.auxio.ui.glass.GlassTint
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.glass.popIn
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.spotOf
@@ -183,6 +185,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     @Inject lateinit var acrylicColors: AcrylicColors
     private var __backdrop: AcrylicHeader? = null
     private var __glass: GlassDrawable? = null
+    private var __popAnim: ValueAnimator? = null
     private var __retro = false
     private var __glassFades: List<Pair<View, GlassDrawable>> = listOf()
     private var __paletteJob: Job? = null
@@ -337,6 +340,15 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
                 targets = row.children.toList(),
             )
         }
+        // The buttons are the page's own, they grow as it opens
+        __popAnim?.cancel()
+        __popAnim =
+            popIn(
+                listOfNotNull(binding.detailActionsStart, binding.detailActionsEnd).flatMap {
+                    it.children.toList()
+                },
+                delay = 120,
+            )
         for ((view, _) in __glassFades) {
             view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeGlassFades() }
         }
@@ -571,6 +583,8 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         __paletteJob?.cancel()
         __backdrop = null
         __glass = null
+        __popAnim?.cancel()
+        __popAnim = null
         __glassFades = listOf()
         binding.detailRecycler.clearOnScrollListeners()
         binding.detailAppbar?.removeOnOffsetChangedListener(this)

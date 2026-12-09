@@ -69,10 +69,10 @@ constructor(
 
     fun attach() {
         playbackSettings.registerListener(this)
-        // So a forced normalize is heard on the song that's already playing
+        // So a measured or forced volume is heard on the song that's already playing
         __forceJob =
             CoroutineScope(Dispatchers.Default).launch {
-                loudnessRepository.forces.drop(1).collect {
+                loudnessRepository.changes.drop(1).collect {
                     synchronized(gainLock) { applyTag(__tag) }
                 }
             }

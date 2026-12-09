@@ -88,6 +88,8 @@ val PIXEL_ICONS: Map<Int, Int> =
         R.drawable.ic_waveform_24 to R.drawable.ic_px_waveform_24,
         R.drawable.ic_stop_one_24 to R.drawable.ic_px_stop_one_24,
         R.drawable.ic_stop_next_24 to R.drawable.ic_px_stop_next_24,
+        R.drawable.ic_arrow_next_24 to R.drawable.ic_px_arrow_next_24,
+        R.drawable.ic_repeat_all_next_24 to R.drawable.ic_px_repeat_all_next_24,
         R.drawable.sel_playing_state_24 to R.drawable.px_sel_playing_state_24,
         R.drawable.sel_shuffle_state_24 to R.drawable.px_sel_shuffle_state_24,
     )

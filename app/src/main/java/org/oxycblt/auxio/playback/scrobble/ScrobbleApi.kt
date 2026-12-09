@@ -57,29 +57,26 @@ class ScrobbleRejectedException(message: String) : Exception(message)
 
 /** Never log anything from in here, it's all passwords and keys. All calls block. */
 class ScrobbleApi @Inject constructor() {
-    /** On ListenBrainz [password] is the user token and the rest is unused. */
-    fun login(
-        service: ScrobbleService,
-        user: String,
-        password: String,
-        apiKey: String,
-        apiSecret: String,
-    ): ScrobbleLogin {
+    /** On ListenBrainz [password] is the user token and [user] is unused. Last.fm uses [session]. */
+    fun login(service: ScrobbleService, user: String, password: String): ScrobbleLogin {
         if (service == ScrobbleService.LISTENBRAINZ) return validateToken(password)
-        val libre: Boolean = service == ScrobbleService.LIBREFM
+        require(service == ScrobbleService.LIBREFM) { "Last.fm logs in through its own page" }
         // Libre.fm takes any key
-        val key: String = if (libre) LIBRE_KEY else apiKey
-        val secret: String = if (libre) LIBRE_KEY else apiSecret
-        val params: MutableMap<String, String> =
-            mutableMapOf("method" to "auth.getMobileSession", "username" to user, "api_key" to key)
+        val key: String = LIBRE_KEY
+        val secret: String = LIBRE_KEY
         // It still uses the old hashed login
-        if (libre) params["authToken"] = md5(user + md5(password))
-        else params["password"] = password
+        val params: MutableMap<String, String> =
+            mutableMapOf(
+                "method" to "auth.getMobileSession",
+                "username" to user,
+                "api_key" to key,
+                "authToken" to md5(user + md5(password)),
+            )
         val reply: String =
             try {
                 signed(service, params, secret)
             } catch (e: ScrobbleAuthException) {
-                if (!libre || user == user.lowercase()) throw e
+                if (user == user.lowercase()) throw e
                 // Unsure if it hashes the name as typed or lowercased
                 params["authToken"] = md5(user.lowercase() + md5(password))
                 signed(service, params, secret)
@@ -92,7 +89,7 @@ class ScrobbleApi @Inject constructor() {
         )
     }
 
-    // Browser login needs the build to have its own key, see lastfm.properties
+    // Last.fm only lets an app log people in with its own key, see lastfm.properties
     val hasAppKey: Boolean
         get() = BuildConfig.LASTFM_KEY.isNotEmpty() && BuildConfig.LASTFM_SECRET.isNotEmpty()
 

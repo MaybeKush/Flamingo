@@ -51,9 +51,12 @@ import kotlinx.coroutines.yield
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.eq.EqualizerAudioProcessor
+import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.persist.PersistenceRepository
 import org.oxycblt.auxio.playback.replaygain.ReplayGainAudioProcessor
+import org.oxycblt.auxio.playback.replaygain.ReplayGainMode
 import org.oxycblt.auxio.playback.scrobble.ScrobbleTracker
 import org.oxycblt.auxio.playback.scrobble.Scrobbler
 import org.oxycblt.auxio.playback.state.DeferredPlayback
@@ -83,6 +86,7 @@ class ExoPlaybackStateHolder(
     private val musicRepository: MusicRepository,
     private val imageSettings: ImageSettings,
     private val statsRepository: StatsRepository,
+    private val loudnessRepository: LoudnessRepository,
     scrobbler: Scrobbler,
 ) :
     PlaybackStateHolder,
@@ -282,19 +286,31 @@ class ExoPlaybackStateHolder(
     }
 
     override fun repeatMode(repeatMode: RepeatMode) {
-        __repeatMode = repeatMode
+        // Loop queue is the queue's end setting now, old saves and the media session land here
+        if (repeatMode == RepeatMode.ALL) playbackSettings.queueEnd = QueueEnd.LOOP
+        __repeatMode = if (repeatMode == RepeatMode.ALL) RepeatMode.NONE else repeatMode
+        updatePlayerRepeat()
+        updatePauseOnRepeat()
+        playbackManager.ack(this, StateAck.RepeatModeChanged)
+        deferSave()
+    }
+
+    private fun updatePlayerRepeat() {
         player.repeatMode =
-            when (repeatMode) {
-                RepeatMode.NONE -> Player.REPEAT_MODE_OFF
+            when (__repeatMode) {
+                RepeatMode.NONE ->
+                    if (playbackSettings.queueEnd == QueueEnd.LOOP) Player.REPEAT_MODE_ALL
+                    else Player.REPEAT_MODE_OFF
                 RepeatMode.TRACK -> Player.REPEAT_MODE_ONE
                 // 1 and 1+ pause before looping, this just stops the queue from "ending"
                 RepeatMode.ALL,
                 RepeatMode.STOP_ONE,
                 RepeatMode.STOP_NEXT -> Player.REPEAT_MODE_ALL
             }
-        updatePauseOnRepeat()
-        playbackManager.ack(this, StateAck.RepeatModeChanged)
-        deferSave()
+    }
+
+    override fun onQueueEndChanged() {
+        updatePlayerRepeat()
     }
 
     override fun newPlayback(command: PlaybackCommand) {
@@ -576,6 +592,18 @@ class ExoPlaybackStateHolder(
             // A one song queue has no item change for the discontinuity listener to see
             if (player.mediaItemCount == 1)
                 player.currentMediaItem?.song?.let { statsRepository.recordPlay(it.statsKey()) }
+            if (playbackSettings.queueEnd.nextCategory) {
+                val command: PlaybackCommand? =
+                    commandFactory.nextCategory(
+                        parent,
+                        playbackSettings.queueEnd == QueueEnd.ALL,
+                        ShuffleMode.IMPLICIT,
+                    )
+                if (command != null) {
+                    playbackManager.play(command, false)
+                    return
+                }
+            }
             goto(0)
             player.pause()
         }
@@ -604,6 +632,15 @@ class ExoPlaybackStateHolder(
             playbackManager.ack(this, StateAck.IndexMoved)
             deferSave()
         }
+        measureNearby()
+    }
+
+    // The next one too, so its volume is known before it starts
+    private fun measureNearby() {
+        if (playbackSettings.replayGainMode == ReplayGainMode.OFF) return
+        player.currentMediaItem?.song?.let(loudnessRepository::measureSoon)
+        if (player.hasNextMediaItem())
+            player.getMediaItemAt(player.nextMediaItemIndex).song?.let(loudnessRepository::measureSoon)
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
@@ -622,6 +659,8 @@ class ExoPlaybackStateHolder(
             L.d("Player state changed, must synchronize state")
             playbackManager.ack(this, StateAck.ProgressionChanged)
         }
+        // A restored song never gets a transition, so start measuring once it plays
+        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) measureNearby()
     }
 
     override fun onSpeedChanged() {
@@ -765,6 +804,7 @@ class ExoPlaybackStateHolder(
         private val musicRepository: MusicRepository,
         private val imageSettings: ImageSettings,
         private val statsRepository: StatsRepository,
+        private val loudnessRepository: LoudnessRepository,
         private val scrobbler: Scrobbler,
     ) {
         fun create(): ExoPlaybackStateHolder {
@@ -814,6 +854,7 @@ class ExoPlaybackStateHolder(
                 musicRepository,
                 imageSettings,
                 statsRepository,
+                loudnessRepository,
                 scrobbler,
             )
         }

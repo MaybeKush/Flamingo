@@ -32,10 +32,7 @@ enum class RepeatMode {
      */
     NONE,
 
-    /**
-     * Repeat the whole queue. Songs are played immediately, and playback continues when the queue
-     * repeats.
-     */
+    /** Old loop queue mode, now the queue's end setting. Only kept for saved states. */
     ALL,
 
     /**
@@ -61,8 +58,8 @@ enum class RepeatMode {
      */
     fun increment() =
         when (this) {
-            NONE -> ALL
-            ALL -> TRACK
+            NONE -> TRACK
+            ALL -> NONE
             TRACK -> STOP_ONE
             STOP_ONE -> STOP_NEXT
             STOP_NEXT -> NONE
@@ -115,6 +112,9 @@ enum class RepeatMode {
             }
 
     companion object {
+        /** What the player offers, the loop queue mode left for the queue's end setting. */
+        val selectable: List<RepeatMode> = entries.filter { it != ALL }
+
         /**
          * Convert a [RepeatMode] integer representation into an instance.
          *

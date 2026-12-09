@@ -20,24 +20,30 @@ package org.oxycblt.auxio.playback.scrobble
 
 import android.app.Dialog
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatEditText
-import androidx.core.net.toUri
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
-import org.oxycblt.auxio.util.startIntent
 
 /** Log in to or out of one scrobbling service. */
 @AndroidEntryPoint
@@ -45,7 +51,10 @@ class ScrobbleDialog : DialogFragment() {
     @Inject lateinit var scrobbler: Scrobbler
     private var __logIn: (suspend () -> Unit)? = null
     private var __status: TextView? = null
-    // Waiting to be allowed in the browser
+    private var __root: LinearLayout? = null
+    private var __web: WebView? = null
+    private var __poll: Job? = null
+    // Waiting to be allowed on Last.fm's page
     private var __token: String? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -77,6 +86,7 @@ class ScrobbleDialog : DialogFragment() {
                 val pad: Int = (24 * dp).toInt()
                 setPadding(pad, (8 * dp).toInt(), pad, 0)
             }
+        __root = root
         fun field(hint: Int, hidden: Boolean = false): AppCompatEditText {
             val input =
                 AppCompatEditText(context).apply {
@@ -105,32 +115,31 @@ class ScrobbleDialog : DialogFragment() {
             val token = field(R.string.lbl_scrobble_token, true)
             __status = note(R.string.lng_scrobble_token_kept)
             __logIn = {
-                scrobbler.login(service, "", token.text.toString().trim(), "", "")
+                scrobbler.login(service, "", token.text.toString().trim())
                 done()
             }
-        } else if (service == ScrobbleService.LASTFM && scrobbler.hasBrowserLogin) {
-            __status = note(R.string.lng_scrobble_browser)
-            __logIn = { openBrowser() }
+        } else if (service == ScrobbleService.LASTFM) {
+            if (scrobbler.hasLastfmLogin) {
+                __status = note(R.string.lng_scrobble_browser)
+                __logIn = { openLogin() }
+            } else {
+                __status = note(R.string.lng_scrobble_no_key)
+            }
         } else {
-            val lastfm: Boolean = service == ScrobbleService.LASTFM
-            if (lastfm) note(R.string.lng_scrobble_key)
-            val key = if (lastfm) field(R.string.lbl_scrobble_key) else null
-            val secret = if (lastfm) field(R.string.lbl_scrobble_secret, true) else null
             val name = field(R.string.lbl_scrobble_name)
             val password = field(R.string.lbl_scrobble_password, true)
             __status = note(R.string.lng_scrobble_password_kept)
             __logIn = {
-                scrobbler.login(
-                    service,
-                    name.text.toString().trim(),
-                    password.text.toString(),
-                    key?.text?.toString()?.trim().orEmpty(),
-                    secret?.text?.toString()?.trim().orEmpty(),
-                )
+                scrobbler.login(service, name.text.toString().trim(), password.text.toString())
                 done()
             }
         }
 
+        if (service == ScrobbleService.LASTFM && !scrobbler.hasLastfmLogin)
+            return builder
+                .setView(root)
+                .setPositiveButton(R.string.lbl_ok, null)
+                .create()
         return builder
             .setView(root)
             .setPositiveButton(R.string.lbl_log_in, null)
@@ -140,23 +149,26 @@ class ScrobbleDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        val logIn: suspend () -> Unit = __logIn ?: return
         val button = positiveButton() ?: return
+        // Back where it was after a turn, the page starts over
+        val token: String? = __token
+        if (token != null) return showWindow(token, button)
+        val logIn: suspend () -> Unit = __logIn ?: return
         // Set here so a failed login doesn't close the dialog
         button.setOnClickListener { attempt(button, logIn) }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Back from the browser
-        val token: String = __token ?: return
-        val button: Button = positiveButton() ?: return
-        attempt(button) { finishBrowserLogin(token) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_TOKEN, __token)
+    }
+
+    override fun onDestroyView() {
+        __poll?.cancel()
+        __web?.destroy()
+        __web = null
+        __root = null
+        super.onDestroyView()
     }
 
     private fun positiveButton(): Button? =
@@ -181,29 +193,82 @@ class ScrobbleDialog : DialogFragment() {
         }
     }
 
-    private suspend fun openBrowser() {
+    private suspend fun openLogin() {
         val token: String = scrobbler.requestToken()
-        __token = token
-        __status?.setText(R.string.lng_scrobble_browser)
-        // Not openInBrowser, that one logs the link
-        val intent = Intent(Intent.ACTION_VIEW, scrobbler.authUrl(token).toUri())
-        context?.startIntent(intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // A fresh login, whoever was in here before shouldn't be picked
+        CookieManager.getInstance().removeAllCookies(null)
+        showWindow(token, positiveButton() ?: return)
     }
 
-    private suspend fun finishBrowserLogin(token: String) {
-        try {
-            scrobbler.loginWithToken(token)
-            done()
-        } catch (e: ScrobbleAuthException) {
-            __status?.setText(R.string.lng_scrobble_not_allowed)
-        } catch (e: ScrobbleRejectedException) {
-            // Expired
-            __token = null
-            throw e
-        }
+    // Last.fm's own page in the dialog, the login finishes as soon as it's been allowed there
+    private fun showWindow(token: String, button: Button) {
+        val root: LinearLayout = __root ?: return
+        __token = token
+        __logIn = null
+        val dp: Float = resources.displayMetrics.density
+        val web =
+            WebView(root.context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                webViewClient =
+                    object : WebViewClient() {
+                        // Pages only, nothing gets to open other apps from in here
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): Boolean = request.url.scheme != "https" && request.url.scheme != "http"
+                    }
+                loadUrl(scrobbler.authUrl(token))
+            }
+        __web?.destroy()
+        __web = web
+        root.removeAllViews()
+        root.setPadding(0, 0, 0, 0)
+        // Where a failed login says why
+        val status =
+            TextView(root.context).apply {
+                setText(R.string.lng_scrobble_browser)
+                alpha = 0.7f
+                val pad: Int = (24 * dp).toInt()
+                setPadding(pad, (8 * dp).toInt(), pad, (8 * dp).toInt())
+            }
+        __status = status
+        root.addView(status)
+        root.addView(
+            web,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (480 * dp).toInt()),
+        )
+        button.visibility = View.GONE
+        poll(token)
+    }
+
+    // The token only starts working once it's been allowed, so keep asking
+    private fun poll(token: String) {
+        __poll?.cancel()
+        __poll =
+            lifecycleScope.launch {
+                var tries = 0
+                while (isActive && tries++ < MAX_POLLS) {
+                    delay(POLL_MS)
+                    try {
+                        scrobbler.loginWithToken(token)
+                        done()
+                        return@launch
+                    } catch (e: ScrobbleAuthException) {
+                        // Not allowed yet
+                    } catch (e: IOException) {
+                        // Offline for a moment
+                    } catch (e: ScrobbleRejectedException) {
+                        fail(e)
+                        break
+                    }
+                }
+                __token = null
+            }
     }
 
     private fun done() {
+        CookieManager.getInstance().removeAllCookies(null)
         changed()
         dismissAllowingStateLoss()
     }
@@ -221,6 +286,9 @@ class ScrobbleDialog : DialogFragment() {
         const val CHANGED = "scrobble_changed"
         private const val ARG_SERVICE = "service"
         private const val KEY_TOKEN = "token"
+        private const val POLL_MS = 2000L
+        // A token lasts an hour
+        private const val MAX_POLLS = 1800
 
         fun of(service: ScrobbleService) =
             ScrobbleDialog().apply {

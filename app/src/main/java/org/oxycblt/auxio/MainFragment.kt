@@ -36,7 +36,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -77,7 +76,6 @@ import java.lang.reflect.Method
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.random.Random
 import org.oxycblt.auxio.databinding.FragmentMainBinding
 import org.oxycblt.auxio.detail.AlbumDetailFragmentArgs
 import org.oxycblt.auxio.detail.ArtistDetailFragmentArgs
@@ -137,8 +135,10 @@ import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.ui.glass.GlassDrawable
 import org.oxycblt.auxio.ui.glass.GlassTint
 import org.oxycblt.auxio.ui.glass.glassAccent
+import org.oxycblt.auxio.ui.glass.allButtons
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.glass.popIn
 import org.oxycblt.auxio.ui.retro.NavSfx
 import org.oxycblt.auxio.ui.retro.PixelKey
 import org.oxycblt.auxio.ui.retro.RetroSfx
@@ -214,6 +214,7 @@ class MainFragment :
     private var __selectFading = false
     private var __selectFadeAnim: ValueAnimator? = null
     private var __popAnim: ValueAnimator? = null
+    private var __selectPopAnim: ValueAnimator? = null
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
     private var __hideDistance = 0f
@@ -557,6 +558,7 @@ class MainFragment :
             selectionBackCallback.invalidateEnabled()
         }
         collectImmediately(playbackModel.song, ::updateSong)
+        collectImmediately(playbackModel.isPlaying) { RetroSfx.musicPlaying = it }
         collectImmediately(playbackModel.pagerQueue, ::updateUpNext)
         collect(homeModel.sourceRequest.flow, ::handleSourceRequest)
         collect(homeModel.playlistsRequest.flow, ::handlePlaylistsRequest)
@@ -1327,29 +1329,6 @@ class MainFragment :
         updateFabVisibility(binding, songs, isFastScrolling, homeModel.currentTabType.value)
     }
 
-    // Glass buttons that would just appear grow from nothing instead, a little crooked
-    private fun popIn(buttons: List<View>) {
-        __popAnim?.cancel()
-        val tilts = FloatArray(buttons.size) { Random.nextFloat() * 20f - 10f }
-        val apply = { t: Float ->
-            buttons.forEachIndexed { i, button ->
-                button.scaleX = t
-                button.scaleY = t
-                button.rotation = tilts[i] * (1f - t)
-            }
-        }
-        apply(0f)
-        __popAnim =
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 350
-                interpolator = LinearInterpolator()
-                addUpdateListener { apply(it.animatedValue as Float) }
-                // Cancelling ends it too, so a newer pop starts from clean buttons
-                doOnEnd { apply(1f) }
-                start()
-            }
-    }
-
     // No point in any of these buttons with an empty library
     private fun updateActionRow() {
         val binding = binding ?: return
@@ -1364,8 +1343,16 @@ class MainFragment :
         val target: Float = if (selecting) 1f else 0f
         // Cross-fades already ease in, only a row that just shows up gets the pop
         if (target == __selectFadeTarget && !rowWasShown && binding.mainActionRow.isVisible)
-            if (requireContext().isGlass) popIn(binding.mainActionRow.children.toList())
+            if (requireContext().isGlass) {
+                __popAnim?.cancel()
+                __popAnim = popIn(binding.mainActionRow.children.toList())
+            }
         if (target == __selectFadeTarget) return
+        // The bar fades in, its buttons also grow
+        if (target == 1f && requireContext().isGlass) {
+            __selectPopAnim?.cancel()
+            __selectPopAnim = popIn(binding.mainSelectScroller.allButtons())
+        }
         __selectFadeTarget = target
         __selectFadeAnim?.cancel()
         __selectFading = true
