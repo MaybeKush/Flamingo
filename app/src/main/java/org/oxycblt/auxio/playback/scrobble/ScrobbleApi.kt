@@ -57,7 +57,9 @@ class ScrobbleRejectedException(message: String) : Exception(message)
 
 /** Never log anything from in here, it's all passwords and keys. All calls block. */
 class ScrobbleApi @Inject constructor() {
-    /** On ListenBrainz [password] is the user token and [user] is unused. Last.fm uses [session]. */
+    /**
+     * On ListenBrainz [password] is the user token and [user] is unused. Last.fm uses [session].
+     */
     fun login(service: ScrobbleService, user: String, password: String): ScrobbleLogin {
         if (service == ScrobbleService.LISTENBRAINZ) return validateToken(password)
         require(service == ScrobbleService.LIBREFM) { "Last.fm logs in through its own page" }

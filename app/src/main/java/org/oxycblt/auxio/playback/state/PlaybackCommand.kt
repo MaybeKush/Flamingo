@@ -77,10 +77,14 @@ interface PlaybackCommand {
         fun playlist(playlist: Playlist, shuffle: ShuffleMode): PlaybackCommand?
 
         /**
-         * Playback of the category after [parent] in its list (next artist, album, ...). With [wrap]
-         * the one after the last is the first. Null when there is none.
+         * Playback of the category after [parent] in its list (next artist, album, ...). With
+         * [wrap] the one after the last is the first. Null when there is none.
          */
-        fun nextCategory(parent: MusicParent?, wrap: Boolean, shuffle: ShuffleMode): PlaybackCommand?
+        fun nextCategory(
+            parent: MusicParent?,
+            wrap: Boolean,
+            shuffle: ShuffleMode,
+        ): PlaybackCommand?
     }
 }
 

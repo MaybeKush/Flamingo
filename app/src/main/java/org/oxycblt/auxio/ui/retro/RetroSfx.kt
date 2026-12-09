@@ -78,9 +78,7 @@ enum class Sfx(@RawRes val res: Int, val isButton: Boolean = false) {
 
 private class Sound(val track: AudioTrack, val rate: Int)
 
-/**
- * The Retro theme's sound effects. Does nothing under any other theme.
- */
+/** The Retro theme's sound effects. Does nothing under any other theme. */
 object RetroSfx {
     // The files are all the same loudness, buttons land right at full volume
     private const val VOLUME = 0.869f

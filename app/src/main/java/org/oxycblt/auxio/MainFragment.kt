@@ -134,8 +134,8 @@ import org.oxycblt.auxio.ui.acrylic.tint
 import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.ui.glass.GlassDrawable
 import org.oxycblt.auxio.ui.glass.GlassTint
-import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.allButtons
+import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.glass.popIn

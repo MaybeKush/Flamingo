@@ -52,6 +52,7 @@ fun popIn(buttons: List<View>, delay: Long = 0): ValueAnimator {
 
 /** Every button inside this view, rows and all. */
 fun ViewGroup.allButtons(): List<View> =
-    children.flatMap { if (it is ViewGroup && it !is MaterialButton) it.allButtons() else listOf(it) }
+    children
+        .flatMap { if (it is ViewGroup && it !is MaterialButton) it.allButtons() else listOf(it) }
         .filterIsInstance<MaterialButton>()
         .toList()

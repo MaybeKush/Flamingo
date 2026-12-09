@@ -413,8 +413,8 @@ class PixelPanel(context: Context) : Drawable() {
 private const val PANEL_RADIUS = 4
 
 /**
- * A text field sunk into the page: dark outline, a thin light border, a darker flat fill, no
- * bevel. The border turns pink while typing.
+ * A text field sunk into the page: dark outline, a thin light border, a darker flat fill, no bevel.
+ * The border turns pink while typing.
  */
 class PixelField(context: Context) : Drawable() {
     private val __unit: Float =

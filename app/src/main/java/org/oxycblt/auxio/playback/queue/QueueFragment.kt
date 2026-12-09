@@ -46,10 +46,10 @@ import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.list.recycler.dragSelect
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
-import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -185,7 +185,9 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         collectImmediately(queueModel.added, queueAdapter::setAdded)
         collectImmediately(homeModel.stats) { queueAdapter.refreshStats() }
         collectImmediately(queueModel.stopMarker, ::updateStopMarker)
-        collectImmediately(queueModel.queueEnd) { requireBinding().queueEndButton.setIconResource(it.icon) }
+        collectImmediately(queueModel.queueEnd) {
+            requireBinding().queueEndButton.setIconResource(it.icon)
+        }
     }
 
     private fun arrangeSelectionButtons(binding: FragmentQueueBinding) {

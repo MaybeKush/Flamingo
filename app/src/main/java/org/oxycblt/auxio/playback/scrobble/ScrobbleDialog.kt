@@ -136,10 +136,7 @@ class ScrobbleDialog : DialogFragment() {
         }
 
         if (service == ScrobbleService.LASTFM && !scrobbler.hasLastfmLogin)
-            return builder
-                .setView(root)
-                .setPositiveButton(R.string.lbl_ok, null)
-                .create()
+            return builder.setView(root).setPositiveButton(R.string.lbl_ok, null).create()
         return builder
             .setView(root)
             .setPositiveButton(R.string.lbl_log_in, null)
@@ -245,26 +242,25 @@ class ScrobbleDialog : DialogFragment() {
     // The token only starts working once it's been allowed, so keep asking
     private fun poll(token: String) {
         __poll?.cancel()
-        __poll =
-            lifecycleScope.launch {
-                var tries = 0
-                while (isActive && tries++ < MAX_POLLS) {
-                    delay(POLL_MS)
-                    try {
-                        scrobbler.loginWithToken(token)
-                        done()
-                        return@launch
-                    } catch (e: ScrobbleAuthException) {
-                        // Not allowed yet
-                    } catch (e: IOException) {
-                        // Offline for a moment
-                    } catch (e: ScrobbleRejectedException) {
-                        fail(e)
-                        break
-                    }
+        __poll = lifecycleScope.launch {
+            var tries = 0
+            while (isActive && tries++ < MAX_POLLS) {
+                delay(POLL_MS)
+                try {
+                    scrobbler.loginWithToken(token)
+                    done()
+                    return@launch
+                } catch (e: ScrobbleAuthException) {
+                    // Not allowed yet
+                } catch (e: IOException) {
+                    // Offline for a moment
+                } catch (e: ScrobbleRejectedException) {
+                    fail(e)
+                    break
                 }
-                __token = null
             }
+            __token = null
+        }
     }
 
     private fun done() {

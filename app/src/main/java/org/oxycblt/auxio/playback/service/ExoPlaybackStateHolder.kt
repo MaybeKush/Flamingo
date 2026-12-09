@@ -640,7 +640,10 @@ class ExoPlaybackStateHolder(
         if (playbackSettings.replayGainMode == ReplayGainMode.OFF) return
         player.currentMediaItem?.song?.let(loudnessRepository::measureSoon)
         if (player.hasNextMediaItem())
-            player.getMediaItemAt(player.nextMediaItemIndex).song?.let(loudnessRepository::measureSoon)
+            player
+                .getMediaItemAt(player.nextMediaItemIndex)
+                .song
+                ?.let(loudnessRepository::measureSoon)
     }
 
     override fun onEvents(player: Player, events: Player.Events) {

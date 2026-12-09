@@ -202,7 +202,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     // The blobs are one layer on the activity and don't slide, so the picture can't carry them
-    private fun keyOutBackdrop(shot: Bitmap, page: Int, blobs: AcrylicDrawable, left: Int, top: Int) {
+    private fun keyOutBackdrop(
+        shot: Bitmap,
+        page: Int,
+        blobs: AcrylicDrawable,
+        left: Int,
+        top: Int,
+    ) {
         thread {
             val width: Int = shot.width
             val height: Int = shot.height
