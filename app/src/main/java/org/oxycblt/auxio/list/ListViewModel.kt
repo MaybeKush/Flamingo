@@ -53,6 +53,14 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
     val selected: StateFlow<List<Music>>
         field = MutableStateFlow(listOf<Music>())
 
+    /** Select mode opened by the button, which stays up with nothing picked. */
+    val picking: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
+    /** Whether tapping an item picks it. */
+    val isSelecting: Boolean
+        get() = picking.value || selected.value.isNotEmpty()
+
     private val _menu = MutableEvent<Menu>()
     /**
      * A [Menu] command that is awaiting a view capable of responding to it. Null if none currently.
@@ -166,6 +174,11 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
     /** What the visible list can select all of, set by the list fragment that is on screen. */
     var selectableItems: (() -> List<Music>)? = null
 
+    /** Open select mode without picking anything. */
+    fun startSelecting() {
+        picking.value = true
+    }
+
     /** Select everything in [items], or clear the selection if it's already full. */
     fun selectAll(items: List<Music>) {
         selected.value = if (selected.value.size == items.size) listOf() else items.toList()
@@ -204,17 +217,23 @@ constructor(private val listSettings: ListSettings, private val musicRepository:
      */
     fun takeSelection(): List<Song> {
         L.d("Taking selection")
-        return peekSelection().also { selected.value = listOf() }
+        return peekSelection().also {
+            picking.value = false
+            selected.value = listOf()
+        }
     }
 
     /**
      * Clear the current selection.
      *
-     * @return true if the prior selection was non-empty, false otherwise.
+     * @return true if select mode was on, false otherwise.
      */
     fun dropSelection(): Boolean {
         L.d("Dropping selection [empty=${selected.value.isEmpty()}]")
-        return selected.value.isNotEmpty().also { selected.value = listOf() }
+        return isSelecting.also {
+            picking.value = false
+            selected.value = listOf()
+        }
     }
 
     /**

@@ -26,11 +26,11 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.sort.ShuffleSeed
 import org.oxycblt.auxio.list.sort.Sort
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 /** Asks in what order songs added to the library should show up, hands back the [Sort] picked. */
 class ImportOrderPrompt(private val context: Context) {
@@ -102,7 +102,7 @@ class ImportOrderPrompt(private val context: Context) {
             }
         scroll.addView(content)
 
-        MaterialAlertDialogBuilder(context)
+        SfxDialogBuilder(context)
             .setTitle(R.string.lbl_order_title)
             .setView(scroll)
             .setCancelable(false)

@@ -18,4 +18,5 @@ captures/
 .env
 
 keystore.properties
+lastfm.properties
 *.jks

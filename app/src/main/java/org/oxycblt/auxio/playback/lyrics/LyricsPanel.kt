@@ -20,6 +20,8 @@ package org.oxycblt.auxio.playback.lyrics
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.InsetDrawable
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -31,14 +33,32 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.SeekBar
+import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.children
 import androidx.core.widget.doAfterTextChanged
+import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.PlayerBackdrop
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
+import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.retro.PixelKey
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.accentColor
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.musikr.Song
 
@@ -69,7 +89,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     private val title: TextView
     private val info: TextView
     private val playPause: MaterialButton
-    private val progressBar: SeekBar
+    private val progressBar: LinearProgressIndicator
     private val host: View
     private val romanizeButton: ImageButton
     private val emptyActions: View
@@ -95,6 +115,42 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     private var __dragging = false
     private var __fromList = false
     private var __seeking = false
+    private var __palette: AcrylicPalette? = null
+
+    /** Matches the panel to the player in the acrylic theme. */
+    fun tint(palette: AcrylicPalette) {
+        val page: View = getChildAt(0)
+        val backdrop: PlayerBackdrop =
+            page.background as? PlayerBackdrop
+                ?: PlayerBackdrop(false).also {
+                    page.background = it
+                    // Tool colors go by where they sit
+                    page.onPlacesChanged({ tools() }) { __palette?.let(::tintTools) }
+                }
+        __palette = palette
+        backdrop.palette = palette
+        tintTools(palette)
+        findViewById<View>(R.id.lyrics_strip).setBackgroundColor(palette.floor)
+        lyricsView.accent = palette.primary.content
+        progressBar.setIndicatorColor(palette.primary.content)
+        progressBar.trackColor = ColorUtils.setAlphaComponent(palette.primary.content, 0x40)
+    }
+
+    private fun tools(): List<View> =
+        findViewById<ViewGroup>(R.id.lyrics_tools).children.toList() +
+            findViewById<View>(R.id.lyrics_tools) +
+            findViewById<View>(R.id.lyrics_close)
+
+    private fun tintTools(palette: AcrylicPalette) {
+        val page: View = getChildAt(0)
+        val backdrop: PlayerBackdrop = page.background as? PlayerBackdrop ?: return
+        for (tool in tools()) {
+            if (tool.id == R.id.lyrics_tools) continue
+            val swatch: Swatch = tool.swatchOver(page, palette, backdrop::colorAt)
+            tool.backgroundTintList = swatch.fillList
+            (tool as? ImageView)?.imageTintList = swatch.iconList
+        }
+    }
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_lyrics_panel, this, true)
@@ -102,9 +158,13 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         title = findViewById(R.id.lyrics_strip_song)
         info = findViewById(R.id.lyrics_strip_info)
         playPause = findViewById(R.id.lyrics_strip_play_pause)
-        progressBar = findViewById(R.id.lyrics_strip_progress)
+        progressBar = findViewById(R.id.lyrics_strip_progress_bar)
         host = findViewById(R.id.lyrics_host)
         findViewById<FrameLayout>(R.id.lyrics_host).addView(lyricsView, LayoutParams(-1, -1))
+        if (context.isGlass) {
+            getChildAt(0).background = GlassDrawable(GlassTint.PLAYER)
+            findViewById<View>(R.id.lyrics_strip).setBackgroundColor(GlassTint.MILK)
+        }
         findViewById<View>(R.id.lyrics_close).setOnClickListener { onClose() }
         romanizeButton = findViewById(R.id.lyrics_tool_romanize)
         emptyActions = findViewById(R.id.lyrics_empty_actions)
@@ -149,21 +209,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         }
         findViewById<View>(R.id.lyrics_strip).setOnClickListener { onClose() }
         playPause.setOnClickListener { onPlayPause() }
-        progressBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {}
-
-                override fun onStartTrackingTouch(bar: SeekBar) {
-                    __seeking = true
-                }
-
-                override fun onStopTrackingTouch(bar: SeekBar) {
-                    __seeking = false
-                    // The bar counts in tenths of a second
-                    onSeek(bar.progress * 100L)
-                }
-            },
-        )
+        if (context.isRetro) pixelKeys()
         // Swallow taps so nothing leaks to the player underneath
         isClickable = true
         visibility = GONE
@@ -227,7 +273,76 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
 
     private fun setRomanized(on: Boolean) {
         lyricsView.romanized = on
-        romanizeButton.alpha = if (on) 1f else 0.5f
+        // Pixel art shows it as a key staying pushed in instead
+        romanizeButton.isActivated = on
+        if (!context.isRetro) romanizeButton.alpha = if (on) 1f else 0.5f
+    }
+
+    private fun pixelKeys() {
+        val white: Int = context.getColor(R.color.retro_white)
+        val tools: List<View> =
+            findViewById<ViewGroup>(R.id.lyrics_tools).children.toList() +
+                findViewById<View>(R.id.lyrics_close)
+        for (tool in tools) {
+            tool.background = PixelKey(context)
+            (tool as? ImageView)?.imageTintList = ColorStateList.valueOf(white)
+        }
+        romanizeButton.imageTintList =
+            ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+                intArrayOf(context.accentColor, white),
+            )
+        // The search bar's buttons sit edge to edge, the inset keeps them apart
+        val side: Int = (2 * dp).toInt()
+        val ends: Int = (6 * dp).toInt()
+        for (id in
+            intArrayOf(
+                R.id.lyrics_search_previous,
+                R.id.lyrics_search_next,
+                R.id.lyrics_search_close,
+            )) {
+            val button: ImageView = findViewById(id)
+            button.background = InsetDrawable(PixelKey(context), side, ends, side, ends)
+            button.imageTintList = ColorStateList.valueOf(white)
+        }
+    }
+
+    // Same as the mini player, the line only seeks if that setting is on
+    private fun applySeekbarSetting() {
+        val enabled: Boolean =
+            PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(context.getString(R.string.set_key_mini_seekbar), false)
+        findViewById<View>(R.id.lyrics_strip_progress).apply {
+            minimumHeight = if (enabled) (22 * dp).toInt() else 0
+            setOnTouchListener(if (enabled) seekListener else null)
+            // Plain click-through when off
+            isClickable = enabled
+        }
+    }
+
+    private val seekListener = View.OnTouchListener { view, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                view.parent?.requestDisallowInterceptTouchEvent(true)
+                scrub(event)
+            }
+            MotionEvent.ACTION_MOVE -> scrub(event)
+            MotionEvent.ACTION_UP -> {
+                scrub(event)
+                __seeking = false
+                // The bar counts in tenths of a second
+                onSeek(progressBar.progress * 100L)
+            }
+            MotionEvent.ACTION_CANCEL -> __seeking = false
+        }
+        true
+    }
+
+    private fun scrub(event: MotionEvent) {
+        val fraction: Float =
+            ((event.x - progressBar.left) / progressBar.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+        __seeking = true
+        progressBar.progress = (fraction * progressBar.max).toInt()
     }
 
     fun setPlaying(playing: Boolean) {
@@ -241,6 +356,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
 
     /** Fade and slide follow [value], so a drag and the settle animation look the same. */
     fun setProgress(value: Float) {
+        if (visibility != VISIBLE && value > 0f) applySeekbarSetting()
         progress = value.coerceIn(0f, 1f)
         visibility = if (progress > 0f) VISIBLE else GONE
         alpha = progress
@@ -267,7 +383,10 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         val wasOpen: Boolean = isOpen
         isOpen = target >= 1f
         if (progress == 0f && target >= 1f) lyricsView.snapToCurrent()
-        if (wasOpen != isOpen) onOpenChanged(isOpen)
+        if (wasOpen != isOpen) {
+            RetroSfx.play(if (isOpen) Sfx.TRANSITION else Sfx.TRANSITION_BACK)
+            onOpenChanged(isOpen)
+        }
         if (progress == target) {
             setProgress(target)
             return
@@ -276,6 +395,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
             ValueAnimator.ofFloat(progress, target).apply {
                 duration = (260 * abs(target - progress)).toLong().coerceAtLeast(120)
                 interpolator = DecelerateInterpolator(1.6f)
+                pixelSteps(context)
                 addUpdateListener { setProgress(it.animatedValue as Float) }
                 start()
             }

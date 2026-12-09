@@ -20,6 +20,7 @@ package org.oxycblt.auxio.list.adapter
 
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
 import androidx.recyclerview.widget.AdapterListUpdateCallback
 import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.DiffUtil
@@ -27,6 +28,8 @@ import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executor
 import kotlin.math.min
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
 import org.oxycblt.auxio.ui.morph
 import timber.log.Timber as L
 
@@ -38,7 +41,7 @@ import timber.log.Timber as L
  */
 abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
     diffCallback: DiffUtil.ItemCallback<T>,
-) : RecyclerView.Adapter<VH>() {
+) : RecyclerView.Adapter<VH>(), AcrylicTheme.Follower {
     @Suppress("LeakingThis") private val differ = FlexibleListDiffer(this, diffCallback)
 
     private var __recycler: RecyclerView? = null
@@ -47,10 +50,24 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         __recycler = recyclerView
+        if (AcrylicTheme.following) AcrylicTheme.add(this)
     }
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         __recycler = null
+        AcrylicTheme.remove(this)
+    }
+
+    /**
+     * The rows were inflated with the old song's accent, so they're built again with the new one.
+     */
+    override fun follow(palette: AcrylicPalette) {
+        val recycler: RecyclerView = __recycler ?: return
+        val state: Parcelable? = recycler.layoutManager?.onSaveInstanceState()
+        recycler.swapAdapter(this, true)
+        // Or the old rows come straight back out of the pool
+        recycler.recycledViewPool.clear()
+        state?.let { recycler.layoutManager?.onRestoreInstanceState(it) }
     }
 
     /** The current list stored by the adapter's differ instance. */

@@ -19,11 +19,14 @@
 package org.oxycblt.auxio.playback
 
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.preference.PreferenceManager
@@ -40,6 +43,12 @@ import org.oxycblt.auxio.playback.gesture.SwipeDirection
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
+import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Song
@@ -55,6 +64,8 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
+    private val acrylicModel: AcrylicViewModel by activityViewModels()
+    private var __paletteAnimator: PaletteAnimator? = null
     private var __prefs: SharedPreferences? = null
     private val __holdLonger = Runnable {
         binding?.root?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -125,6 +136,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(180)
+                        .pixelSteps(view.context)
                         .start()
                     hidePeek(animated = true)
                     return
@@ -136,6 +148,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(110)
+                        .pixelSteps(view.context)
                         .start()
                 // Slide out the way it was going, the new song slides in from the other side
                 val sign: Float = if (dx < 0) -1f else 1f
@@ -146,6 +159,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     .setDuration(
                         110,
                     )
+                    .pixelSteps(view.context)
                     .start()
                 __enterFrom = -sign
                 root.postDelayed({ if (__enterFrom != 0f) resetSwiped() }, 700)
@@ -204,6 +218,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     .animate()
                     .alpha(0f)
                     .setDuration(150)
+                    .pixelSteps(view.context)
                     .withEndAction {
                         view.translationX = 0f
                         view.visibility = View.INVISIBLE
@@ -225,6 +240,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
             .translationX(0f)
             .alpha(1f)
             .setDuration(180)
+            .pixelSteps(view.context)
             .start()
     }
 
@@ -236,6 +252,11 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         savedInstanceState: Bundle?,
     ) {
         super.onBindingCreated(binding, savedInstanceState)
+        if (requireContext().isAcrylic) {
+            val animator = PaletteAnimator { applyPalette(binding, it) }
+            __paletteAnimator = animator
+            collectImmediately(acrylicModel.palette, animator::show)
+        }
 
         // --- UI SETUP ---
         binding.root.apply {
@@ -280,8 +301,27 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         )
     }
 
+    private fun applyPalette(binding: FragmentPlaybackBarBinding, palette: AcrylicPalette) {
+        // The bar is one flat color, so everything on it stands against that
+        val swatch: Swatch = palette.against(palette.floor)
+        val content: Int = swatch.content
+        binding.playbackPlayPause.backgroundTintList = swatch.fillList
+        binding.playbackPlayPause.iconTint = ColorStateList.valueOf(content)
+        binding.playbackSecondaryAction.apply {
+            backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            iconTint = ColorStateList.valueOf(content)
+            strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 0x55))
+        }
+        binding.playbackProgressBar.setIndicatorColor(content)
+        binding.playbackProgressBar.trackColor = ColorUtils.setAlphaComponent(content, 0x40)
+        binding.playbackInfo.setTextColor(content)
+        binding.playbackPeekInfo.setTextColor(content)
+    }
+
     override fun onDestroyBinding(binding: FragmentPlaybackBarBinding) {
         super.onDestroyBinding(binding)
+        __paletteAnimator?.cancel()
+        __paletteAnimator = null
         binding.root.removeCallbacks(__holdLonger)
         __prefs?.unregisterOnSharedPreferenceChangeListener(prefListener)
         __prefs = null
@@ -320,7 +360,13 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                 view.animate().cancel()
                 view.translationX = from
                 view.alpha = 0f
-                view.animate().translationX(0f).alpha(1f).setDuration(200).start()
+                view
+                    .animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(200)
+                    .pixelSteps(view.context)
+                    .start()
             }
         }
     }

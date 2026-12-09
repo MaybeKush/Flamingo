@@ -44,6 +44,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,6 +64,9 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
     private var __prefetchUid: Any? = null
     private var __bulkJob: Job? = null
     private var __bulkUid: Any? = null
+
+    private val _redraws = MutableStateFlow(0)
+    val redraws: StateFlow<Int> = _redraws
 
     init {
         __scope.launch {
@@ -80,6 +86,12 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
     }
 
     fun isCached(song: Song): Boolean = cacheFileOf(song).length() == BUCKETS.toLong()
+
+    /** Throws the cached one away, whoever is showing it decodes it again. */
+    fun forget(song: Song) {
+        cacheFileOf(song).delete()
+        _redraws.update { it + 1 }
+    }
 
     /**
      * Caches [song] for the bulk job. True if it worked, false if the file can't be decoded, null

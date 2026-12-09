@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.lyrics.LyricsBusyException
 import org.oxycblt.auxio.playback.lyrics.LyricsIndex
@@ -189,6 +190,14 @@ constructor(
         return true
     }
 
+    /** Measures one [song] again, even if its file already has a volume. */
+    fun forceNormalize(song: Song, onDone: (Boolean) -> Unit) {
+        __scope.launch {
+            val ok: Boolean = __decoding.withLock { loudnessRepository.analyze(song, true) }
+            withContext(Dispatchers.Main) { onDone(ok) }
+        }
+    }
+
     /** Writes every measured volume into its song file. */
     fun writeVolumes(): Boolean {
         if (__writeJob?.isActive == true) return true
@@ -224,6 +233,12 @@ constructor(
     fun pauseNormalize() = cancel(__loudnessJob, _loudness)
 
     fun pauseWrite() = cancel(__writeJob, _writing)
+
+    // So the dialog doesn't offer to continue something that was reset
+    fun forgetNormalize() {
+        _loudness.value = null
+        _writing.value = null
+    }
 
     fun cancelLyrics() = cancel(__lyricsJob, _lyrics)
 

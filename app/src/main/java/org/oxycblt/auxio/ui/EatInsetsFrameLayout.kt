@@ -25,6 +25,7 @@ import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -34,6 +35,7 @@ import android.util.SparseArray
 import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.VelocityTracker
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.Window
 import android.view.WindowInsets
@@ -45,6 +47,9 @@ import androidx.core.view.children
 import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
 import kotlin.math.min
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.isSeeThrough
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 /**
  * A [FrameLayout] that works around the pre-Android 10 behavior of propagating mutated insets to
@@ -72,10 +77,18 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     /** What a sideways swipe moves between, null disables it. */
     var pages: Pages? = null
+
+    /** The page being dragged in. A view of its own, so the glass bars can look through it. */
+    val peek: View =
+        object : View(context) {
+            override fun onDraw(canvas: Canvas) = drawPeek(canvas)
+        }
     private val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
     private val flingSpeed: Int = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 6
     // What each page looked like when it was last left
     private val snapshots = SparseArray<Bitmap>()
+    // What's under the bars, only kept in glass where they show it
+    private val strips = SparseArray<Picture>()
     private val fillPaint =
         Paint().apply {
             color =
@@ -100,9 +113,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         __anim =
             ValueAnimator.ofInt(255, 0).apply {
                 duration = 120
+                pixelSteps(context)
                 addUpdateListener {
                     __coverAlpha = it.animatedValue as Int
-                    invalidate()
+                    updatePeek()
                 }
                 doOnEnd { dropCover() }
                 start()
@@ -111,6 +125,19 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     init {
         clipToPadding = false
+    }
+
+    override fun onFinishInflate() {
+        super.onFinishInflate()
+        // Last, so it draws over the page it covers
+        peek.visibility = View.INVISIBLE
+        addView(
+            peek,
+            LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -137,7 +164,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // Mostly covered by the player, not worth keeping
         if (bottom - at[1] < height / 2) return
         val page: Int = pages.current
-        val shot: Bitmap = Bitmap.createBitmap(width, bottom - at[1], Bitmap.Config.RGB_565)
+        // 565 would band the blobs
+        val config: Bitmap.Config =
+            if (context.isSeeThrough) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
+        val shot: Bitmap = Bitmap.createBitmap(width, bottom - at[1], config)
         // Reads the screen itself, drawing the views by hand would choke on the covers
         runCatching {
             PixelCopy.request(
@@ -148,27 +178,34 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 Handler(Looper.getMainLooper()),
             )
         }
-            .onSuccess { snapshots.put(page, shot) }
+            .onSuccess {
+                snapshots.put(page, shot)
+                recordStrip(page)
+            }
     }
 
     /** Takes down the picture that covers for a page while it loads. */
     fun dropCover() {
         removeCallbacks(__fadeCover)
         __cover = null
-        invalidate()
+        updatePeek()
     }
 
-    override fun dispatchDraw(canvas: Canvas) {
-        super.dispatchDraw(canvas)
-        val cover: Int? = __cover
-        if (cover != null) {
-            drawPage(canvas, cover, 0f, __coverAlpha)
-            return
-        }
-        if (__offset == 0f) return
+    private fun drawPeek(canvas: Canvas) {
         val side: Int = if (__offset < 0) 1 else -1
-        val next: Int = pages?.neighbour(side) ?: return
-        drawPage(canvas, next, __offset + side * width, 255)
+        val page: Int = __cover ?: pages?.neighbour(side) ?: return
+        drawPage(canvas, page)
+    }
+
+    // Sits next to the dragged page, or over the one that's loading
+    private fun updatePeek() {
+        val side: Int = if (__offset < 0) 1 else -1
+        val covering: Boolean = __cover != null
+        val dragged: Boolean = __offset != 0f && pages?.neighbour(side) != null
+        peek.visibility = if (covering || dragged) View.VISIBLE else View.INVISIBLE
+        peek.translationX = if (covering) 0f else __offset + side * width
+        peek.alpha = if (covering) __coverAlpha / 255f else 1f
+        peek.invalidate()
     }
 
     override fun onDetachedFromWindow() {
@@ -234,8 +271,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     private fun slide(offset: Float) {
         __offset = offset
-        for (child in children) child.translationX = offset
-        invalidate()
+        for (child in children) if (child !== peek) child.translationX = offset
+        updatePeek()
     }
 
     private fun settle(released: Boolean) {
@@ -267,15 +304,36 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         postDelayed(__fadeCover, 150)
     }
 
-    private fun drawPage(canvas: Canvas, page: Int, left: Float, alpha: Int) {
+    private fun drawPage(canvas: Canvas, page: Int) {
         val shot: Bitmap? = snapshots[page]
-        // Only where the picture isn't, both at half alpha would dim the page mid fade
+        // The picture stops where the bars start
         val top: Float = shot?.height?.toFloat() ?: 0f
-        fillPaint.alpha = alpha
-        canvas.drawRect(left, top, left + width, height.toFloat(), fillPaint)
+        canvas.drawRect(0f, top, width.toFloat(), height.toFloat(), fillPaint)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            strips[page]?.let { drawStrip(canvas, it, top) }
         if (shot == null) return
-        snapshotPaint.alpha = alpha
-        canvas.drawBitmap(shot, left, 0f, snapshotPaint)
+        canvas.drawBitmap(shot, 0f, 0f, snapshotPaint)
+    }
+
+    private fun drawStrip(canvas: Canvas, strip: Picture, top: Float) {
+        if (!canvas.isHardwareAccelerated && strip.requiresHardwareAcceleration()) return
+        canvas.save()
+        canvas.clipRect(0f, top, width.toFloat(), height.toFloat())
+        canvas.drawPicture(strip)
+        canvas.restore()
+    }
+
+    // The screen copy can't see under the bars, and glass bars show that part, so it's drawn by
+    // hand
+    private fun recordStrip(page: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !context.isGlass) return
+        val content: View = getChildAt(0) ?: return
+        val strip = Picture()
+        val canvas: Canvas = strip.beginRecording(width, height)
+        canvas.translate(content.left.toFloat(), content.top.toFloat())
+        runCatching { content.draw(canvas) }
+        strip.endRecording()
+        strips.put(page, strip)
     }
 
     private fun window(): Window? {

@@ -35,7 +35,6 @@ import androidx.fragment.app.DialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import dagger.hilt.android.AndroidEntryPoint
@@ -43,6 +42,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 /** The equalizer: curve, presets, tone knobs and what each output remembers. */
 @AndroidEntryPoint
@@ -147,7 +147,7 @@ class EqualizerDialog : DialogFragment() {
 
         bind()
 
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setView(ScrollView(context).apply { addView(root) })
             .setPositiveButton(R.string.lbl_ok, null)
             .setNeutralButton(R.string.lbl_reset, null)
@@ -232,7 +232,7 @@ class EqualizerDialog : DialogFragment() {
         val input = AppCompatEditText(context).apply { setHint(R.string.lbl_eq_preset_name) }
         val holder: LinearLayout = column(context).apply { setPadding(dp(24), dp(8), dp(24), 0) }
         holder.addView(input, MATCH, WRAP)
-        MaterialAlertDialogBuilder(context)
+        SfxDialogBuilder(context)
             .setTitle(R.string.lbl_eq_save_preset)
             .setView(holder)
             .setPositiveButton(R.string.lbl_save) { _, _ ->
@@ -248,7 +248,7 @@ class EqualizerDialog : DialogFragment() {
     }
 
     private fun askDelete(name: String) {
-        MaterialAlertDialogBuilder(requireContext())
+        SfxDialogBuilder(requireContext())
             .setMessage(getString(R.string.fmt_eq_delete_preset, name))
             .setPositiveButton(R.string.lbl_delete) { _, _ ->
                 settings.deletePreset(name)

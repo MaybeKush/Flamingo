@@ -84,6 +84,7 @@ enum class LayoutArea(
         listOf(R.string.layout_row_top, R.string.layout_row_bottom),
         listOf(
             Choice("playlist", R.string.lbl_playlist_add),
+            Choice("add_queue", R.string.lbl_queue_pick),
             Choice("queue", R.string.lbl_queue_add),
             Choice("next", R.string.lbl_play_next),
             Choice("mix", R.string.lbl_mix_queue),
@@ -91,7 +92,6 @@ enum class LayoutArea(
             Choice("art", R.string.lbl_set_cover, 1),
             Choice("tags", R.string.lbl_edit_tags, 1),
             Choice("rate", R.string.lbl_rate_selection, 1),
-            Choice("share", R.string.lbl_share, 1),
             Choice("more", R.string.lbl_more, 1),
         ),
     ),

@@ -29,7 +29,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.preference.Preference
 import coil3.ImageLoader
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -42,6 +41,7 @@ import org.oxycblt.auxio.migrate.TaskState
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.openAllFilesAccess
 import org.oxycblt.auxio.util.showToast
@@ -125,7 +125,7 @@ class MusicPreferenceFragment : BasePreferenceFragment(R.xml.preferences_music) 
                     }
                 val dialog =
                     __progressDialog
-                        ?: MaterialAlertDialogBuilder(requireContext())
+                        ?: SfxDialogBuilder(requireContext())
                             .setTitle(state.label)
                             .setCancelable(false)
                             .create()
@@ -138,7 +138,7 @@ class MusicPreferenceFragment : BasePreferenceFragment(R.xml.preferences_music) 
                 __progressDialog = null
                 if (__finishedDialog?.isShowing == true) return
                 __finishedDialog =
-                    MaterialAlertDialogBuilder(requireContext())
+                    SfxDialogBuilder(requireContext())
                         .setMessage(state.message)
                         .setPositiveButton(android.R.string.ok, null)
                         .setOnDismissListener { tasks.dismiss() }

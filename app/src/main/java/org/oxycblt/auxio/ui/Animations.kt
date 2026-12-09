@@ -33,12 +33,21 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import com.google.android.material.R as MR
 import com.google.android.material.motion.MotionUtils
 import com.google.android.material.shape.MaterialShapeDrawable
+import org.oxycblt.auxio.ui.retro.FrameGate
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.scale
 
 private const val MIN_VISIBLE_CHANGE_DRAWABLE_ALPHA = 1f
 
 /** Fades the view in from nothing, for things that appear all at once. */
 fun View.fadeIn(delayMs: Long = 0L) {
+    // Pixel art doesn't fade
+    if (context.isRetro) {
+        animate().cancel()
+        alpha = 1f
+        return
+    }
     alpha = 0f
     animate()
         .alpha(1f)
@@ -59,7 +68,12 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
-            addUpdateListener { _, value, _ -> view.scale = value }
+            // 12 fps in retro
+            val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ ->
+                if (gate?.pass() == false) return@addUpdateListener
+                view.scale = value
+            }
             addEndListener { _, canceled, value, _ ->
                 view.scale = if (!canceled || jumpOnCancellation) to else value
             }
@@ -74,7 +88,12 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            addUpdateListener { _, value, _ -> view.translationX = value }
+            // 12 fps in retro
+            val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ ->
+                if (gate?.pass() == false) return@addUpdateListener
+                view.translationX = value
+            }
             addEndListener { _, canceled, value, _ ->
                 view.translationX = if (!canceled || jumpOnCancellation) to else value
             }
@@ -89,7 +108,12 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            addUpdateListener { _, value, _ -> view.translationZ = value }
+            // 12 fps in retro
+            val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ ->
+                if (gate?.pass() == false) return@addUpdateListener
+                view.translationZ = value
+            }
             addEndListener { _, canceled, value, _ ->
                 view.translationZ = if (!canceled || jumpOnCancellation) to else value
             }
@@ -109,7 +133,12 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            addUpdateListener { _, value, _ -> drawable.elevation = value }
+            // 12 fps in retro
+            val gate: FrameGate? = if (context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ ->
+                if (gate?.pass() == false) return@addUpdateListener
+                drawable.elevation = value
+            }
             addEndListener { _, canceled, value, _ ->
                 drawable.elevation = if (!canceled || jumpOnCancellation) to else value
             }
@@ -129,7 +158,12 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            addUpdateListener { _, value, _ -> drawable.setCornerSize(value) }
+            // 12 fps in retro
+            val gate: FrameGate? = if (context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ ->
+                if (gate?.pass() == false) return@addUpdateListener
+                drawable.setCornerSize(value)
+            }
             addEndListener { _, canceled, value, _ ->
                 drawable.setCornerSize(if (!canceled || jumpOnCancellation) to else value)
             }
@@ -163,6 +197,12 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
     fun alpha(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         val from = view.alpha
         val springForce = resolve(view.context)
+        // Pixel art doesn't fade, it's there or it isn't
+        if (view.context.isRetro) {
+            view.alpha = to
+            view.isInvisible = to == 0f
+            return SpringAnimation(FloatValueHolder(to)).apply { spring = springForce }
+        }
         return SpringAnimation(FloatValueHolder(from)).apply {
             spring = springForce
             setStartValue(from)
@@ -187,6 +227,10 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
     ): SpringAnimation {
         val from = drawable.alpha
         val springForce = resolve(context)
+        if (context.isRetro) {
+            drawable.alpha = to
+            return SpringAnimation(FloatValueHolder(to.toFloat())).apply { spring = springForce }
+        }
         return SpringAnimation(FloatValueHolder(from.toFloat())).apply {
             spring = springForce
             setStartValue(from.toFloat())
@@ -236,6 +280,7 @@ fun View.shake() {
         )
         .apply {
             duration = 420
+            pixelSteps(context)
             start()
         }
 }

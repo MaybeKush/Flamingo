@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.LayerDrawable
 import android.view.ViewGroup
@@ -36,6 +37,9 @@ import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 import org.oxycblt.auxio.list.recycler.SongRow
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.inflater
@@ -65,7 +69,8 @@ class QueueAdapter(
         set(value) {
             if (field == value) return
             field = value
-            notifyDataSetChanged()
+            // Same holders keep their rows, a full reset reshuffles them and every cover reloads
+            notifyItemRangeChanged(0, itemCount)
         }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -174,6 +179,15 @@ class QueueAdapter(
     }
 }
 
+// See-through in acrylic and glass, so the song's colors show behind the list
+private val Context.queueRowColor: Int
+    get() =
+        when {
+            isAcrylic -> 0x66000000
+            isGlass -> GlassTint.MILK
+            else -> getAttrColorCompat(MR.attr.colorSurfaceContainerHigh).defaultColor
+        }
+
 /**
  * A [PlayingIndicatorAdapter.ViewHolder] that displays an queue [Song] which can be re-ordered and
  * removed. Use [from] to create an instance.
@@ -194,7 +208,7 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
 
     override val roundableBackground: MaterialShapeDrawable =
         MaterialShapeDrawable.createWithElevationOverlay(binding.context).apply {
-            fillColor = binding.context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh)
+            fillColor = ColorStateList.valueOf(binding.context.queueRowColor)
         }
 
     /**
@@ -241,10 +255,11 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
     }
 
     fun setSelected(selected: Boolean, added: Boolean) {
-        val normal: Int =
-            binding.context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh).defaultColor
+        val normal: Int = binding.context.queueRowColor
         val color: Int =
             when {
+                // Glass rows are already milky, selected ones need to be a lot more
+                selected && binding.context.isGlass -> 0x66FFFFFF
                 selected ->
                     binding.context.getAttrColorCompat(MR.attr.colorSecondaryContainer).defaultColor
                 // Songs added by hand get a little pink

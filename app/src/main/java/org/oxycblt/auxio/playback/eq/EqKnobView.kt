@@ -26,6 +26,7 @@ import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.color.MaterialColors
 import java.util.Locale
 import kotlin.math.atan2
@@ -33,6 +34,9 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.drawPixelBall
+import org.oxycblt.auxio.ui.retro.isRetro
 
 /** A tone knob turned by circling a finger around it, double tap puts it back to 0. */
 class EqKnobView(context: Context, private val label: String) : View(context) {
@@ -51,6 +55,9 @@ class EqKnobView(context: Context, private val label: String) : View(context) {
         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private var __degrees = 0f
     private var __lastAngle: Float? = null
+    private val __retro: Boolean = context.isRetro
+    private val __unit: Float = (2 * __dp).roundToInt().toFloat()
+    private val __outline: Int = context.getColor(R.color.retro_outline)
 
     private val __gestures =
         GestureDetector(
@@ -68,7 +75,18 @@ class EqKnobView(context: Context, private val label: String) : View(context) {
         setMeasuredDimension((112 * __dp).toInt(), (132 * __dp).toInt())
     }
 
+    init {
+        if (__retro) {
+            __paint.isAntiAlias = false
+            __paint.typeface = ResourcesCompat.getFont(context, R.font.pixel)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
+        if (__retro) {
+            drawPixel(canvas)
+            return
+        }
         val cx: Float = width / 2f
         val cy: Float = width / 2f
         val radius: Float = 44 * __dp
@@ -116,6 +134,67 @@ class EqKnobView(context: Context, private val label: String) : View(context) {
         __paint.textSize = 14 * __dp
         canvas.drawText(label, cx, height - 6 * __dp, __paint)
     }
+
+    // Ring of blocks for the range, a raised pixel knob, a block for the pointer
+    private fun drawPixel(canvas: Canvas) {
+        val u: Float = __unit
+        val cx: Float = snap(width / 2f)
+        val cy: Float = cx
+        val turned: Float = db / MAX_DB * HALF_SWEEP
+        __paint.style = Paint.Style.FILL
+        var at: Float = -HALF_SWEEP
+        while (at <= HALF_SWEEP + 0.1f) {
+            val rad: Double = Math.toRadians(at.toDouble())
+            val lit: Boolean = if (turned >= 0f) at in 0f..turned else at in turned..0f
+            block(
+                canvas,
+                snap(cx + 44 * __dp * sin(rad).toFloat()),
+                snap(cy - 44 * __dp * cos(rad).toFloat()),
+                u * 2,
+                if (lit) __accent else context.getColor(R.color.retro_button),
+            )
+            at += 15f
+        }
+        canvas.drawPixelBall(
+            cx,
+            cy,
+            30 * __dp,
+            u,
+            context.getColor(R.color.retro_button),
+            __outline,
+            __paint,
+        )
+        val angle: Double = Math.toRadians(turned.toDouble())
+        block(
+            canvas,
+            snap(cx + 20 * __dp * sin(angle).toFloat()),
+            snap(cy - 20 * __dp * cos(angle).toFloat()),
+            u * 1.5f,
+            context.getColor(R.color.retro_white),
+        )
+        __paint.textAlign = Paint.Align.CENTER
+        __paint.textSize = 12 * __dp
+        shadowText(canvas, String.format(Locale.US, "%+.1f", db), cx, cy + 4 * __dp)
+        __paint.textSize = 14 * __dp
+        shadowText(canvas, label, cx, height - 6 * __dp)
+    }
+
+    private fun block(canvas: Canvas, x: Float, y: Float, half: Float, fill: Int) {
+        val u: Float = __unit
+        __paint.color = __outline
+        canvas.drawRect(x - half - u, y - half - u, x + half + u, y + half + u, __paint)
+        __paint.color = fill
+        canvas.drawRect(x - half, y - half, x + half, y + half, __paint)
+    }
+
+    private fun shadowText(canvas: Canvas, text: String, x: Float, y: Float) {
+        __paint.color = __outline
+        canvas.drawText(text, x + __unit, y + __unit, __paint)
+        __paint.color = context.getColor(R.color.retro_white)
+        canvas.drawText(text, x, y, __paint)
+    }
+
+    private fun snap(value: Float): Float = (value / __unit).roundToInt() * __unit
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {

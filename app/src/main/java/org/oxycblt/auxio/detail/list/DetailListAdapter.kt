@@ -36,6 +36,8 @@ import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.BasicHeaderViewHolder
 import org.oxycblt.auxio.list.recycler.DividerViewHolder
 import org.oxycblt.auxio.list.recycler.ListZoom
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Music
@@ -57,7 +59,8 @@ abstract class DetailListAdapter(
     var zoom: Int = ListZoom.DEFAULT
         set(value) {
             field = value
-            notifyDataSetChanged()
+            // Same holders keep their rows, a full reset reshuffles them and every cover reloads
+            notifyItemRangeChanged(0, itemCount)
         }
 
     // Plays and stars only show from the stats zoom up
@@ -145,6 +148,7 @@ private class SortHeaderViewHolder(private val binding: ItemSortHeaderBinding) :
      */
     fun bind(sortHeader: SortHeader, listener: DetailListAdapter.Listener<*>) {
         binding.headerTitle.text = binding.context.getString(sortHeader.titleRes)
+        if (binding.context.isRetro) binding.headerSort.pixelKey()
         binding.headerSort.apply {
             // Add a Tooltip based on the content description so that the purpose of this
             // button can be clear.

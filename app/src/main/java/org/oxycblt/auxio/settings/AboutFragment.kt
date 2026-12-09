@@ -24,7 +24,6 @@ import android.view.LayoutInflater
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
-import com.google.android.material.transition.MaterialFadeThrough
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
@@ -32,6 +31,9 @@ import org.oxycblt.auxio.databinding.FragmentAboutBinding
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.acrylic.applyAcrylic
+import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
+import org.oxycblt.auxio.ui.retro.pixelFadeThrough
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.openInBrowser
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -47,8 +49,8 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enterTransition = MaterialFadeThrough()
-        exitTransition = MaterialFadeThrough()
+        enterTransition = pixelFadeThrough(requireContext())
+        exitTransition = pixelFadeThrough(requireContext())
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentAboutBinding.inflate(inflater)
@@ -57,6 +59,8 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
         super.onBindingCreated(binding, savedInstanceState)
 
         // --- UI SETUP ---
+        binding.root.applyAcrylicPage()
+        binding.aboutAppbar.applyAcrylic()
         binding.aboutToolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.aboutContents.setOnApplyWindowInsetsListener { view, insets ->
             view.updatePadding(bottom = insets.systemBarInsetsCompat.bottom)

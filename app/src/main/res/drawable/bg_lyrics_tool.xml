@@ -3,8 +3,11 @@
     android:color="#33FFFFFF">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/flamingo_button" />
-            <corners android:radius="12dp" />
+            <solid android:color="?attr/flamingoButton" />
+            <corners android:radius="?attr/flamingoToolRadius" />
+            <stroke
+                android:width="?attr/flamingoOutlineWidth"
+                android:color="?attr/flamingoOutline" />
         </shape>
     </item>
 </ripple>

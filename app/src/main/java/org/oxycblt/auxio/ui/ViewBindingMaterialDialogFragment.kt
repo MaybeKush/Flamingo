@@ -26,7 +26,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatButton
 import androidx.fragment.app.DialogFragment
 import androidx.viewbinding.ViewBinding
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.fixDoubleRipple
 import org.oxycblt.auxio.util.unlikelyToBeNull
 import timber.log.Timber as L
@@ -98,7 +98,7 @@ abstract class ViewBindingMaterialDialogFragment<VB : ViewBinding> : DialogFragm
 
     final override fun onCreateDialog(savedInstanceState: Bundle?) =
         // Use a material-styled dialog for all implementations.
-        MaterialAlertDialogBuilder(requireActivity(), theme).run {
+        SfxDialogBuilder(requireActivity(), theme).run {
             onConfigDialog(this)
             create()
         }

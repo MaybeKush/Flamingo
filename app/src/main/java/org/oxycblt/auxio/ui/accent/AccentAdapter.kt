@@ -18,7 +18,6 @@
  
 package org.oxycblt.auxio.ui.accent
 
-import android.R as SR
 import android.view.ViewGroup
 import androidx.appcompat.widget.TooltipCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -116,12 +115,9 @@ class AccentViewHolder private constructor(private val binding: ItemAccentBindin
      */
     fun setSelected(isSelected: Boolean) {
         binding.accent.apply {
-            iconTint =
-                if (isSelected) {
-                    context.getAttrColorCompat(MR.attr.colorSurface)
-                } else {
-                    context.getColorCompat(SR.color.transparent)
-                }
+            iconTint = context.getAttrColorCompat(MR.attr.colorSurface)
+            // Not a see-through tint, retro still draws the icon's outline then
+            icon?.alpha = if (isSelected) 255 else 0
         }
     }
 

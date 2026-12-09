@@ -21,9 +21,13 @@ package org.oxycblt.auxio.list.sort
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemSortModeBinding
 import org.oxycblt.auxio.list.ClickableListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
+import org.oxycblt.auxio.ui.retro.accentColor
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pinkWhenOn
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 
@@ -83,6 +87,17 @@ class SortModeAdapter(private val listener: ClickableListListener<Sort.Mode>) :
  */
 class SortModeViewHolder private constructor(private val binding: ItemSortModeBinding) :
     RecyclerView.ViewHolder(binding.root) {
+    init {
+        if (binding.context.isRetro) {
+            // Pixel art picks with a raised row and pink text, no radio circle
+            binding.sortRadio.buttonDrawable = null
+            binding.root.setBackgroundResource(R.drawable.ui_selection_bg)
+            binding.sortRadio.setTextColor(
+                binding.sortRadio.textColors.pinkWhenOn(binding.context.accentColor),
+            )
+        }
+    }
+
     /**
      * Bind new data to this instance.
      *
@@ -101,6 +116,7 @@ class SortModeViewHolder private constructor(private val binding: ItemSortModeBi
      */
     fun setSelected(selected: Boolean) {
         binding.sortRadio.isChecked = selected
+        binding.root.isActivated = selected
     }
 
     companion object {

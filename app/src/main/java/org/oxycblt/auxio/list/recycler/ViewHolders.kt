@@ -517,7 +517,7 @@ class SongRow(private val binding: ItemSongBinding, private val editable: Boolea
             binding.songInfo.setTextColor(
                 ContextCompat.getColorStateList(
                     binding.context,
-                    R.color.sel_selectable_text_secondary,
+                    R.color.sel_row_text_secondary,
                 ),
             )
         }
@@ -556,7 +556,12 @@ class SongRow(private val binding: ItemSongBinding, private val editable: Boolea
             binding.songDragHandle.isVisible = handleShown
             binding.songInfo.isVisible = ListZoom.showInfo(zoom)
             binding.songName.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.titleSp(zoom))
-            binding.songName.setTypeface(null, if (detailed) Typeface.BOLD else Typeface.NORMAL)
+            // A null family falls back to the system font, so build on the current one
+            binding.songName.typeface =
+                Typeface.create(
+                    binding.songName.typeface,
+                    if (detailed) Typeface.BOLD else Typeface.NORMAL,
+                )
             binding.songInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, ListZoom.infoSp(zoom))
             binding.songExtra.isVisible = showStats
             binding.songSide.isVisible = !grid && !showStats

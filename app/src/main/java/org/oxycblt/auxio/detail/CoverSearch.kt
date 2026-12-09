@@ -36,7 +36,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +51,7 @@ import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.music.shownAlbum
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
@@ -74,7 +74,7 @@ class CoverSearch(private val activity: FragmentActivity) {
             }
         val frame = FrameLayout(activity).apply { setPadding(pad, pad / 2, pad, 0) }
         frame.addView(input)
-        MaterialAlertDialogBuilder(activity)
+        SfxDialogBuilder(activity)
             .setTitle(R.string.lbl_album_art)
             .setView(frame)
             .setNegativeButton(android.R.string.cancel, null)
@@ -138,7 +138,7 @@ class CoverSearch(private val activity: FragmentActivity) {
                 ),
             )
             __dialog =
-                MaterialAlertDialogBuilder(activity)
+                SfxDialogBuilder(activity)
                     .setTitle(R.string.lbl_album_art)
                     .setView(content)
                     .setNegativeButton(android.R.string.cancel, null)

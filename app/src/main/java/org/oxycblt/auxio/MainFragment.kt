@@ -24,13 +24,19 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -40,8 +46,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -56,12 +65,11 @@ import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.android.material.transition.MaterialFadeThrough
 import com.leinardi.android.speeddial.SpeedDialActionItem
 import com.leinardi.android.speeddial.SpeedDialView
 import dagger.hilt.android.AndroidEntryPoint
@@ -69,6 +77,7 @@ import java.lang.reflect.Method
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.random.Random
 import org.oxycblt.auxio.databinding.FragmentMainBinding
 import org.oxycblt.auxio.detail.AlbumDetailFragmentArgs
 import org.oxycblt.auxio.detail.ArtistDetailFragmentArgs
@@ -101,16 +110,47 @@ import org.oxycblt.auxio.playback.gesture.BackAction
 import org.oxycblt.auxio.playback.gesture.GestureSettings
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
 import org.oxycblt.auxio.playback.queue.QueueFragment
+import org.oxycblt.auxio.playback.queue.QueueSlotsManager
+import org.oxycblt.auxio.playback.queue.pickQueue
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.ui.PlayerMorph
 import org.oxycblt.auxio.playback.ui.rateOnHold
-import org.oxycblt.auxio.search.playlistsMatching
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
 import org.oxycblt.auxio.ui.EatInsetsFrameLayout
 import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.acrylic.AcrylicDrawable
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
+import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
+import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.acrylicPage
+import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
+import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.acrylic.tint
+import org.oxycblt.auxio.ui.acrylic.tintPill
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.glassAccent
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.retro.NavSfx
+import org.oxycblt.auxio.ui.retro.PixelKey
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pinkWhenOn
+import org.oxycblt.auxio.ui.retro.pixelFadeThrough
+import org.oxycblt.auxio.ui.retro.pixelKey
+import org.oxycblt.auxio.ui.retro.pixelSteps
+import org.oxycblt.auxio.ui.retro.pixelStrip
+import org.oxycblt.auxio.ui.retro.syncPixelStrip
 import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
@@ -124,7 +164,6 @@ import org.oxycblt.auxio.util.lazyReflectedMethod
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.requestDelete
-import org.oxycblt.auxio.util.share
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.auxio.util.unlikelyToBeNull
@@ -164,6 +203,7 @@ class MainFragment :
     private val deleteLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
             if (it.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            RetroSfx.play(Sfx.DELETE)
             listModel.dropSelection()
             musicModel.refresh()
         }
@@ -173,8 +213,10 @@ class MainFragment :
     private var __selectFadeTarget = 0f
     private var __selectFading = false
     private var __selectFadeAnim: ValueAnimator? = null
+    private var __popAnim: ValueAnimator? = null
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
+    private var __hideDistance = 0f
     private val scrollHook = ScrollHook { dy ->
         __hideOffset =
             (__hideOffset + dy.coerceIn(-MAX_SCROLL_STEP, MAX_SCROLL_STEP)).coerceAtLeast(0f)
@@ -199,20 +241,30 @@ class MainFragment :
         }
     private var __destId = R.id.home_fragment
     private var __page = R.id.home_fragment
+    private val __navSfx = NavSfx()
     private val navDestinationListener =
-        NavController.OnDestinationChangedListener { controller, destination, _ ->
+        NavController.OnDestinationChangedListener { controller, destination, arguments ->
+            __navSfx.onDestinationChanged(controller, destination, arguments)
             __destId = destination.id
             // Menus open over the page, anything else leaves it and its search
             val page: String? = controller.currentBackStackEntry?.id
             if (destination !is FloatingWindow && page != __shownPage) {
                 __shownPage = page
                 homeModel.searchList(null)
+                __hideOffset = 0f
             }
-            __hideOffset = 0f
             // Swiping between pages would fight swipes inside detail screens
             binding?.mainExploreContainer?.pages =
                 if (destination.id in PAGE_IDS) swipePages else null
-            if (destination.id in PAGE_IDS) __page = destination.id
+            // Going back to a tab can land straight on a playlist, the tab's page isn't reported
+            // then
+            __page =
+                if (destination.id in PAGE_IDS) destination.id
+                else
+                    PAGE_IDS.lastOrNull {
+                        it != R.id.home_fragment &&
+                            runCatching { controller.getBackStackEntry(it) }.isSuccess
+                    } ?: R.id.home_fragment
             syncNavSelection()
             rootBackCallback?.refresh()
             categoryBackCallback?.refresh()
@@ -228,6 +280,7 @@ class MainFragment :
     @Inject lateinit var playbackSettings: PlaybackSettings
     private var __queuedDialog: AlertDialog? = null
     @Inject lateinit var launchMemory: LaunchMemory
+    @Inject lateinit var slots: QueueSlotsManager
     // Player is opened before the saved song is back, don't hide it until we know there is none
     private var __awaitingRestore = false
     private var __lyricsLockedQueue = false
@@ -237,13 +290,18 @@ class MainFragment :
     private var categoryBackCallback: CategoryBackPressedCallback? = null
     private var __shownPage: String? = null
     private var __playerMorph: PlayerMorph? = null
+    private var __retro = false
     private var listSearchBackCallback: OnBackPressedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enterTransition = MaterialFadeThrough()
-        exitTransition = MaterialFadeThrough()
+        enterTransition = pixelFadeThrough(requireContext())
+        exitTransition = pixelFadeThrough(requireContext())
     }
+
+    private val acrylicModel: AcrylicViewModel by activityViewModels()
+    private var __paletteAnimator: PaletteAnimator? = null
+    private var __shownPalette: AcrylicPalette? = null
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentMainBinding.inflate(inflater)
 
@@ -355,22 +413,9 @@ class MainFragment :
             homeModel.requestSearchFocus()
         }
         setupSelectionRow(binding)
-        binding.actionSelect.setOnClickListener {
-            listModel.selectAll(
-                when (homeModel.currentTabType.value) {
-                    MusicType.SONGS -> homeModel.shownSongs(requireContext())
-                    MusicType.ALBUMS -> homeModel.albumList.value
-                    MusicType.ARTISTS -> homeModel.artistList.value
-                    MusicType.GENRES -> homeModel.genreList.value
-                    MusicType.PLAYLISTS ->
-                        homeModel.playlistList.value.playlistsMatching(
-                            requireContext(),
-                            homeModel.listQuery.value,
-                        )
-                },
-            )
-        }
+        binding.actionSelect.setOnClickListener { listModel.startSelecting() }
         binding.actionMore.setOnClickListener {
+            RetroSfx.play(Sfx.TRANSITION)
             PopupMenu(requireContext(), it).apply {
                 val items =
                     mapOf(
@@ -384,6 +429,7 @@ class MainFragment :
                     menu.add(0, id, i, title)
                 }
                 setOnMenuItemClickListener { item ->
+                    RetroSfx.play(Sfx.CLICK)
                     when (item.itemId) {
                         R.id.action_settings -> homeModel.showSettings()
                         R.id.action_about -> homeModel.showAbout()
@@ -480,6 +526,11 @@ class MainFragment :
             homeModel.currentTabType.value,
         )
 
+        if (context.isAcrylic) setupAcrylic(binding)
+        __retro = context.isRetro
+        if (__retro) setupRetro(binding)
+        if (context.isGlass) setupGlass(binding)
+
         // --- VIEWMODEL SETUP ---
         // This has to be done here instead of the playback panel to make sure that it's prioritized
         // by StateFlow over any detail fragment.
@@ -497,10 +548,14 @@ class MainFragment :
             categoryBackCallback?.refresh()
             updateActionRow()
         }
-        collectImmediately(listModel.selected, ::updateSelectionRow)
+        collectImmediately(listModel.selected, listModel.picking) { selected, _ ->
+            updateSelectionRow(selected)
+        }
         collectImmediately(homeModel.songList, homeModel.isFastScrolling, ::updateFab)
         collectImmediately(musicModel.indexingState, ::updateIndexerState)
-        collectImmediately(listModel.selected, selectionBackCallback::invalidateEnabled)
+        collectImmediately(listModel.selected, listModel.picking) { _, _ ->
+            selectionBackCallback.invalidateEnabled()
+        }
         collectImmediately(playbackModel.song, ::updateSong)
         collectImmediately(playbackModel.pagerQueue, ::updateUpNext)
         collect(homeModel.sourceRequest.flow, ::handleSourceRequest)
@@ -561,6 +616,8 @@ class MainFragment :
         requireNotNull(navigationListener) { "NavigationListener was not available" }
             .release(binding.exploreNavHost.findNavController())
         binding.playbackSheet.viewTreeObserver.removeOnPreDrawListener(this)
+        __paletteAnimator?.cancel()
+        __paletteAnimator = null
         binding.root.rootView.setTag(R.id.tag_scroll_hook, null)
         binding.exploreNavHost
             .findNavController()
@@ -609,6 +666,150 @@ class MainFragment :
         return ceiling - restBottom - gap * resources.displayMetrics.density
     }
 
+    private fun setupRetro(binding: FragmentMainBinding) {
+        val pink: Int =
+            requireContext().getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary).defaultColor
+        val white: Int = requireContext().getAttrColorCompat(MR.attr.colorOnSurface).defaultColor
+        binding.mainNavBar.apply {
+            backgroundTintList = null
+            setBackgroundResource(R.drawable.px_panel_top)
+            itemIconTintList = ColorStateList.valueOf(white)
+            pixelStrip()
+        }
+        // Select all is an on/off key, no checkmark
+        binding.selAll.apply {
+            buttonDrawable = null
+            buttonIconDrawable = null
+            background = PixelKey(context)
+            gravity = Gravity.CENTER
+            setTextColor(textColors.pinkWhenOn(pink))
+            val pad: Int = (12 * resources.displayMetrics.density).toInt()
+            setPadding(pad, 0, pad, 0)
+        }
+        binding.selClose.pixelKey()
+    }
+
+    private fun setupGlass(binding: FragmentMainBinding) {
+        binding.root.applyAcrylicPage()
+        binding.mainNavBar.apply {
+            backgroundTintList = null
+            background = GlassDrawable(GlassTint.PANE, rim = true, anchorBottom = true)
+            itemActiveIndicatorColor =
+                ColorStateList.valueOf(context.glassAccent(GlassTint.ACCENT_SOFT_ALPHA))
+            itemIconTintList = ColorStateList.valueOf(Color.WHITE)
+        }
+        binding.mainSheetScrim.background = GlassDrawable(GlassTint.PAGE)
+        binding.queueFragment.background = GlassDrawable(GlassTint.PLAYER)
+        binding.queueTitle?.background = null
+        collectImmediately(playbackModel.song, acrylicModel::setWall)
+
+        val list: View = binding.exploreNavHost
+        // The page dragged in is drawn on its own, the bars have to see it too
+        val peek: View = binding.mainExploreContainer.peek
+        val behavior =
+            binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
+        binding.mainNavBar.liveGlass(
+            list,
+            peek,
+            tint = GlassTint.BAR,
+            bar = true,
+            // The player covers the list on the way up, so it fades out of the bar with it
+            shown = { 1f - behavior.calculateSlideOffset().coerceIn(0f, 1f) },
+        )
+        binding.playbackBarFragment.liveGlass(
+            list,
+            peek,
+            tint = GlassTint.BAR,
+            corner = {
+                behavior.sheetBackgroundDrawable.shapeAppearanceModel.topLeftCornerSize
+                    .getCornerSize(RectF())
+            },
+            bar = true,
+        )
+        binding.mainActionRow.liveGlass(
+            list,
+            peek,
+            targets = binding.mainActionRow.children.toList(),
+        )
+        binding.mainSelectScroller.liveGlass(list, peek, tint = GlassTint.BAR, bar = true)
+    }
+
+    private fun setupAcrylic(binding: FragmentMainBinding) {
+        binding.root.applyAcrylicPage()
+        binding.root.onPlacesChanged({ homeViews(binding) }) { tintHome(binding) }
+
+        val animator = PaletteAnimator {
+            __shownPalette = it
+            applyChrome(binding, it)
+            if (AcrylicTheme.following) tintHome(binding)
+        }
+        __paletteAnimator = animator
+        collectImmediately(playbackModel.song, acrylicModel::setSong)
+        collectImmediately(acrylicModel.palette) {
+            if (AcrylicTheme.following) AcrylicTheme.palette = it
+            animator.show(it)
+        }
+        // Some sheet backgrounds only exist once laid out
+        binding.root.doOnPreDraw { applyChrome(binding, acrylicModel.palette.value) }
+    }
+
+    private fun homeViews(binding: FragmentMainBinding): List<View> =
+        listOf(binding.mainActionRow, binding.homeShuffleFab) +
+            binding.mainActionRow.children.toList()
+
+    // The library buttons and shuffle take the color that stands out against the page behind them
+    private fun tintHome(binding: FragmentMainBinding) {
+        val (root: View, blobs: AcrylicDrawable) = binding.root.acrylicPage() ?: return
+        val palette: AcrylicPalette =
+            if (AcrylicTheme.following) __shownPalette ?: AcrylicPalette.DEFAULT
+            else AcrylicPalette.DEFAULT
+        for (button in binding.mainActionRow.children.filterIsInstance<MaterialButton>()) {
+            val swatch: Swatch = button.swatchOver(root, palette, blobs::colorAt)
+            button.tint(swatch)
+            button.setTextColor(swatch.content)
+        }
+        binding.mainSelectScroller.setBackgroundColor(palette.floor)
+        val fab: Swatch = binding.homeShuffleFab.swatchOver(root, palette, blobs::colorAt)
+        binding.homeShuffleFab.backgroundTintList = fab.fillList
+        binding.homeShuffleFab.imageTintList = ColorStateList.valueOf(fab.content)
+    }
+
+    // Everything around the player follows the playing cover
+    private fun applyChrome(binding: FragmentMainBinding, palette: AcrylicPalette) {
+        val floor: ColorStateList = ColorStateList.valueOf(palette.floor)
+        val behavior =
+            binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
+        behavior.sheetBackgroundDrawable.fillColor = floor
+        val under = (binding.playbackSheet.background as? LayerDrawable)?.getDrawable(0)
+        (under as? MaterialShapeDrawable)?.fillColor = floor
+        binding.mainSheetScrim.setBackgroundColor(palette.floor)
+        binding.queueFragment.setBackgroundColor(palette.floor)
+        // Only the side by side layout has a solid queue sheet
+        if (binding.queueHandleWrapper == null)
+            (binding.queueSheet.background as? MaterialShapeDrawable)?.fillColor = floor
+        binding.queueTitle?.tintPill(palette.tertiary)
+
+        val content: Int = palette.primary.content
+        binding.mainNavBar.backgroundTintList =
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary.fill, 0xFF))
+        binding.mainNavBar.itemIconTintList =
+            ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(content, ColorUtils.setAlphaComponent(content, 0x8C)),
+            )
+        binding.mainNavBar.itemActiveIndicatorColor =
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 0x33))
+    }
+
+    // The full player is opaque and sits under the mini player, gone by 40% of a pull down
+    private fun panelFade(ratio: Float): Float = ((ratio - 0.6f) / 0.4f).coerceIn(0f, 1f)
+
+    // Pixel art swaps the mini player for the full one half way, nothing fades
+    private fun sheetPanel(ratio: Float): Float =
+        if (__retro) 1f - step(1f - ratio) else panelFade(ratio)
+
+    private fun step(alpha: Float): Float = if (!__retro) alpha else if (alpha >= 0.5f) 1f else 0f
+
     override fun onPreDraw(): Boolean {
         // This is where I shove literally all the UI logic that won't behave any callback
         // or "normal" method I've tried. Surely running this on every frame will actually cause
@@ -618,10 +819,15 @@ class MainFragment :
         // listener functionality. Just update all transitions before every draw. Should
         // probably be cheap enough.
         val binding = requireBinding()
+        if (__retro) binding.mainNavBar.syncPixelStrip()
         val playbackSheetBehavior =
             binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
         val queueSheetBehavior =
             binding.queueSheet.coordinatorLayoutBehavior as QueueBottomSheetBehavior?
+
+        // The mini player has to show the same bit of the blur as the page behind it
+        val under = (binding.playbackSheet.background as? LayerDrawable)?.getDrawable(0)
+        (under as? GlassDrawable)?.place(binding.playbackSheet.y.toInt(), binding.root.height)
 
         val playbackRatio = max(playbackSheetBehavior.calculateSlideOffset(), 0f)
         // Stupid hack to prevent you from sliding the sheet up without closing the speed
@@ -649,7 +855,15 @@ class MainFragment :
                     .toFloat(),
                 1f,
             )
-        if (playbackRatio > 0f) __hideOffset = 0f
+        // A relayout can nudge a resting sheet for a frame
+        if (
+            playbackRatio > 0f &&
+                playbackSheetBehavior.state != BackportBottomSheetBehavior.STATE_COLLAPSED
+        )
+            __hideOffset = 0f
+        // Fully hidden stays fully hidden when the player shows up under it
+        if (__hideOffset > 0f && __hideOffset >= __hideDistance) __hideOffset = hideDistance
+        __hideDistance = hideDistance
         __hideOffset = __hideOffset.coerceIn(0f, hideDistance)
         val hideRatio: Float = __hideOffset / hideDistance
         binding.playbackSheet.translationY = playbackSheetBehavior.peekHeight * hideRatio
@@ -662,8 +876,7 @@ class MainFragment :
             actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
         // Lists get more scroll room so the last songs come out from under the selection panel.
         // Half its height, the bars hiding on scroll make up the rest
-        val covered: Int =
-            if (listModel.selected.value.isEmpty()) 0 else binding.mainSelectScroller.height / 2
+        val covered: Int = if (!listModel.isSelecting) 0 else binding.mainSelectScroller.height / 2
         if (binding.mainExploreContainer.paddingBottom != covered) {
             binding.mainExploreContainer.updatePadding(bottom = covered)
         }
@@ -713,12 +926,13 @@ class MainFragment :
             val queuePanelBackRatio = min(queueBackRatio * 2, 1f)
             val queuePanelRatio = 1 - min(queuePanelEdgeRatio * queuePanelBackRatio, 1f)
 
-            binding.playbackBarFragment.alpha = max(1f - playbackRatio, queueBarRatio)
+            binding.playbackBarFragment.alpha = step(max(1f - playbackRatio, queueBarRatio))
             // Keeps the mini player out from under the status bar with the queue open
             binding.playbackBarFragment.translationY =
                 if (queueRatio > 0f) playbackSheetBehavior.topShift.toFloat() else 0f
-            binding.playbackPanelFragment.alpha = min(playbackRatio, queuePanelRatio)
-            binding.queueFragment.alpha = queueInRatio
+            binding.playbackPanelFragment.alpha =
+                step(min(sheetPanel(playbackRatio), queuePanelRatio))
+            binding.queueFragment.alpha = step(queueInRatio)
 
             // Closing the queue puts it back on the playing song for next time
             val queueOpen: Boolean =
@@ -735,8 +949,8 @@ class MainFragment :
             }
         } else {
             // No queue sheet, fade normally based on the playback sheet
-            binding.playbackBarFragment.alpha = 1f - playbackRatio
-            binding.playbackPanelFragment.alpha = playbackRatio
+            binding.playbackBarFragment.alpha = step(1f - playbackRatio)
+            binding.playbackPanelFragment.alpha = sheetPanel(playbackRatio)
         }
         // Fade out the playback bar as the panel expands.
         binding.playbackBarFragment.apply {
@@ -1113,17 +1327,44 @@ class MainFragment :
         updateFabVisibility(binding, songs, isFastScrolling, homeModel.currentTabType.value)
     }
 
+    // Glass buttons that would just appear grow from nothing instead, a little crooked
+    private fun popIn(buttons: List<View>) {
+        __popAnim?.cancel()
+        val tilts = FloatArray(buttons.size) { Random.nextFloat() * 20f - 10f }
+        val apply = { t: Float ->
+            buttons.forEachIndexed { i, button ->
+                button.scaleX = t
+                button.scaleY = t
+                button.rotation = tilts[i] * (1f - t)
+            }
+        }
+        apply(0f)
+        __popAnim =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 350
+                interpolator = LinearInterpolator()
+                addUpdateListener { apply(it.animatedValue as Float) }
+                // Cancelling ends it too, so a newer pop starts from clean buttons
+                doOnEnd { apply(1f) }
+                start()
+            }
+    }
+
     // No point in any of these buttons with an empty library
     private fun updateActionRow() {
         val binding = binding ?: return
-        val selecting: Boolean = listModel.selected.value.isNotEmpty()
-        val onPage: Boolean = __destId == R.id.home_fragment || __destId == R.id.playlists_fragment
+        val selecting: Boolean = listModel.isSelecting
+        val onPage: Boolean = __destId == R.id.home_fragment
         val overview: Boolean = __destId == R.id.home_fragment && homeModel.place.value.isMenu
         val rowAllowed: Boolean = onPage && !overview && !homeModel.empty.value
+        val rowWasShown: Boolean = binding.mainActionRow.isVisible
         // Both rows stay up while they cross-fade
         binding.mainActionRow.isVisible = rowAllowed && (!selecting || __selectFading)
         binding.mainSelectScroller.isVisible = selecting || __selectFading
         val target: Float = if (selecting) 1f else 0f
+        // Cross-fades already ease in, only a row that just shows up gets the pop
+        if (target == __selectFadeTarget && !rowWasShown && binding.mainActionRow.isVisible)
+            if (requireContext().isGlass) popIn(binding.mainActionRow.children.toList())
         if (target == __selectFadeTarget) return
         __selectFadeTarget = target
         __selectFadeAnim?.cancel()
@@ -1133,6 +1374,7 @@ class MainFragment :
         __selectFadeAnim =
             ValueAnimator.ofFloat(__selectFade, target).apply {
                 duration = 220
+                pixelSteps(requireContext())
                 addUpdateListener {
                     __selectFade = it.animatedValue as Float
                     // Pre-draw applies the alphas, make sure a frame happens
@@ -1186,6 +1428,7 @@ class MainFragment :
             context,
             mapOf(
                 "playlist" to binding.selPlaylistAdd,
+                "add_queue" to binding.selQueuePick,
                 "queue" to binding.selQueueAdd,
                 "next" to binding.selPlayNext,
                 "mix" to binding.selMix,
@@ -1193,7 +1436,6 @@ class MainFragment :
                 "art" to binding.selAlbumArt,
                 "tags" to binding.selEditTags,
                 "rate" to binding.selRate,
-                "share" to binding.selShare,
                 "more" to binding.selMore,
             ),
             top,
@@ -1218,6 +1460,12 @@ class MainFragment :
             playbackModel.addToQueue(listModel.takeSelection().shuffled())
             requireContext().showToast(R.string.lng_queue_added)
         }
+        binding.selQueuePick.setOnClickListener {
+            pickQueue(slots, listModel.peekSelection()) { listModel.dropSelection() }
+        }
+        binding.selQueuePick.shuffleOnSwipeUp {
+            pickQueue(slots, listModel.peekSelection().shuffled()) { listModel.dropSelection() }
+        }
         binding.selMix.setOnClickListener {
             playbackModel.mixIntoQueue(listModel.takeSelection())
             requireContext().showToast(R.string.lng_queue_added)
@@ -1229,7 +1477,7 @@ class MainFragment :
             val songs: List<Song> = listModel.peekSelection()
             val labels: Array<String> =
                 arrayOf(getString(R.string.lbl_rating_none)) + (1..5).map { "★ $it" }.toTypedArray()
-            MaterialAlertDialogBuilder(requireContext())
+            SfxDialogBuilder(requireContext())
                 .setTitle(R.string.lbl_rate_selection)
                 .setItems(labels) { _, rating -> homeModel.rateAll(songs, rating) }
                 .show()
@@ -1240,7 +1488,6 @@ class MainFragment :
         ) { rating ->
             homeModel.rateAll(listModel.peekSelection(), rating)
         }
-        binding.selShare.setOnClickListener { requireContext().share(listModel.takeSelection()) }
         binding.selEditTags.setOnClickListener {
             val song: Song = singleSelectedSong() ?: return@setOnClickListener
             TagEditDialog.newInstance(song)
@@ -1297,8 +1544,9 @@ class MainFragment :
     // Actions that only make sense for one song are disabled on multiple selections
     private fun updateSelectionRow(selected: List<Music>) {
         val binding = binding ?: return
-        if (selected.isNotEmpty()) __hideOffset = 0f
         updateActionRow()
+        // Leaves the bar as it was while it fades out
+        if (!listModel.isSelecting) return
         val total: Int = maxOf(listModel.selectableCount(), selected.size)
         binding.selCount.text = getString(R.string.fmt_selected_of, selected.size, total)
         binding.selAll.isChecked = total > 0 && selected.size == total
@@ -1308,7 +1556,21 @@ class MainFragment :
         val artOk: Boolean = selected.singleOrNull().let { it is Song || it is Playlist }
         binding.selAlbumArt.isEnabled = artOk
         binding.selAlbumArt.alpha = if (artOk) 1f else 0.38f
-        val onlySongs: Boolean = selected.all { it is Song }
+        val any: Boolean = selected.isNotEmpty()
+        for (button in
+            listOf(
+                binding.selPlaylistAdd,
+                binding.selQueuePick,
+                binding.selQueueAdd,
+                binding.selPlayNext,
+                binding.selMix,
+                binding.selRate,
+                binding.selMore,
+            )) {
+            button.isEnabled = any
+            button.alpha = if (any) 1f else 0.38f
+        }
+        val onlySongs: Boolean = any && selected.all { it is Song }
         binding.selDelete.isEnabled = onlySongs
         binding.selDelete.alpha = if (onlySongs) 1f else 0.38f
     }
@@ -1476,7 +1738,7 @@ class MainFragment :
         box.setPadding(side, 0, side, 0)
         box.addView(makeDefault)
         __queuedDialog =
-            MaterialAlertDialogBuilder(context)
+            SfxDialogBuilder(context)
                 .setTitle(R.string.lbl_queued_title)
                 .setView(box)
                 .setPositiveButton(R.string.lbl_queued_keep) { _, _ ->
@@ -1695,8 +1957,8 @@ class MainFragment :
             }
         }
 
-        fun invalidateEnabled(selection: List<Music>) {
-            isEnabled = selection.isNotEmpty()
+        fun invalidateEnabled() {
+            isEnabled = listModel.isSelecting
         }
     }
 

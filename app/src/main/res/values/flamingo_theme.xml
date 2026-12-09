@@ -50,8 +50,16 @@
         <item name="colorSurfaceContainerHighest">#242424</item>
     </style>
 
+    <!-- Same UI, the page backgrounds and button colors are set from code -->
+    <style name="Theme.Flamingo.Acrylic">
+        <item name="flamingoAcrylic">true</item>
+        <item name="flamingoRowBackground">@android:color/transparent</item>
+    </style>
+
     <!-- Centered 48dp round icon buttons for the bottom action row -->
     <style name="Widget.Flamingo.ActionButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="iconSize">24dp</item>
         <item name="iconGravity">textStart</item>
         <item name="android:minWidth">48dp</item>
@@ -102,6 +110,8 @@
     </style>
 
     <style name="Widget.Flamingo.PlayerButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="iconSize">24dp</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
@@ -112,14 +122,14 @@
         <item name="android:padding">0dp</item>
         <item name="iconPadding">0dp</item>
         <item name="iconGravity">textStart</item>
-        <item name="backgroundTint">@color/flamingo_button</item>
+        <item name="backgroundTint">?attr/flamingoButton</item>
         <item name="iconTint">@color/sel_player_icon</item>
     </style>
 
     <style name="Widget.Flamingo.PlayerButton.Round" />
 
     <style name="Widget.Flamingo.PlayerButton.Round.Dim">
-        <item name="backgroundTint">@color/flamingo_button_dim</item>
+        <item name="backgroundTint">?attr/flamingoButtonDim</item>
     </style>
 
     <style name="Widget.Flamingo.Pill" parent="">

@@ -139,6 +139,7 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
         val name = genre.name.resolve(context)
         binding.detailNormalToolbar.title = name
         binding.detailCover.bind(genre)
+        showAcrylicColors(genre.songs)
         binding.detailType.text = context.getString(R.string.lbl_genre)
         binding.detailName.text = genre.name.resolve(context)
         // Nothing about a genre is applicable to the sub-head text.

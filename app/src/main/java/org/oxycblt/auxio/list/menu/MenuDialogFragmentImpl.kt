@@ -24,8 +24,8 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMenuBinding
 import org.oxycblt.auxio.detail.CoverSearch
@@ -39,8 +39,13 @@ import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMs
+import org.oxycblt.auxio.playback.replaygain.ReplayGainMode
+import org.oxycblt.auxio.playback.waveform.WaveformRepository
+import org.oxycblt.auxio.settings.BulkTasks
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.share
 import org.oxycblt.auxio.util.showToast
@@ -62,6 +67,9 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
     private val musicModel: MusicViewModel by activityViewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
     private val args: SongMenuDialogFragmentArgs by navArgs()
+    @Inject lateinit var bulkTasks: BulkTasks
+    @Inject lateinit var waveformRepository: WaveformRepository
+    @Inject lateinit var playbackSettings: PlaybackSettings
 
     override val parcel
         get() = args.parcel
@@ -69,8 +77,9 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
     // Nothing to disable in song menus.
     override fun getDisabledItemIds(menu: Menu.ForSong) = setOf<Int>()
 
-    // Same options wherever the menu was opened from
-    override fun getMenuRes(menu: Menu.ForSong) = R.menu.song
+    // Same options wherever the menu was opened from, the player just has a couple more
+    override fun getMenuRes(menu: Menu.ForSong) =
+        if (menu.res == R.menu.playback_song) R.menu.playback_song else R.menu.song
 
     override fun updateMenu(binding: DialogMenuBinding, menu: Menu.ForSong) {
         val context = requireContext()
@@ -114,6 +123,22 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                     saveSongCover(activity.applicationContext, song, bytes)
                 }
             }
+            R.id.action_force_normalize -> {
+                // The menu is gone by the time it's measured
+                val app = requireContext().applicationContext
+                val off: Boolean = playbackSettings.replayGainMode == ReplayGainMode.OFF
+                app.showToast(R.string.lng_normalizing)
+                bulkTasks.forceNormalize(menu.song) { ok ->
+                    app.showToast(
+                        when {
+                            !ok -> R.string.lng_normalize_unreadable
+                            off -> R.string.lng_normalize_off
+                            else -> R.string.lbl_normalized
+                        },
+                    )
+                }
+            }
+            R.id.action_force_waveform -> waveformRepository.forget(menu.song)
             else -> error("Unexpected menu item selected $item")
         }
     }
@@ -424,7 +449,7 @@ class SelectionMenuDialogFragment : MenuDialogFragment<Menu.ForSelection>() {
                 val labels: Array<String> =
                     arrayOf(getString(R.string.lbl_rating_none)) +
                         (1..5).map { "★ $it" }.toTypedArray()
-                MaterialAlertDialogBuilder(activity)
+                SfxDialogBuilder(activity)
                     .setTitle(R.string.lbl_rate_selection)
                     .setItems(labels) { _, rating -> model.rateAll(menu.songs, rating) }
                     .show()

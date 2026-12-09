@@ -8,7 +8,7 @@
 
     <string name="set_key_theme" translatable="false">KEY_THEME2</string>
     <string name="set_key_black_theme" translatable="false">KEY_BLACK_THEME</string>
-    <string name="set_key_accent" translatable="false">auxio_accent2</string>
+    <string name="set_key_accent" translatable="false">flamingo_accent</string>
 
     <string name="set_key_reindex" translatable="false">auxio_reindex</string>
     <string name="set_key_rescan" translatable="false">auxio_rescan</string>
@@ -66,7 +66,15 @@
     <string name="set_key_hide_collaborators" translatable="false">auxio_hide_collaborators</string>
     <string name="set_key_round_mode" translatable="false">auxio_round_covers</string>
     <string name="set_key_full_cover" translatable="false">flamingo_full_cover</string>
+    <string name="set_key_pixel_covers" translatable="false">flamingo_pixel_covers</string>
+    <string name="set_key_acrylic_header" translatable="false">flamingo_acrylic_header</string>
+    <string name="set_key_acrylic_follow" translatable="false">flamingo_acrylic_follow</string>
+    <string name="set_key_retro_header" translatable="false">flamingo_retro_header</string>
+    <string name="set_key_sfx_speaker" translatable="false">flamingo_sfx_speaker</string>
+    <string name="set_key_sfx_strength" translatable="false">flamingo_sfx_strength</string>
+    <string name="set_key_style" translatable="false">flamingo_style</string>
     <string name="set_key_normalize" translatable="false">flamingo_normalize</string>
+    <string name="set_key_normalize_multiplier" translatable="false">flamingo_normalize_multiplier</string>
     <string name="set_key_edge_dead_space" translatable="false">flamingo_edge_dead_space</string>
     <string name="set_key_bar_action" translatable="false">auxio_bar_action</string>
 
@@ -108,6 +116,20 @@
         <item>@integer/theme_auto</item>
         <item>@integer/theme_light</item>
         <item>@integer/theme_dark</item>
+    </integer-array>
+
+    <string-array name="entries_style">
+        <item>@string/set_style_current</item>
+        <item>@string/set_style_acrylic</item>
+        <item>@string/set_style_retro</item>
+        <item>@string/set_style_glass</item>
+    </string-array>
+
+    <integer-array name="values_style">
+        <item>@integer/style_current</item>
+        <item>@integer/style_acrylic</item>
+        <item>@integer/style_retro</item>
+        <item>@integer/style_glass</item>
     </integer-array>
 
     <string-array name="entries_cover_mode">
@@ -197,6 +219,11 @@
         <item>@integer/replay_gain_album</item>
         <item>@integer/replay_gain_dynamic</item>
     </integer-array>
+
+    <integer name="style_current">0</integer>
+    <integer name="style_acrylic">1</integer>
+    <integer name="style_retro">2</integer>
+    <integer name="style_glass">3</integer>
 
     <integer name="theme_auto">-1</integer>
     <integer name="theme_light">1</integer>

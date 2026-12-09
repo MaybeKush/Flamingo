@@ -20,6 +20,7 @@ package org.oxycblt.auxio.playback
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -40,6 +41,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -47,6 +49,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.R as MR
+import com.google.android.material.button.MaterialButton
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs
@@ -74,6 +77,9 @@ import org.oxycblt.auxio.playback.lyrics.LyricsRepository
 import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
+import org.oxycblt.auxio.playback.ui.RATING_PAD_DP
+import org.oxycblt.auxio.playback.ui.RATING_SLOT_DP
+import org.oxycblt.auxio.playback.ui.RATING_STAR_DP
 import org.oxycblt.auxio.playback.ui.RatingSliderView
 import org.oxycblt.auxio.playback.ui.StyledSeekBar
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
@@ -81,6 +87,7 @@ import org.oxycblt.auxio.playback.ui.stepper.Direction
 import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
 import org.oxycblt.auxio.playback.ui.swiper.CarouselTransformer
 import org.oxycblt.auxio.playback.ui.swiper.CoverPagerAdapter
+import org.oxycblt.auxio.playback.ui.swiper.SlideTransformer
 import org.oxycblt.auxio.playback.ui.swiper.UserAwarePagerCallback
 import org.oxycblt.auxio.playback.waveform.WaveformRepository
 import org.oxycblt.auxio.stats.SongStats
@@ -89,9 +96,31 @@ import org.oxycblt.auxio.ui.LaunchMemory
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
+import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
+import org.oxycblt.auxio.ui.acrylic.PlayerBackdrop
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.gradientAt
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
+import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.acrylic.tintButtonsOver
+import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.ui.edgeToEdgeCover
 import org.oxycblt.auxio.ui.fadeIn
 import org.oxycblt.auxio.ui.fitButtons
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.glassAccent
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.retro.PixelBevel
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.cutShape
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.coordinatorLayoutBehavior
@@ -132,6 +161,7 @@ class PlaybackPanelFragment :
     private var __lyricsJob: Job? = null
     private var __waveformJob: Job? = null
     private var __waveformToken = 0
+    private var __waveformRedraws = 0
     @Inject lateinit var uiSettings: UISettings
     private var __barsBottom = 0
     private var __queuePad = 0
@@ -276,11 +306,17 @@ class PlaybackPanelFragment :
             .translationX(0f)
             .alpha(1f)
             .setDuration(180)
+            .pixelSteps(view.context)
             .start()
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) =
         FragmentPlaybackPanelBinding.inflate(inflater)
+
+    private val acrylicModel: AcrylicViewModel by activityViewModels()
+    private var __backdrop: PlayerBackdrop? = null
+    private var __paletteAnimator: PaletteAnimator? = null
+    private var __palette: AcrylicPalette? = null
 
     override fun onBindingCreated(
         binding: FragmentPlaybackPanelBinding,
@@ -332,7 +368,7 @@ class PlaybackPanelFragment :
                         post { queueModel.goto(it) }
                     }
                     .also { it.attach() }
-            setPageTransformer(CarouselTransformer())
+            setPageTransformer(if (context.isRetro) SlideTransformer() else CarouselTransformer())
             // Swipes are handled by the cover overlay so every direction can be configured.
             isUserInputEnabled = false
             recycler().apply {
@@ -374,6 +410,7 @@ class PlaybackPanelFragment :
                 // A quick tap to jump shouldn't blink them
                 .setStartDelay(if (scrubbing) 100 else 0)
                 .setDuration(100)
+                .pixelSteps(binding.playbackTransport.context)
         }
 
         // Swipes work anywhere on the player, not just the cover
@@ -428,9 +465,17 @@ class PlaybackPanelFragment :
         updateSpeed(binding)
         playbackSettings.registerListener(this)
         updateSeekButtons(binding)
+        if (requireContext().isAcrylic) setupAcrylic(binding)
+        if (requireContext().isRetro) setupRetro(binding)
+        if (requireContext().isGlass) setupGlass(binding)
 
         // --- VIEWMODEL SETUP --
         collectImmediately(playbackModel.song, ::updateSong)
+        collectImmediately(waveformRepository.redraws) { redraws ->
+            if (redraws == __waveformRedraws) return@collectImmediately
+            __waveformRedraws = redraws
+            playbackModel.song.value?.let(::loadWaveform)
+        }
         collectImmediately(playbackModel.song, loudnessRepository.changes) { song, _ ->
             binding.playbackNormalized.isVisible =
                 song != null && loudnessRepository.isNormalized(song)
@@ -478,6 +523,177 @@ class PlaybackPanelFragment :
     //            lastCoverWidth = -1
     //        }
     //    }
+
+    // The player takes its colors from whatever cover is playing
+    // Pink play button and chunky corners on the transport
+    // Title and artist are plain shadowed text under the framed cover, no pills
+    private fun setupRetro(binding: FragmentPlaybackPanelBinding) {
+        val context = requireContext()
+        binding.playbackPlayPause.backgroundTintList =
+            context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
+        binding.playbackPlayPause.iconTint = context.getAttrColorCompat(MR.attr.colorOnPrimary)
+        (binding.playbackPlayPause.foreground as? PixelBevel)?.toggles = false
+        for (button in
+            listOf(binding.playbackSkipPrev, binding.playbackPlayPause, binding.playbackSkipNext)) {
+            button.shapeAppearanceModel = cutShape(0.3f)
+        }
+        val dp: Float = resources.displayMetrics.density
+        val shadow: Int = context.getColor(R.color.retro_outline)
+        for (text in listOf(binding.playbackSong, binding.playbackArtist)) {
+            text.background = null
+            text.setShadowLayer(0.01f, 1.5f * dp, 2f * dp, shadow)
+        }
+        binding.playbackArtist.setTextColor(
+            context.getAttrColorCompat(MR.attr.colorOnSurfaceVariant),
+        )
+    }
+
+    private fun setupGlass(binding: FragmentPlaybackPanelBinding) {
+        binding.playbackContent.background = GlassDrawable(GlassTint.PLAYER)
+        // The text sits straight on the glass
+        for (text in listOf(binding.playbackSong, binding.playbackArtist)) text.background = null
+        binding.playbackPlayPause.backgroundTintList =
+            ColorStateList.valueOf(requireContext().glassAccent(GlassTint.ACCENT_ALPHA))
+        binding.playbackPlayPause.iconTint = ColorStateList.valueOf(Color.WHITE)
+        for (row in listOf(binding.playbackCoverStart, binding.playbackCoverEnd)) {
+            row.liveGlass(
+                binding.playbackPager,
+                binding.playbackFadeBottom,
+                targets = row.children.toList(),
+            )
+        }
+        val transport = binding.playbackTransport.getChildAt(0) as ViewGroup
+        transport.liveGlass(binding.playbackSeekBar, targets = transport.children.toList())
+        // Thinner fills, or the seek bar wouldn't show through
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            for (button in transport.children.filterIsInstance<MaterialButton>()) {
+                val fill: Int =
+                    if (button === binding.playbackPlayPause)
+                        button.context.glassAccent(GlassTint.ACCENT_SOFT_ALPHA)
+                    else Color.TRANSPARENT
+                button.backgroundTintList = ColorStateList.valueOf(fill)
+            }
+        }
+        if (!__fullCover) return
+        val fade = GlassDrawable(GlassTint.PLAYER, fade = true)
+        binding.playbackFadeBottom.background = fade
+        binding.playbackFadeBottom.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            fade.place(view.top, binding.playbackContent.height)
+        }
+    }
+
+    private fun setupAcrylic(binding: FragmentPlaybackPanelBinding) {
+        val backdrop = PlayerBackdrop(__fullCover)
+        binding.playbackContent.background = backdrop
+        __backdrop = backdrop
+        binding.playbackPager.addOnLayoutChangeListener { pager, _, _, _, _, _, _, _, _ ->
+            backdrop.seam = pager.bottom
+        }
+        val animator = PaletteAnimator { applyPalette(binding, it) }
+        __paletteAnimator = animator
+        collectImmediately(acrylicModel.palette, animator::show)
+        // Button colors go by what's behind them, so they're picked again when they move
+        binding.playbackContent.onPlacesChanged({ placedViews(binding) }) {
+            __palette?.let { applyPalette(binding, it) }
+        }
+    }
+
+    private fun placedViews(binding: FragmentPlaybackPanelBinding): List<View> {
+        val rows: List<ViewGroup> =
+            listOf(
+                binding.playbackCoverStart,
+                binding.playbackCoverEnd,
+                binding.playbackUpperStart,
+                binding.playbackLowerStart,
+                binding.playbackUpperEnd,
+                binding.playbackLowerEnd,
+            )
+        return rows +
+            rows.flatMap { it.children.toList() } +
+            listOfNotNull(
+                binding.playbackPager,
+                binding.playbackSong,
+                binding.playbackArtist,
+                binding.playbackCounter,
+                binding.playbackSkipPrev.parent as? View,
+                binding.playbackSeekBar,
+            )
+    }
+
+    // The cover for buttons on top of it, the backdrop everywhere else
+    private fun colorBehind(
+        binding: FragmentPlaybackPanelBinding,
+        palette: AcrylicPalette,
+        x: Float,
+        y: Float,
+    ): Int {
+        val backdrop: PlayerBackdrop = __backdrop ?: return palette.edge
+        val pager: View = binding.playbackPager
+        val side: Float = minOf(pager.width, pager.height).toFloat()
+        val left: Float = pager.left + (pager.width - side) / 2f
+        val top: Float = pager.top + (pager.height - side) / 2f
+        if (side <= 0f || x < left || x > left + side || y < top || y > top + side)
+            return backdrop.colorAt(x, y)
+        val cover: Int = palette.coverAt((x - left) / side, (y - top) / side)
+        val fade: View = binding.playbackFadeBottom
+        if (!__fullCover || fade.height <= 0 || y < fade.top) return cover
+        val wash: Int = gradientAt(coverFade(palette), FADE_STOPS, (y - fade.top) / fade.height)
+        return ColorUtils.blendARGB(cover, palette.edge, Color.alpha(wash) / 255f)
+    }
+
+    private fun coverFade(palette: AcrylicPalette): IntArray =
+        intArrayOf(0, 0x38, 0xB0, 0xFF)
+            .map { ColorUtils.setAlphaComponent(palette.edge, it) }
+            .toIntArray()
+
+    private fun applyPalette(binding: FragmentPlaybackPanelBinding, palette: AcrylicPalette) {
+        __palette = palette
+        __backdrop?.palette = palette
+        lyricsPanel?.tint(palette)
+        // Colors go by what's behind each button, since they can be rearranged
+        val root: View = binding.playbackContent
+        val behind = { x: Float, y: Float -> colorBehind(binding, palette, x, y) }
+        for (row in
+            listOf(
+                binding.playbackCoverStart,
+                binding.playbackCoverEnd,
+                binding.playbackUpperStart,
+                binding.playbackLowerStart,
+                binding.playbackUpperEnd,
+                binding.playbackLowerEnd,
+            )) {
+            row.tintButtonsOver(root, palette, behind)
+        }
+
+        for (button in
+            listOf(binding.playbackSkipPrev, binding.playbackPlayPause, binding.playbackSkipNext)) {
+            val swatch: Swatch = button.swatchOver(root, palette, behind)
+            button.backgroundTintList = swatch.fillList
+            button.iconTint = ColorStateList.valueOf(swatch.content)
+        }
+        for (button in listOf(binding.playbackSeekBack, binding.playbackSeekForward)) {
+            val swatch: Swatch = button.swatchOver(root, palette, behind)
+            button.backgroundTintList =
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(swatch.fill, 0x99))
+            button.iconTint =
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(swatch.content, 0x99))
+        }
+
+        val song: Swatch = binding.playbackSong.swatchOver(root, palette, behind)
+        binding.playbackSong.tintPill(song)
+        binding.playbackSong.setTextColor(ColorUtils.blendARGB(song.content, Color.WHITE, 0.6f))
+        binding.playbackArtist.tintPill(binding.playbackArtist.swatchOver(root, palette, behind))
+        binding.playbackCounter.tintPill(binding.playbackCounter.swatchOver(root, palette, behind))
+        binding.playbackNormalized.imageTintList =
+            ColorStateList.valueOf(
+                binding.playbackNormalized.swatchOver(root, palette, behind).content,
+            )
+        binding.playbackSeekBar?.let { it.tint(it.swatchOver(root, palette, behind)) }
+
+        if (!__fullCover) return
+        binding.playbackFadeBottom.background =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, coverFade(palette))
+    }
 
     // The queue pill fades out under full lyrics, so its room goes with it. barsBottom holds that
     // room once already, hence the 2x
@@ -618,6 +834,8 @@ class PlaybackPanelFragment :
         // That just reset the width, the stars may need more
         __rateWidth = binding.playbackRate.layoutParams.width
         applyRating(binding)
+        // A button that just moved still has its old row's color
+        __palette?.let { applyPalette(binding, it) }
     }
 
     private fun setupRating(binding: FragmentPlaybackPanelBinding) {
@@ -632,45 +850,64 @@ class PlaybackPanelFragment :
         params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
         // Added last so it draws over the cover, lyrics and the other buttons
         binding.playbackContent.addView(slider, params)
+        // Where all 5 stars would be is for rating only, even past the stars it has now.
+        // Right over the cover, under the buttons so neighbours still get their taps
+        val strip = View(requireContext())
+        strip.isVisible = false
+        val stripParams = ConstraintLayout.LayoutParams(1, 1)
+        stripParams.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+        stripParams.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+        binding.playbackContent.addView(
+            strip,
+            binding.playbackContent.indexOfChild(binding.playbackPager) + 1,
+            stripParams,
+        )
+        binding.playbackContent.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            placeRatingStrip(binding, slider, strip)
+        }
         var moved = false
         var dragging = false
         var downX = 0f
         // The rate button can be anywhere, so the touch gets mapped into the slider
         var offset = 0f
         val slop: Int = ViewConfiguration.get(requireContext()).scaledTouchSlop
-        binding.playbackRate.setOnTouchListener { view, event ->
-            val song: Song = playbackModel.song.value ?: return@setOnTouchListener false
+        val onTouch = View.OnTouchListener { view, event ->
+            val song: Song = playbackModel.song.value ?: return@OnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     moved = false
                     dragging = false
                     downX = event.x
-                    val area = Rect(0, 0, view.width, view.height)
-                    binding.playbackContent.offsetDescendantRectToMyCoords(view, area)
-                    val room: Int = maxOf(0, binding.playbackContent.width - slider.width)
-                    slider.x = area.left.coerceIn(0, room).toFloat()
-                    slider.y = (area.bottom - slider.height).toFloat()
-                    offset = area.left - slider.x
+                    slider.x = sliderLeft(binding, slider, rateArea(binding))
+                    slider.y = (rateArea(binding).bottom - slider.height).toFloat()
+                    val touched = Rect(0, 0, view.width, view.height)
+                    binding.playbackContent.offsetDescendantRectToMyCoords(view, touched)
+                    offset = touched.left - slider.x
                     slider.show()
-                    slider.setRating(1)
+                    // Straight onto the star under the finger
+                    slider.setRating(slider.ratingAt(event.x + offset).coerceAtLeast(1))
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    // The strip is only stars, not a key
+                    if (view === binding.playbackRate) RetroSfx.tapped(view)
+                    else RetroSfx.play(Sfx.CLICK)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && abs(event.x - downX) < slop) return@setOnTouchListener true
+                    if (!dragging && abs(event.x - downX) < slop) return@OnTouchListener true
                     dragging = true
                     val before: Int = slider.rating
                     slider.setRating(slider.ratingAt(event.x + offset))
                     if (slider.rating != before) {
                         moved = true
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        RetroSfx.play(Sfx.CLICK)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     val current: Int = homeModel.stats.value[song.statsKey()]?.rating ?: 0
-                    // Plain tap on the one star it already has takes it off
+                    // Plain tap on the rating it already has takes it off
                     val result: Int = if (!moved && current == slider.rating) 0 else slider.rating
                     homeModel.rate(song, result)
                     slider.hide()
@@ -683,6 +920,63 @@ class PlaybackPanelFragment :
                 else -> false
             }
         }
+        binding.playbackRate.setOnTouchListener(onTouch)
+        strip.setOnTouchListener(onTouch)
+    }
+
+    private fun rateArea(binding: FragmentPlaybackPanelBinding): Rect {
+        val button: View = binding.playbackRate
+        val area = Rect(0, 0, button.width, button.height)
+        binding.playbackContent.offsetDescendantRectToMyCoords(button, area)
+        return area
+    }
+
+    // Slider spot that puts its stars right over the button's
+    private fun sliderLeft(
+        binding: FragmentPlaybackPanelBinding,
+        slider: RatingSliderView,
+        area: Rect,
+    ): Float {
+        val button = binding.playbackRate
+        val density: Float = resources.displayMetrics.density
+        val iconWidth: Int = button.icon?.intrinsicWidth ?: 0
+        val firstStar: Float =
+            area.left + (button.width - iconWidth) / 2f + RATING_STAR_DP * density / 2
+        val left: Float = firstStar - (RATING_PAD_DP + RATING_SLOT_DP / 2) * density
+        val room: Int = maxOf(0, binding.playbackContent.width - slider.measuredWidth)
+        return left.coerceIn(0f, room.toFloat())
+    }
+
+    // Only on the cover rows, in the other rows it would catch taps between buttons
+    private fun placeRatingStrip(
+        binding: FragmentPlaybackPanelBinding,
+        slider: RatingSliderView,
+        strip: View,
+    ) {
+        val button = binding.playbackRate
+        val row: View? = button.parent as? View
+        val onCover: Boolean =
+            row === binding.playbackCoverStart || row === binding.playbackCoverEnd
+        val shown: Boolean =
+            onCover && button.isVisible && row?.isVisible == true && button.width > 0
+        if (strip.isVisible != shown) strip.post { strip.isVisible = shown }
+        if (!shown) return
+        val area: Rect = rateArea(binding)
+        val left: Int = sliderLeft(binding, slider, area).toInt()
+        val params = strip.layoutParams as ConstraintLayout.LayoutParams
+        if (
+            params.leftMargin == left &&
+                params.topMargin == area.top &&
+                params.width == slider.measuredWidth &&
+                params.height == area.height()
+        )
+            return
+        params.leftMargin = left
+        params.topMargin = area.top
+        params.width = slider.measuredWidth
+        params.height = area.height()
+        // Can't ask for a new layout in the middle of one
+        strip.post { strip.layoutParams = params }
     }
 
     override fun onResume() {
@@ -781,6 +1075,10 @@ class PlaybackPanelFragment :
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelBinding) {
         playbackSettings.unregisterListener(this)
+        __paletteAnimator?.cancel()
+        __paletteAnimator = null
+        __backdrop = null
+        __palette = null
         playbackModel.lyricsProgress = 0f
         playbackModel.closeLyrics = null
         lyricsPanel = null
@@ -853,7 +1151,7 @@ class PlaybackPanelFragment :
                     ContextCompat.getDrawable(requireContext(), res)!!.mutate()
                 },
             )
-        val step: Int = (20 * density).toInt()
+        val step: Int = (RATING_SLOT_DP * density).toInt()
         for (i in 0 until icon.numberOfLayers) {
             icon.setLayerInset(i, i * step, 0, (icon.numberOfLayers - 1 - i) * step, 0)
         }
@@ -1022,5 +1320,6 @@ class PlaybackPanelFragment :
         // Same order as the speed button setting
         val SPEED_SLOTS =
             listOf("eq", "sleep", "repeat", "shuffle", "edit", "playlist", "lyrics", "queue")
+        val FADE_STOPS = floatArrayOf(0f, 1f / 3f, 2f / 3f, 1f)
     }
 }

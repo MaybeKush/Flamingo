@@ -25,9 +25,9 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isInvisible
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.state.RepeatMode
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 /** Every repeat mode with what it does, for holding the repeat button. */
 fun Context.showRepeatModes(current: RepeatMode, onPick: (RepeatMode) -> Unit) {
@@ -49,7 +49,7 @@ fun Context.showRepeatModes(current: RepeatMode, onPick: (RepeatMode) -> Unit) {
                 return row
             }
         }
-    MaterialAlertDialogBuilder(this)
+    SfxDialogBuilder(this)
         .setTitle(R.string.lbl_repeat_mode)
         .setAdapter(adapter) { _, position -> onPick(RepeatMode.entries[position]) }
         .show()

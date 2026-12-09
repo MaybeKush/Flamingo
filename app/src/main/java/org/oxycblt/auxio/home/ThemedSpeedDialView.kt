@@ -51,6 +51,8 @@ import com.leinardi.android.speeddial.SpeedDialView
 import kotlin.math.roundToInt
 import kotlinx.parcelize.Parcelize
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.FrameGate
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getAttrResourceId
 import org.oxycblt.auxio.util.getDimen
@@ -213,7 +215,8 @@ class ThemedSpeedDialView : SpeedDialView {
                 }
             setStartValue(startValue)
             setMinimumVisibleChange(minimumVisibleChange)
-            addUpdateListener { _, value, _ -> update(value) }
+            val gate: FrameGate? = if (context.isRetro) FrameGate() else null
+            addUpdateListener { _, value, _ -> if (gate?.pass() != false) update(value) }
             addEndListener { _, canceled, value, _ -> update(if (canceled) value else finalValue) }
         }
 

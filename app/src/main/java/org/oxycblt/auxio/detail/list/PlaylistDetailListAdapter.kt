@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.detail.list
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
@@ -43,6 +45,9 @@ import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
 import org.oxycblt.auxio.list.recycler.SongRow
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.ui.glass.isSeeThrough
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.inflater
@@ -168,6 +173,10 @@ private class EditHeaderViewHolder private constructor(private val binding: Item
      */
     fun bind(editHeader: EditHeader, listener: PlaylistDetailListAdapter.Listener) {
         binding.headerTitle.text = binding.context.getString(editHeader.titleRes)
+        if (binding.context.isRetro) {
+            binding.headerEdit.pixelKey()
+            binding.headerSort.pixelKey()
+        }
         // Add a Tooltip based on the content description so that the purpose of this
         // button can be clear.
         binding.headerEdit.apply {
@@ -246,7 +255,9 @@ private constructor(private val binding: ItemEditableSongBinding) :
     override val roundableBackground: Drawable
         get() =
             MaterialShapeDrawable.createWithElevationOverlay(binding.context).apply {
-                fillColor = binding.context.getAttrColorCompat(MR.attr.colorSurface)
+                fillColor =
+                    if (binding.context.isSeeThrough) ColorStateList.valueOf(Color.TRANSPARENT)
+                    else binding.context.getAttrColorCompat(MR.attr.colorSurface)
             }
 
     private val row = SongRow(binding.interactBody, editable = true)

@@ -14,7 +14,7 @@
     <dimen name="size_touchable_medium">56dp</dimen>
     <dimen name="size_touchable_large">64dp</dimen>
     <dimen name="size_touchable_huge">80dp</dimen>
-    <dimen name="size_queue_bar">36dp</dimen>
+    <dimen name="size_queue_bar">72dp</dimen>
     <dimen name="size_fast_scroll_popup">96dp</dimen>
 
     <dimen name="size_hero_small">128dp</dimen>

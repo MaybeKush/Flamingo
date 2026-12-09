@@ -28,6 +28,8 @@ import android.os.TransactionTooLargeException
 import android.provider.MediaStore
 import android.view.View
 import android.view.WindowInsets
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.Interpolator
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.annotation.RequiresApi
@@ -46,9 +48,11 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.lang.reflect.Field
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.retro.StepInterpolator
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -194,7 +198,11 @@ fun ViewPager2.smoothScrollByPageTo(item: Int, durationMs: Int = 300) {
     // Note: Assumption is horizonal ViewPager, less logic to manage.
     // TODO: Fix ViewPager2 RTL Support
     val direction = if (isRtl) -1 else 1
-    recycler.smoothScrollBy(width * delta * direction, 0, null, durationMs)
+    // Pixel art steps it at 12 fps
+    val steps: Interpolator? =
+        if (context.isRetro) StepInterpolator(DecelerateInterpolator(2f), durationMs.toLong())
+        else null
+    recycler.smoothScrollBy(width * delta * direction, 0, steps, durationMs)
 }
 
 /**
@@ -469,7 +477,7 @@ fun Context.confirmRemove(
     onDeleteFiles: () -> Unit,
 ) {
     var deleteFiles = false
-    MaterialAlertDialogBuilder(this)
+    SfxDialogBuilder(this)
         .setTitle(getString(questionRes, getPlural(R.plurals.fmt_song_count, count)))
         .setMultiChoiceItems(
             arrayOf(getString(R.string.lbl_delete_files_instead)),

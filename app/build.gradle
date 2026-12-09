@@ -12,6 +12,11 @@ def keystoreFile = rootProject.file("keystore.properties")
 def keystoreProps = new Properties()
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
 
+// Gitignored, without it Last.fm asks the user for their own key
+def lastfmFile = rootProject.file("lastfm.properties")
+def lastfmProps = new Properties()
+if (lastfmFile.exists()) lastfmFile.withInputStream { lastfmProps.load(it) }
+
 android {
     // Auxio implicitly depends on the native modules, explicitly specify it
     // here so the libraries are still stripped.
@@ -20,8 +25,8 @@ android {
 
     defaultConfig {
         applicationId namespace
-        versionName "1.0.12"
-        versionCode 87
+        versionName "1.0.13"
+        versionCode 88
 
         minSdk min_sdk
         // randomly flickers between deprecated and required depending on what mood my gradle is in
@@ -30,6 +35,9 @@ android {
         targetSdk target_sdk
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField "String", "LASTFM_KEY", "\"${lastfmProps.getProperty("key", "").trim()}\""
+        buildConfigField "String", "LASTFM_SECRET", "\"${lastfmProps.getProperty("secret", "").trim()}\""
     }
 
     compileOptions {

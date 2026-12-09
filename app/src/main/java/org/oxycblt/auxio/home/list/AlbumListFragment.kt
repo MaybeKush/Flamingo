@@ -207,7 +207,9 @@ class AlbumListFragment :
         var zoom = ListZoom.DEFAULT
             set(value) {
                 field = value
-                notifyDataSetChanged()
+                // Same holders keep their rows, a full reset reshuffles them and every cover
+                // reloads
+                notifyItemRangeChanged(0, itemCount)
             }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =

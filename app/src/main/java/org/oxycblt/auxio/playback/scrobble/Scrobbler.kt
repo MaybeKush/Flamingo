@@ -69,6 +69,19 @@ constructor(@ApplicationContext context: Context, private val api: ScrobbleApi) 
         flush()
     }
 
+    val hasBrowserLogin: Boolean
+        get() = api.hasAppKey
+
+    suspend fun requestToken(): String = withContext(Dispatchers.IO) { api.requestToken() }
+
+    fun authUrl(token: String): String = api.authUrl(token)
+
+    suspend fun loginWithToken(token: String) {
+        val login: ScrobbleLogin = withContext(Dispatchers.IO) { api.session(token) }
+        store(ScrobbleService.LASTFM, login)
+        flush()
+    }
+
     @Synchronized
     fun logout(service: ScrobbleService) {
         __data.remove(service.name)

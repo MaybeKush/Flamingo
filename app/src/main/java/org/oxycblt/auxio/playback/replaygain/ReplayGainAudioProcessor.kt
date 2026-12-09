@@ -30,6 +30,11 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.tanh
 import kotlin.math.withSign
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.service.AuxioTag
@@ -59,14 +64,24 @@ constructor(
     private val gainLock = Any()
     private val period = Timeline.Period()
     private val window = Timeline.Window()
+    private var __tag: AuxioTag? = null
+    private var __forceJob: Job? = null
 
     fun attach() {
         playbackSettings.registerListener(this)
+        // So a forced normalize is heard on the song that's already playing
+        __forceJob =
+            CoroutineScope(Dispatchers.Default).launch {
+                loudnessRepository.forces.drop(1).collect {
+                    synchronized(gainLock) { applyTag(__tag) }
+                }
+            }
     }
 
     /** Remove this instance from the components required for it to function correctly. */
     fun release() {
         playbackSettings.unregisterListener(this)
+        __forceJob?.cancel()
     }
 
     // --- OVERRIDES ---
@@ -139,7 +154,10 @@ constructor(
         L.d("Applying ReplayGain adjustment ${amplifiedAdjustment}db")
 
         // Final adjustment along the volume curve.
-        currentVolume = 10f.pow(amplifiedAdjustment / 20f)
+        // Songs with nothing to go on stay as they are
+        val multiplier: Float =
+            if (resolvedAdjustment != null) playbackSettings.normalizerMultiplier else 1f
+        currentVolume = 10f.pow(amplifiedAdjustment / 20f) * multiplier
     }
 
     // --- AUDIO PROCESSOR IMPLEMENTATION ---
@@ -148,28 +166,34 @@ constructor(
         synchronized(gainLock) {
             val periodUid = streamMetadata.periodUid
             if (streamMetadata.timeline.isEmpty || periodUid == null) {
-                currentConfig = null
-                recomputeVolume()
+                applyTag(null)
                 return // e.g. AudioProcessingPipeline.reset() passes StreamMetadata.DEFAULT
             }
             streamMetadata.timeline.getPeriodByUid(periodUid, period)
             streamMetadata.timeline.getWindow(period.windowIndex, window)
-            val tag = window.mediaItem.localConfiguration?.tag as? AuxioTag
-            if (tag == null) {
-                currentConfig = null
-                recomputeVolume()
-                return
-            }
-            val tagged = tag.song.replayGainAdjustment
-            // Normalized songs that haven't been written to their file yet
-            val measured: Float? = loudnessRepository.gainFor(tag.song)
-            currentConfig =
-                GainConfig(
-                    gain = if (measured != null) tagged.copy(track = measured) else tagged,
-                    dynamicQualified = tag.parent is Album && tag.parent == tag.song.album,
-                )
-            recomputeVolume()
+            applyTag(window.mediaItem.localConfiguration?.tag as? AuxioTag)
         }
+    }
+
+    private fun applyTag(tag: AuxioTag?) {
+        __tag = tag
+        if (tag == null) {
+            currentConfig = null
+            recomputeVolume()
+            return
+        }
+        val tagged = tag.song.replayGainAdjustment
+        // Normalized songs that haven't been written to their file yet
+        val measured: Float? = loudnessRepository.gainFor(tag.song)
+        // Album gain would hide a forced one
+        val album: Float? = if (loudnessRepository.isForced(tag.song)) null else tagged.album
+        currentConfig =
+            GainConfig(
+                gain =
+                    if (measured != null) tagged.copy(track = measured, album = album) else tagged,
+                dynamicQualified = tag.parent is Album && tag.parent == tag.song.album,
+            )
+        recomputeVolume()
     }
 
     override fun onConfigure(

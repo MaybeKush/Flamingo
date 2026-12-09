@@ -18,6 +18,10 @@
  
 package org.oxycblt.auxio.search
 
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.LayoutInflater
@@ -28,6 +32,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.postDelayed
 import androidx.core.widget.addTextChangedListener
@@ -36,6 +41,7 @@ import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.chip.Chip
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
@@ -60,9 +66,19 @@ import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.acrylic.applyAcrylic
+import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.glassAccent
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
+import org.oxycblt.auxio.ui.retro.pixelateTree
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
+import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
@@ -107,10 +123,13 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        returnTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
-        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
+        enterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        returnTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        reenterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentSearchBinding.inflate(inflater)
@@ -120,6 +139,8 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
 
     override fun onBindingCreated(binding: FragmentSearchBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+        binding.root.applyAcrylicPage()
+        binding.searchAppbar.applyAcrylic()
 
         imm = binding.context.getSystemServiceCompat(InputMethodManager::class)
 
@@ -195,6 +216,8 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         binding.searchFilterArtists.isChecked = MusicType.ARTISTS in filters
         binding.searchFilterGenres.isChecked = MusicType.GENRES in filters
         binding.searchFilterPlaylists.isChecked = MusicType.PLAYLISTS in filters
+        if (requireContext().isRetro) binding.searchFilters.pixelateTree()
+        if (requireContext().isGlass) setupGlass(binding)
         binding.searchFilters.apply {
             setOnCheckedStateChangeListener { _, ids ->
                 val filters =
@@ -280,6 +303,29 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             is Artist -> listModel.openMenu(R.menu.parent, item)
             is Genre -> listModel.openMenu(R.menu.parent, item)
             is Playlist -> listModel.openMenu(R.menu.playlist, item)
+        }
+    }
+
+    private fun setupGlass(binding: FragmentSearchBinding) {
+        val ctx: Context = requireContext()
+        // Before Android 12 there's no real glass, so those get a flat tint
+        val live: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val fill =
+            ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(
+                    ctx.glassAccent(GlassTint.ACCENT_SOFT_ALPHA),
+                    if (live) Color.TRANSPARENT
+                    else ctx.getAttrColorCompat(R.attr.flamingoButton).defaultColor,
+                ),
+            )
+        for (group in listOf(binding.searchFilters, binding.searchOptions)) {
+            for (chip in group.children.filterIsInstance<Chip>()) {
+                chip.chipBackgroundColor = fill
+                chip.chipStrokeColor = ColorStateList.valueOf(GlassTint.RIM)
+                chip.chipStrokeWidth = if (live) 0f else resources.displayMetrics.density
+            }
+            group.liveGlass(targets = group.children.toList())
         }
     }
 

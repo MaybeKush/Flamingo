@@ -26,13 +26,20 @@ import android.graphics.Path
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.drawPixelBall
+import org.oxycblt.auxio.ui.retro.isRetro
 
 /**
  * The equalizer curve. Drag a point to move it, double tap empty space to add one there, double tap
@@ -64,6 +71,9 @@ class EqGraphView(context: Context) : View(context) {
     private val __accent: Int =
         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private val __pad: Float = 14 * __dp
+    private val __retro: Boolean = context.isRetro
+    private val __unit: Float = (2 * __dp).roundToInt().toFloat()
+    private val __outline: Int = context.getColor(R.color.retro_outline)
     private var __dragging = false
     // Keeps a point from jumping to the finger when grabbed off center
     private var __grabX = 0f
@@ -106,6 +116,13 @@ class EqGraphView(context: Context) : View(context) {
         onSelected?.invoke()
     }
 
+    init {
+        if (__retro) {
+            __paint.isAntiAlias = false
+            __paint.typeface = ResourcesCompat.getFont(context, R.font.pixel)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         __paint.style = Paint.Style.STROKE
         __paint.strokeWidth = __dp
@@ -130,6 +147,10 @@ class EqGraphView(context: Context) : View(context) {
         }
 
         val curve = EqCurve(nodes)
+        if (__retro) {
+            drawPixel(canvas, curve)
+            return
+        }
         __path.reset()
         __path.moveTo(__pad, yOf(0f))
         var x: Float = __pad
@@ -170,6 +191,63 @@ class EqGraphView(context: Context) : View(context) {
             __paint,
         )
     }
+
+    // Block columns under the curve, the curve as outlined blocks, nodes as pixel balls
+    private fun drawPixel(canvas: Canvas, curve: EqCurve) {
+        val u: Float = __unit
+        val zero: Float = snap(yOf(0f))
+        val left: Float = snap(__pad)
+        val ys = ArrayList<Float>()
+        var x: Float = left
+        while (x < width - __pad) {
+            ys.add(snap(yOf(curve.at(hzAt(x + u / 2).toDouble()).toFloat())))
+            x += u
+        }
+        __paint.style = Paint.Style.FILL
+        __paint.color = ColorUtils.setAlphaComponent(__accent, 0x40)
+        ys.forEachIndexed { i, y ->
+            canvas.drawRect(left + i * u, min(y, zero), left + (i + 1) * u, max(y, zero), __paint)
+        }
+        // Each column reaches back to the last one so steep parts stay joined
+        for (outline in listOf(true, false)) {
+            __paint.color = if (outline) __outline else __accent
+            ys.forEachIndexed { i, y ->
+                val last: Float = ys.getOrElse(i - 1) { y }
+                val l: Float = left + i * u
+                val top: Float = min(y, last) - u / 2
+                val bottom: Float = max(y, last) + u * 1.5f
+                if (outline) canvas.drawRect(l - u, top - u, l + u * 2, bottom + u, __paint)
+                else canvas.drawRect(l, top, l + u, bottom, __paint)
+            }
+        }
+        nodes.forEachIndexed { i, node ->
+            val fill: Int = if (i == selected) context.getColor(R.color.retro_white) else __accent
+            canvas.drawPixelBall(
+                snap(xOf(node.hz)),
+                snap(yOf(node.db)),
+                6 * __dp,
+                u,
+                fill,
+                __outline,
+                __paint,
+            )
+        }
+        val picked: EqNode = nodes.getOrNull(selected) ?: return
+        __paint.color = context.getColor(R.color.retro_white)
+        __paint.textSize = 12 * __dp
+        __paint.textAlign = Paint.Align.RIGHT
+        val hz: String =
+            if (picked.hz < 1000) "${picked.hz.toInt()} Hz"
+            else String.format(Locale.US, "%.1f kHz", picked.hz / 1000)
+        canvas.drawText(
+            String.format(Locale.US, "%s  %+.1f dB", hz, picked.db),
+            width - __pad,
+            12 * __dp,
+            __paint,
+        )
+    }
+
+    private fun snap(value: Float): Float = (value / __unit).roundToInt() * __unit
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {

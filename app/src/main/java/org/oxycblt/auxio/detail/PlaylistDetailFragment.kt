@@ -19,14 +19,15 @@
 package org.oxycblt.auxio.detail
 
 import android.content.Context
-import android.graphics.Color
 import android.os.Bundle
 import android.view.MenuItem
+import android.view.View
 import android.widget.ImageView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -34,6 +35,8 @@ import androidx.recyclerview.widget.RecyclerView
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.target
+import coil3.request.transformations
+import com.google.android.material.R as MR
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import javax.inject.Inject
@@ -43,6 +46,8 @@ import org.oxycblt.auxio.databinding.ViewListSearchBinding
 import org.oxycblt.auxio.detail.list.PlaylistDetailListAdapter
 import org.oxycblt.auxio.detail.list.PlaylistDragCallback
 import org.oxycblt.auxio.image.CoverOverrides
+import org.oxycblt.auxio.image.ImageSettings
+import org.oxycblt.auxio.image.coil.PixelateTransformation
 import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
@@ -55,10 +60,13 @@ import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.search.ListSearch
 import org.oxycblt.auxio.search.songsMatching
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
+import org.oxycblt.auxio.ui.glass.isSeeThrough
 import org.oxycblt.auxio.ui.morph
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
+import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
@@ -79,9 +87,11 @@ import timber.log.Timber as L
 class PlaylistDetailFragment :
     DetailFragment<Playlist, Song>(), PlaylistDetailListAdapter.Listener {
     @Inject lateinit var imageLoader: ImageLoader
+    @Inject lateinit var imageSettings: ImageSettings
     private val __onCoverChanged: () -> Unit = {
         detailModel.currentPlaylist.value?.let {
             bindBackdrop(it, detailModel.editedPlaylist.value ?: it.songs)
+            showAcrylicColors(detailModel.editedPlaylist.value ?: it.songs)
         }
     }
     // Information about what playlist to display is initially within the navigation arguments
@@ -124,7 +134,19 @@ class PlaylistDetailFragment :
         if (binding.detailBackdrop != null) {
             // Both would paint over the art
             binding.detailAppbar?.background = null
-            binding.detailCoordinator?.setBackgroundColor(Color.BLACK)
+            // Pixel art stops the art right where the list starts
+            if (requireContext().isRetro)
+                binding.detailHeader?.addOnLayoutChangeListener { header, _, _, _, _, _, _, _, _ ->
+                    val backdrop: View = binding.detailBackdrop ?: return@addOnLayoutChangeListener
+                    val bottom: Int = header.bottom
+                    if (bottom > 0 && backdrop.layoutParams.height != bottom)
+                        backdrop.post { backdrop.updateLayoutParams { height = bottom } }
+                }
+            // Acrylic and glass already put their own page there
+            if (!requireContext().isSeeThrough)
+                binding.detailCoordinator?.setBackgroundColor(
+                    requireContext().getAttrColorCompat(MR.attr.colorSurface).defaultColor,
+                )
         }
 
         binding.detailEditToolbar.apply {
@@ -304,6 +326,7 @@ class PlaylistDetailFragment :
         }
 
         bindBackdrop(playlist, editedPlaylist ?: playlist.songs)
+        showAcrylicColors(editedPlaylist ?: playlist.songs)
 
         binding.detailType.text = binding.context.getString(R.string.lbl_playlist)
         binding.detailName.text = playlist.name.resolve(binding.context)
@@ -367,6 +390,11 @@ class PlaylistDetailFragment :
         updateMultiToolbar()
     }
 
+    override fun pickedArt(): File? =
+        detailModel.currentPlaylist.value
+            ?.let { requireContext().playlistCoverFile(it.uid.toString()) }
+            ?.takeIf { it.exists() }
+
     // Art goes edge to edge, the picked one or else the first song's
     private fun bindBackdrop(playlist: Playlist, songs: List<Song>) {
         val binding = requireBinding()
@@ -383,6 +411,8 @@ class PlaylistDetailFragment :
         if (art == null) return
         val request: ImageRequest.Builder = ImageRequest.Builder(context).data(art).target(backdrop)
         if (art is File) request.memoryCacheKeyExtra("mtime", art.lastModified().toString())
+        val grid: Int = imageSettings.pixelCovers
+        if (grid > 0) request.transformations(PixelateTransformation(grid))
         imageLoader.enqueue(request.build())
     }
 

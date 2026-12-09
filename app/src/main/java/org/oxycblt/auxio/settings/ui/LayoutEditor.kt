@@ -25,19 +25,19 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemHeaderBinding
 import org.oxycblt.auxio.databinding.ItemTabBinding
 import org.oxycblt.auxio.ui.Choice
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.inflater
 
 /** Pick an area, then drag its choices around. Tapping one hides it or brings it back. */
 class LayoutEditor(private val context: Context) {
     fun show() {
         val areas: List<LayoutArea> = LayoutArea.entries
-        MaterialAlertDialogBuilder(context)
+        SfxDialogBuilder(context)
             .setTitle(R.string.set_layout)
             .setItems(areas.map { context.getString(it.titleRes) }.toTypedArray()) { _, which ->
                 edit(areas[which])
@@ -47,7 +47,7 @@ class LayoutEditor(private val context: Context) {
     }
 
     private fun edit(area: LayoutArea) {
-        val builder = MaterialAlertDialogBuilder(context)
+        val builder = SfxDialogBuilder(context)
         val recycler = RecyclerView(builder.context)
         val adapter = Adapter(area, area.load(context))
         recycler.layoutManager = LinearLayoutManager(builder.context)

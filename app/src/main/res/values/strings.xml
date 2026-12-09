@@ -221,12 +221,12 @@
     <string name="set_root_title">Settings</string>
 
     <string name="set_ui">Look and feel</string>
-    <string name="set_ui_desc">Change the theme and colors of the app</string>
+    <string name="set_ui_desc">Change the theme and how the app looks</string>
     <string name="set_theme">Theme</string>
     <string name="set_theme_auto">Automatic</string>
     <string name="set_theme_day">Light</string>
     <string name="set_theme_night">Dark</string>
-    <string name="set_accent">Color scheme</string>
+    <string name="set_accent">Accent color</string>
     <string name="set_black_mode">Black theme</string>
     <string name="set_black_mode_desc">Use a pure black dark theme</string>
     <string name="set_round_mode">Round mode</string>
@@ -414,6 +414,10 @@
     <!-- Color Label namespace | Accent names -->
     <eat-comment />
 
+    <string name="clr_violet">Violet</string>
+    <string name="clr_hot_pink">Hot pink</string>
+    <string name="clr_cherry_red">Cherry red</string>
+    <string name="clr_leaf_green">Leaf green</string>
     <string name="clr_red">Red</string>
     <string name="clr_pink">Pink</string>
     <string name="clr_purple">Purple</string>
@@ -492,4 +496,9 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
+    <string name="set_style">Theme</string>
+    <string name="set_style_current">Current</string>
+    <string name="set_style_acrylic">Modern Acrylic</string>
+    <string name="set_style_retro">Retro Pixel</string>
+    <string name="set_style_glass">Frosted Glass</string>
 </resources>

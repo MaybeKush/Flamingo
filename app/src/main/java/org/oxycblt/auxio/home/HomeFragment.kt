@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.home
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -58,6 +59,19 @@ import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.search.ListSearch
 import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
+import org.oxycblt.auxio.ui.acrylic.AcrylicDrawable
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
+import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.acrylicPage
+import org.oxycblt.auxio.ui.acrylic.applyAcrylic
+import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
+import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.getDimenPixels
@@ -81,6 +95,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
+    private val acrylicModel: AcrylicViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
     private var storagePermissionLauncher: ActivityResultLauncher<String>? = null
@@ -96,10 +111,13 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        enterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        returnTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
-        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
+        enterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        returnTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        reenterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentHomeBinding.inflate(inflater)
@@ -109,6 +127,18 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onBindingCreated(binding: FragmentHomeBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+        binding.root.applyAcrylicPage()
+        binding.homeAppbar.applyAcrylic()
+        // Category heading sits above the list like the other headers
+        if (requireContext().isRetro)
+            binding.homeHeading.setBackgroundResource(R.drawable.px_header_bg)
+        if (requireContext().isAcrylic) {
+            binding.root.onPlacesChanged({ listOf(binding.homeHeading) }) {
+                tintHeading(binding, acrylicModel.palette.value)
+            }
+            if (AcrylicTheme.following)
+                collectImmediately(acrylicModel.palette) { tintHeading(binding, it) }
+        }
 
         // Have to set up the permission launcher before the view is shown
         storagePermissionLauncher =
@@ -167,6 +197,16 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         collect(musicModel.playlistDecision.flow, ::handlePlaylistDecision)
         collectImmediately(musicModel.playlistMessage.flow, ::handlePlaylistMessage)
         collect(playbackModel.playbackDecision.flow, ::handlePlaybackDecision)
+    }
+
+    // Stands out against the blobs behind the heading
+    private fun tintHeading(binding: FragmentHomeBinding, songPalette: AcrylicPalette) {
+        val (page: View, blobs: AcrylicDrawable) = binding.root.acrylicPage() ?: return
+        val palette: AcrylicPalette =
+            if (AcrylicTheme.following) songPalette else AcrylicPalette.DEFAULT
+        val swatch: Swatch = binding.homeHeading.swatchOver(page, palette, blobs::colorAt)
+        binding.homeHeadingBack.imageTintList = ColorStateList.valueOf(swatch.content)
+        binding.homeHeadingTitle.setTextColor(swatch.content)
     }
 
     override fun onDestroyBinding(binding: FragmentHomeBinding) {

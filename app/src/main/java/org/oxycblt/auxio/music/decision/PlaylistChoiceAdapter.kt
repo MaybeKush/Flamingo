@@ -26,6 +26,7 @@ import org.oxycblt.auxio.list.ClickableListListener
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.inflater
 
@@ -62,8 +63,11 @@ class PlaylistChoiceViewHolder private constructor(private val binding: ItemPick
             // The checkbox says it already
             isActivated = choice.alreadyAdded && choice.checked == null
         }
-        binding.pickerCheck.isVisible = choice.checked != null
+        val retro: Boolean = binding.root.context.isRetro
+        binding.pickerCheck.isVisible = choice.checked != null && !retro
         binding.pickerCheck.isChecked = choice.checked == true
+        // Pixel art raises picked rows instead of ticking them
+        if (retro) binding.root.isActivated = choice.checked ?: choice.alreadyAdded
         binding.pickerName.text = choice.playlist.name.resolve(binding.context)
     }
 

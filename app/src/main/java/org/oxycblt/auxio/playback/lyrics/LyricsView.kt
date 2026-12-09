@@ -40,6 +40,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MR
 import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 /**
  * Scrolling lyrics. The current line is big and accented, lines fade out the further they are from
@@ -50,7 +51,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
     private val list = RecyclerView(context)
     private val message = TextView(context)
     private val adapter = LineAdapter()
-    private val accent: Int = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
+    var accent: Int = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private val plain: Int = MaterialColors.getColor(this, MR.attr.colorOnSurface)
     private val colors = ArgbEvaluator()
     private var lyrics: Lyrics? = null
@@ -270,6 +271,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 450
                 interpolator = DecelerateInterpolator(2f)
+                pixelSteps(context)
                 addUpdateListener {
                     val next: Int = (distance * (it.animatedValue as Float)).toInt()
                     list.scrollBy(0, next - moved)
@@ -311,11 +313,13 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
             .scaleY(scale)
             .setDuration(260)
             .setInterpolator(DecelerateInterpolator())
+            .pixelSteps(context)
             .start()
         val from: Int = view.currentTextColor
         if (from != color) {
             val anim = ValueAnimator.ofFloat(0f, 1f)
             anim.duration = 260
+            anim.pixelSteps(context)
             anim.addUpdateListener {
                 view.setTextColor(colors.evaluate(it.animatedFraction, from, color) as Int)
             }
@@ -354,7 +358,8 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                 TextView(parent.context).apply {
                     layoutParams = RecyclerView.LayoutParams(-1, -2)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    typeface =
+                        android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD)
                     gravity = Gravity.CENTER
                     setPadding(
                         (28 * dp).toInt(),
@@ -382,6 +387,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                         .scaleX(1.2f)
                         .scaleY(1.2f)
                         .setDuration(90)
+                        .pixelSteps(context)
                         .withEndAction {
                             view
                                 .animate()
@@ -389,6 +395,7 @@ class LyricsView(context: Context, private val onSeek: (Long) -> Unit) : FrameLa
                                 .scaleY(if (position == current) 1.12f else 1f)
                                 .setDuration(220)
                                 .setInterpolator(OvershootInterpolator(2f))
+                                .pixelSteps(context)
                                 .start()
                         }
                         .start()

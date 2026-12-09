@@ -17,6 +17,39 @@
     <!-- Base theme -->
     <style name="Theme.Auxio.Base" parent="Theme.Auxio.V31">
 
+        <item name="flamingoAcrylic">false</item>
+        <item name="flamingoGlass">false</item>
+        <item name="flamingoRowRadius">0dp</item>
+        <item name="flamingoRetro">false</item>
+        <item name="flamingoCornerFamily">0</item>
+        <item name="flamingoCornerSize">12dp</item>
+        <item name="flamingoSheetCornerSize">20dp</item>
+        <item name="flamingoOutline">@android:color/transparent</item>
+        <item name="flamingoOutlineWidth">0dp</item>
+        <item name="flamingoButton">@color/flamingo_button</item>
+        <item name="flamingoButtonDim">@color/flamingo_button_dim</item>
+        <item name="flamingoPill">@color/flamingo_pill</item>
+        <item name="flamingoPillRadius">10dp</item>
+        <item name="flamingoToolRadius">12dp</item>
+        <item name="flamingoSelectPanel">@color/flamingo_select_panel</item>
+        <item name="flamingoGradientStart">#18181C</item>
+        <item name="flamingoGradientCenter">#0B0B0D</item>
+        <item name="flamingoGradientEnd">#000000</item>
+        <item name="flamingoFadeStart">#00000000</item>
+        <item name="flamingoFadeCenter">#4D000000</item>
+        <item name="flamingoFadeEnd">#FF000000</item>
+        <item name="flamingoScrim">#E6000000</item>
+        <item name="flamingoScrimEnd">#00000000</item>
+        <item name="flamingoPlayingText">?attr/colorPrimary</item>
+        <item name="flamingoPlayingRow">@android:color/transparent</item>
+        <item name="flamingoPlayingSubText">?android:attr/textColorSecondary</item>
+        <item name="flamingoAccentLight">?attr/colorPrimary</item>
+        <item name="flamingoAccentDark">?attr/colorPrimaryContainer</item>
+        <item name="flamingoRowBackground">?attr/colorSurface</item>
+        <item name="flamingoHeaderBackground">?attr/flamingoRowBackground</item>
+        <item name="flamingoSelectionBg">@drawable/sel_selection_bg</item>
+        <item name="flamingoItemPress">@drawable/ui_item_ripple</item>
+
         <!-- Material configuration -->
 <!--        <item name="colorOutline">@color/overlay_stroke</item>-->
         <item name="motionSpringFastSpatial">@style/Motion.Material3.Spring.Standard.Fast.Spatial</item>

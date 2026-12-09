@@ -27,6 +27,7 @@ import javax.inject.Inject
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.oxycblt.auxio.BuildConfig
 
 enum class ScrobbleService(val label: String, val url: String) {
     LASTFM("Last.fm", "https://ws.audioscrobbler.com/2.0/"),
@@ -88,6 +89,37 @@ class ScrobbleApi @Inject constructor() {
         return ScrobbleLogin(
             field(reply, "name") ?: user,
             ScrobbleCredentials(session, key, secret),
+        )
+    }
+
+    // Browser login needs the build to have its own key, see lastfm.properties
+    val hasAppKey: Boolean
+        get() = BuildConfig.LASTFM_KEY.isNotEmpty() && BuildConfig.LASTFM_SECRET.isNotEmpty()
+
+    fun requestToken(): String {
+        val params: Map<String, String> =
+            mapOf("method" to "auth.getToken", "api_key" to BuildConfig.LASTFM_KEY)
+        val reply: String = signed(ScrobbleService.LASTFM, params, BuildConfig.LASTFM_SECRET)
+        return field(reply, "token") ?: throw ScrobbleRejectedException("No token in the reply")
+    }
+
+    fun authUrl(token: String): String =
+        "https://www.last.fm/api/auth/?api_key=${BuildConfig.LASTFM_KEY}&token=$token"
+
+    /** Only works once [token] has been allowed in the browser. */
+    fun session(token: String): ScrobbleLogin {
+        val params: Map<String, String> =
+            mapOf(
+                "method" to "auth.getSession",
+                "api_key" to BuildConfig.LASTFM_KEY,
+                "token" to token,
+            )
+        val reply: String = signed(ScrobbleService.LASTFM, params, BuildConfig.LASTFM_SECRET)
+        val session: String =
+            field(reply, "key") ?: throw ScrobbleRejectedException("No session in the reply")
+        return ScrobbleLogin(
+            field(reply, "name").orEmpty(),
+            ScrobbleCredentials(session, BuildConfig.LASTFM_KEY, BuildConfig.LASTFM_SECRET),
         )
     }
 

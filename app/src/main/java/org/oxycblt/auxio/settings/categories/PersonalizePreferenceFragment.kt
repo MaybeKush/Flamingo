@@ -21,13 +21,13 @@ package org.oxycblt.auxio.settings.categories
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
 import androidx.preference.Preference
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.home.HomeCategory
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.settings.ui.LayoutEditor
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.navigateSafe
 import timber.log.Timber as L
 
@@ -64,7 +64,7 @@ class PersonalizePreferenceFragment : BasePreferenceFragment(R.xml.preferences_p
         val current: Pair<HomeCategory?, String?> =
             homeModel.homeCategory to
                 homeModel.homeFolder.takeIf { homeModel.homeCategory == HomeCategory.FOLDERS }
-        MaterialAlertDialogBuilder(requireContext())
+        SfxDialogBuilder(requireContext())
             .setTitle(R.string.set_home_button)
             .setSingleChoiceItems(labels, choices.indexOf(current)) { dialog, which ->
                 val (category, folder) = choices[which]

@@ -23,12 +23,13 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Outline
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.os.Build
+import android.graphics.drawable.LayerDrawable
 import android.view.View
-import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.TextView
@@ -39,14 +40,18 @@ import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 const val MORPH_MS = 320L
 
 fun morphInterpolator() = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-// Text is tracked by where its first line starts, gravity moves that around inside the view
+// Text is tracked by where its first line starts, gravity moves that around inside the view.
+// One line text is laid out far wider than the view, scrollX is what brings centered text back
 fun anchorX(view: View): Float =
-    if (view is TextView) view.totalPaddingLeft + (view.layout?.getLineLeft(0) ?: 0f) else 0f
+    if (view is TextView) view.totalPaddingLeft + (view.layout?.getLineLeft(0) ?: 0f) - view.scrollX
+    else 0f
 
 fun anchorY(view: View): Float = if (view is TextView) view.totalPaddingTop.toFloat() else 0f
 
@@ -56,8 +61,9 @@ fun RecyclerView.morph(change: () -> Unit) {
         change()
         return
     }
-    val before: Map<PartKey, Shot> = parts().mapValues { (_, view) -> shoot(view) }
+    // A pinch mid morph starts from where things landed
     (getTag(R.id.tag_morph) as? Animator)?.end()
+    val before: Map<PartKey, Shot> = parts().mapValues { (_, view) -> shoot(view) }
     // Its own fades would run on top of these
     val animator: RecyclerView.ItemAnimator? = itemAnimator
     itemAnimator = null
@@ -71,15 +77,7 @@ fun RecyclerView.morph(change: () -> Unit) {
 
 private data class PartKey(val item: Any, val nth: Int, val id: Int)
 
-private class Shot(
-    val x: Float,
-    val y: Float,
-    val width: Float,
-    val height: Float,
-    val textSize: Float,
-    val alpha: Float,
-    val ghost: Drawable?,
-)
+private class Shot(val spot: Spot, val alpha: Float, val ghost: Drawable?)
 
 private val PARTS =
     listOf(
@@ -125,25 +123,17 @@ private fun RecyclerView.boundsOf(view: View): Rect {
     return box
 }
 
-private fun RecyclerView.shoot(view: View): Shot {
-    val box: Rect = boundsOf(view)
-    return Shot(
-        box.left + anchorX(view) + view.translationX,
-        box.top + anchorY(view) + view.translationY,
-        view.width * view.scaleX,
-        view.height * view.scaleY,
-        if (view is TextView) view.textSize * view.scaleX else 0f,
-        view.alpha,
-        stillOf(view),
-    )
-}
+private fun RecyclerView.shoot(view: View): Shot = Shot(spotOf(view), view.alpha, stillOf(view))
 
 // What gets faded out if the view turns out to be gone
 private fun RecyclerView.stillOf(view: View): Drawable? {
     val still: Drawable =
         if (view is CoverView) {
             // Covers can be hardware bitmaps, which can't be drawn into a new one
-            copyPicture((view.getChildAt(0) as? ImageView)?.drawable) ?: return null
+            val picture: Drawable =
+                copyPicture((view.getChildAt(0) as? ImageView)?.drawable) ?: return null
+            val frame: Drawable? = view.frameCopy()
+            if (frame == null) picture else LayerDrawable(arrayOf(picture, frame))
         } else {
             runCatching {
                 val bitmap: Bitmap =
@@ -157,61 +147,53 @@ private fun RecyclerView.stillOf(view: View): Drawable? {
     return still
 }
 
+// The real part can't travel, its row clips it as soon as it leaves, so a copy does it on top
+private fun RecyclerView.copyOf(view: View, old: Shot): View? {
+    if (view is TextView) return textGhost(view)
+    if (view is CoverView) {
+        val cover: ImageView = coverGhost(view) ?: return null
+        val radius: Float = view.cornerPx
+        cover.outlineProvider =
+            object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+        cover.clipToOutline = true
+        return cover
+    }
+    val still: Drawable = old.ghost ?: return null
+    return ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_XY
+        setImageDrawable(still)
+    }
+}
+
 private fun RecyclerView.play(before: Map<PartKey, Shot>) {
     (getTag(R.id.tag_morph) as? Animator)?.end()
+    // Pixel art doesn't fade, things are there or they aren't
+    val retro: Boolean = context.isRetro
+    val shown: (Float) -> Float = { if (!retro) it else if (it >= 0.5f) 1f else 0f }
     val after: Map<PartKey, View> = parts()
     val frames = mutableListOf<(Float) -> Unit>()
     val resets = mutableListOf<() -> Unit>()
-    val clipping = LinkedHashMap<ViewGroup, Boolean>()
 
     for ((key, view) in after) {
         val old: Shot? = before[key]
+        val alpha: Float = view.alpha
         if (old == null) {
-            val alpha: Float = view.alpha
-            frames.add { view.alpha = alpha * it }
+            frames.add { view.alpha = alpha * shown(it) }
             resets.add { view.alpha = alpha }
             continue
         }
-        val box: Rect = boundsOf(view)
-        val moveX: Float = old.x - box.left - anchorX(view)
-        val moveY: Float = old.y - box.top - anchorY(view)
-        var growX = 1f
-        var growY = 1f
-        if (view is TextView) {
-            growX = old.textSize / view.textSize
-            growY = growX
-        } else if (view is CoverView) {
-            growX = old.width / view.width
-            growY = old.height / view.height
-        }
-        view.pivotX = anchorX(view)
-        view.pivotY = anchorY(view)
-        frames.add { fraction ->
-            val rest: Float = 1f - fraction
-            view.translationX = moveX * rest
-            view.translationY = moveY * rest
-            view.scaleX = 1f + (growX - 1f) * rest
-            view.scaleY = 1f + (growY - 1f) * rest
-        }
+        val copy: View = copyOf(view, old) ?: continue
+        copy.alpha = old.alpha
+        val ghost = Ghost(copy, old.spot, spotOf(view))
+        overlay.add(copy)
+        view.alpha = 0f
+        frames.add { ghost.place(it) }
         resets.add {
-            view.translationX = 0f
-            view.translationY = 0f
-            view.scaleX = 1f
-            view.scaleY = 1f
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                view.resetPivot()
-            } else {
-                view.pivotX = view.width / 2f
-                view.pivotY = view.height / 2f
-            }
-        }
-        // Parts cross row edges on the way over
-        var group: ViewGroup? = view.parent as? ViewGroup
-        while (group != null) {
-            if (group !in clipping) clipping[group] = group.clipChildren
-            group.clipChildren = false
-            if (group === this) break
-            group = group.parent as? ViewGroup
+            overlay.remove(copy)
+            view.alpha = alpha
         }
     }
 
@@ -219,7 +201,7 @@ private fun RecyclerView.play(before: Map<PartKey, Shot>) {
         if (key in after) continue
         val still: Drawable = old.ghost ?: continue
         overlay.add(still)
-        frames.add { still.alpha = (255 * old.alpha * (1f - it)).toInt() }
+        frames.add { still.alpha = (255 * old.alpha * (1f - shown(it))).toInt() }
         resets.add { overlay.remove(still) }
     }
 
@@ -227,6 +209,7 @@ private fun RecyclerView.play(before: Map<PartKey, Shot>) {
     val animator: ValueAnimator = ValueAnimator.ofFloat(0f, 1f)
     animator.duration = MORPH_MS
     animator.interpolator = morphInterpolator()
+    animator.pixelSteps(context)
     animator.addUpdateListener { running ->
         val fraction: Float = running.animatedValue as Float
         frames.forEach { it(fraction) }
@@ -235,7 +218,6 @@ private fun RecyclerView.play(before: Map<PartKey, Shot>) {
         object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
                 resets.forEach { it() }
-                clipping.forEach { (group, clips) -> group.clipChildren = clips }
                 setTag(R.id.tag_morph, null)
             }
         },

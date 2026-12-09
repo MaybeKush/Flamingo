@@ -50,6 +50,10 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.PixelKey
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 /**
  * Icon over a short label, no background. Holding it shows a lopsided blob (a new shape every
@@ -60,18 +64,31 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
     /** Keeps the blob up and bursts even when the finger lifts somewhere else. */
     var holdsTouch = false
 
-    private val accent: Int =
-        MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFFFC1B63.toInt())
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+    // Read on every press, it follows the playing song in acrylic
+    private val accent: Int
+        get() =
+            MaterialColors.getColor(
+                this,
+                androidx.appcompat.R.attr.colorPrimary,
+                0xFFFC1B63.toInt(),
+            )
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val blob = Path()
     private val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
     private var __held = false
     private var __scale = 1f
     private var __alpha = 0f
     private var __anim: ValueAnimator? = null
+    private val __pixel: Boolean = context.isRetro
+
+    init {
+        // Pixel art gets a physical key instead of the blob and feathers
+        if (__pixel) background = PixelKey(context)
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (isEnabled) {
+        if (isEnabled && !__pixel) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> press()
                 MotionEvent.ACTION_MOVE -> {
@@ -105,6 +122,18 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
         super.onDraw(canvas)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Keys side by side need a gap
+        val params: ViewGroup.MarginLayoutParams =
+            layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (!__pixel || params.marginStart != 0) return
+        val gap: Int = (3 * resources.displayMetrics.density).toInt()
+        params.marginStart = gap
+        params.marginEnd = gap
+        layoutParams = params
+    }
+
     override fun onDetachedFromWindow() {
         __anim?.cancel()
         __alpha = 0f
@@ -113,6 +142,7 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
 
     private fun press() {
         __held = true
+        paint.color = accent
         shapeBlob()
         __anim?.cancel()
         __alpha = 1f
@@ -120,6 +150,7 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
             ValueAnimator.ofFloat(0.6f, 1f).apply {
                 duration = 180
                 interpolator = OvershootInterpolator(2f)
+                pixelSteps(context)
                 addUpdateListener {
                     __scale = it.animatedValue as Float
                     invalidate()
@@ -136,6 +167,7 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
         __anim =
             ValueAnimator.ofFloat(1f, 0f).apply {
                 duration = 320
+                pixelSteps(context)
                 addUpdateListener {
                     __alpha = it.animatedValue as Float
                     invalidate()
@@ -286,8 +318,7 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
     holdsTouch = true
     val dp: Float = resources.displayMetrics.density
     val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
-    val accent: Int =
-        MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFFFC1B63.toInt())
+    var accent = 0
     var bubble: TextView? = null
     var downY = 0f
     var armed = false
@@ -295,7 +326,7 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
     fun close() {
         val closing: TextView = bubble ?: return
         bubble = null
-        closing.animate().alpha(0f).setDuration(120).withEndAction {
+        closing.animate().alpha(0f).setDuration(120).pixelSteps(closing.context).withEndAction {
             (closing.parent as? ViewGroup)?.removeView(closing)
         }
     }
@@ -307,6 +338,12 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
                 view.parent?.requestDisallowInterceptTouchEvent(true)
                 downY = event.rawY
                 armed = false
+                accent =
+                    MaterialColors.getColor(
+                        view,
+                        androidx.appcompat.R.attr.colorPrimary,
+                        0xFFFC1B63.toInt(),
+                    )
                 bubble = openBubble(view, accent)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -318,7 +355,12 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
                         if (up) accent else BUBBLE_COLOR,
                     )
                     val size: Float = if (up) 1.15f else 1f
-                    bubble?.animate()?.scaleX(size)?.scaleY(size)?.setDuration(100)
+                    bubble
+                        ?.animate()
+                        ?.scaleX(size)
+                        ?.scaleY(size)
+                        ?.setDuration(100)
+                        ?.pixelSteps(view.context)
                 }
             }
             MotionEvent.ACTION_UP -> {
@@ -329,6 +371,7 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
                         event.x <= view.width + slop &&
                         event.y >= -slop &&
                         event.y <= view.height + slop
+                if (armed || inside) RetroSfx.tapped(view)
                 if (armed) onShuffled() else if (inside) view.performClick()
             }
             MotionEvent.ACTION_CANCEL -> close()
@@ -371,7 +414,7 @@ private fun openBubble(anchor: View, accent: Int): TextView {
     content.addView(bubble, params)
     bubble.alpha = 0f
     bubble.translationY = 10 * dp
-    bubble.animate().alpha(1f).translationY(0f).setDuration(140)
+    bubble.animate().alpha(1f).translationY(0f).setDuration(140).pixelSteps(bubble.context)
     return bubble
 }
 

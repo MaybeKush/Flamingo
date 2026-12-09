@@ -23,6 +23,8 @@ import android.util.AttributeSet
 import androidx.annotation.AttrRes
 import com.google.android.material.R
 import com.google.android.material.button.MaterialButton
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelBevel
 import org.oxycblt.auxio.util.fixDoubleRipple
 
 /**
@@ -40,5 +42,6 @@ constructor(
 ) : MaterialButton(context, attrs, defStyleAttr) {
     init {
         fixDoubleRipple()
+        if (context.isRetro) pixelBevel()
     }
 }

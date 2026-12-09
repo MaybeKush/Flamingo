@@ -52,6 +52,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val replayGainMode: ReplayGainMode
     /** The current ReplayGain pre-amp configuration. */
     var replayGainPreAmp: ReplayGainPreAmp
+    /** Amplitude multiplier on top of whatever ReplayGain resolves to. */
+    var normalizerMultiplier: Float
     /** How to play a song from a general list of songs, specified by [PlaySong] */
     val playInListWith: PlaySong
     /**
@@ -149,6 +151,14 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
                 putFloat(getString(R.string.set_key_pre_amp_with), value.with)
                 putFloat(getString(R.string.set_key_pre_amp_without), value.without)
                 apply()
+            }
+        }
+
+    override var normalizerMultiplier: Float
+        get() = sharedPreferences.getFloat(getString(R.string.set_key_normalize_multiplier), 1.65f)
+        set(value) {
+            sharedPreferences.edit {
+                putFloat(getString(R.string.set_key_normalize_multiplier), value)
             }
         }
 
@@ -262,7 +272,8 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         when (key) {
             getString(R.string.set_key_replay_gain),
             getString(R.string.set_key_pre_amp_with),
-            getString(R.string.set_key_pre_amp_without) -> {
+            getString(R.string.set_key_pre_amp_without),
+            getString(R.string.set_key_normalize_multiplier) -> {
                 L.d("Dispatching ReplayGain setting change")
                 listener.onReplayGainSettingsChanged()
             }

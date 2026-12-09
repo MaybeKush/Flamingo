@@ -85,6 +85,8 @@
                 android:contentDescription="@string/lbl_share"
                 android:tooltipText="@string/lbl_share"
                 android:visibility="gone"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 app:icon="@drawable/ic_share_24" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/menu_properties"
@@ -94,6 +96,8 @@
                 android:contentDescription="@string/lbl_song_detail"
                 android:tooltipText="@string/lbl_song_detail"
                 android:visibility="gone"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 app:icon="@drawable/ic_details_24" />
         </LinearLayout>
 

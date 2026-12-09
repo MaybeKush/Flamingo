@@ -166,20 +166,10 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
 
     fun restore(removal: PlaybackStateManager.Removal) = playbackManager.restoreQueueItems(removal)
 
-    /**
-     * Move a queue item from one index to another index.
-     *
-     * @param adapterFrom The index of the queue item to move.
-     * @param adapterTo The destination index for the queue item.
-     * @return true if the items were moved, false otherwise.
-     */
-    fun moveQueueDataItems(adapterFrom: Int, adapterTo: Int): Boolean {
-        if (adapterFrom !in queue.value.indices || adapterTo !in queue.value.indices) {
-            return false
-        }
-        L.d("Moving $adapterFrom to $adapterFrom in queue")
-        playbackManager.moveQueueItem(adapterFrom, adapterTo)
-        return true
+    /** Move one queue item, after it was dragged there. */
+    fun moveItem(from: Int, to: Int) {
+        if (from !in queue.value.indices || to !in queue.value.indices || from == to) return
+        playbackManager.moveQueueItem(from, to)
     }
 
     /**

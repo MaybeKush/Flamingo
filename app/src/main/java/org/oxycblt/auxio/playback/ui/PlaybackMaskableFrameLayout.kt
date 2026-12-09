@@ -27,6 +27,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.edgeToEdgeCover
+import org.oxycblt.auxio.ui.retro.isRetro
 
 @AndroidEntryPoint
 class PlaybackMaskableFrameLayout
@@ -42,7 +43,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = -1
             else COVER_CORNER_DP * resources.displayMetrics.density
 
     init {
-        shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(coverCorner).build()
+        // The pixel frame makes its own corners
+        val mask: Float = if (context.isRetro) 0f else coverCorner
+        shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(mask).build()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {

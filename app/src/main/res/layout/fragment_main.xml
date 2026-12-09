@@ -94,7 +94,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="@color/flamingo_select_panel"
+            android:background="?attr/flamingoSelectPanel"
             android:elevation="2dp"
             android:gravity="center_horizontal"
             android:orientation="vertical"
@@ -142,6 +142,12 @@
                     style="@style/Widget.Flamingo.SelectionButton"
                     android:contentDescription="@string/lbl_playlist_add"
                     android:text="@string/lbl_sel_playlist"
+                    app:drawableTopCompat="@drawable/ic_add_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
+                    android:id="@+id/sel_queue_pick"
+                    style="@style/Widget.Flamingo.SelectionButton"
+                    android:contentDescription="@string/lbl_queue_pick"
+                    android:text="@string/lbl_sel_queue"
                     app:drawableTopCompat="@drawable/ic_add_24" />
                 <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_queue_add"
@@ -193,12 +199,6 @@
                     android:contentDescription="@string/lbl_rate_selection"
                     android:text="@string/lbl_sel_rate"
                     app:drawableTopCompat="@drawable/ic_star_24" />
-                <org.oxycblt.auxio.ui.FeatherButton
-                    android:id="@+id/sel_share"
-                    style="@style/Widget.Flamingo.SelectionButton"
-                    android:contentDescription="@string/lbl_share"
-                    android:text="@string/lbl_sel_share"
-                    app:drawableTopCompat="@drawable/ic_share_24" />
                 <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_more"
                     style="@style/Widget.Flamingo.SelectionButton"
@@ -261,6 +261,7 @@
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/playback_bar_fragment"
             android:name="org.oxycblt.auxio.playback.PlaybackBarFragment"
+            android:translationZ="1dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 

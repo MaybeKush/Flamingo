@@ -20,6 +20,7 @@ package org.oxycblt.auxio
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -36,8 +37,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.navigation.fragment.NavHostFragment
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.databinding.ActivityMainBinding
@@ -49,6 +53,16 @@ import org.oxycblt.auxio.music.locations.LocationMode
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.accent.Accent
+import org.oxycblt.auxio.ui.acrylic.AcrylicDrawable
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.retro.NavSfx
+import org.oxycblt.auxio.ui.retro.PixelResources
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.retro.isRetroPicked
 import org.oxycblt.auxio.util.openAllFilesAccess
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -88,17 +102,47 @@ class MainActivity : AppCompatActivity() {
     private var __swallowingTouch = false
     private var __firstFrameDrawn = false
     private var __waitingForFrame = false
+    private var __retro: Boolean? = null
+    private var __pixelResources: Resources? = null
+    private var __baseTheme: Resources.Theme? = null
+    private var __retheme: ((AcrylicPalette) -> Unit)? = null
+
+    // Gets asked for before the theme and Hilt are there
+    override fun getResources(): Resources {
+        val base: Resources = super.getResources()
+        if (baseContext?.applicationContext == null) return base
+        val retro: Boolean = __retro ?: isRetroPicked(baseContext, base).also { __retro = it }
+        if (!retro) return base
+        return __pixelResources ?: PixelResources(base).also { __pixelResources = it }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setupTheme()
+        RetroSfx.setup(this)
+        watchForSfx()
         // Inflate the views after setting up the theme so that the theme attributes are applied.
         val binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (isAcrylic) binding.root.background = AcrylicDrawable()
+        (supportFragmentManager.findFragmentById(R.id.nav_host) as NavHostFragment)
+            .navController
+            .addOnDestinationChangedListener(NavSfx())
         // Scrollbars sit right outside it
         window.decorView.setTag(R.id.tag_edge_dead_space, EdgeDeadSpace { deadSpacePx() })
         setupEdgeToEdge(binding.root)
         L.d("Activity created")
+    }
+
+    private fun watchForSfx() {
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
+                    (f as? DialogFragment)?.dialog?.let(RetroSfx::watch)
+                }
+            },
+            true,
+        )
     }
 
     override fun onStop() {
@@ -108,6 +152,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (AcrylicTheme.retheme === __retheme) AcrylicTheme.retheme = null
         __folderDialog?.dismiss()
         __folderDialog = null
     }
@@ -125,7 +170,7 @@ class MainActivity : AppCompatActivity() {
     private fun askForFolder() {
         dataFolder.markAsked()
         __folderDialog =
-            MaterialAlertDialogBuilder(this)
+            SfxDialogBuilder(this)
                 .setTitle(R.string.lbl_data_folder)
                 .setMessage(R.string.lng_data_folder_access)
                 .setPositiveButton(R.string.lbl_allow) { _, _ -> openAllFilesAccess() }
@@ -135,7 +180,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun offerRestore() {
         __folderDialog =
-            MaterialAlertDialogBuilder(this)
+            SfxDialogBuilder(this)
                 .setTitle(R.string.lbl_data_folder)
                 .setMessage(R.string.lng_data_folder_found)
                 .setCancelable(false)
@@ -164,7 +209,7 @@ class MainActivity : AppCompatActivity() {
                 DocumentsContract.getTreeDocumentId(folder),
             )
         __folderDialog =
-            MaterialAlertDialogBuilder(this)
+            SfxDialogBuilder(this)
                 .setTitle(R.string.lbl_data_folder)
                 .setMessage(getString(R.string.lng_data_folder_music, name))
                 .setCancelable(false)
@@ -177,7 +222,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun restoreFolder() {
         __folderDialog =
-            MaterialAlertDialogBuilder(this)
+            SfxDialogBuilder(this)
                 .setMessage(R.string.lng_data_folder_restoring)
                 .setCancelable(false)
                 .show()
@@ -228,7 +273,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) __swallowingTouch = inDeadSpace(event)
-        if (!__swallowingTouch) return super.dispatchTouchEvent(event)
+        if (!__swallowingTouch)
+            return RetroSfx.touch(window, event) { super.dispatchTouchEvent(event) }
         // The whole gesture is dropped, so back swipes can't click anything near the edges
         if (
             event.actionMasked == MotionEvent.ACTION_UP ||
@@ -264,9 +310,45 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTheme() {
-        // Flamingo is always dark: black base, hot pink accent
+        // Flamingo is always dark
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-        setTheme(R.style.Theme_Flamingo)
+        setTheme(
+            when (uiSettings.style) {
+                resources.getInteger(R.integer.style_acrylic) -> R.style.Theme_Flamingo_Acrylic
+                resources.getInteger(R.integer.style_retro) -> R.style.Theme_Flamingo_Retro
+                resources.getInteger(R.integer.style_glass) -> R.style.Theme_Flamingo_Glass
+                else -> R.style.Theme_Flamingo
+            },
+        )
+        val accent: Accent = uiSettings.accent
+        AcrylicPalette.follow(this, accent)
+        val overlay: Int =
+            when (uiSettings.style) {
+                resources.getInteger(R.integer.style_retro) -> accent.retroTheme
+                resources.getInteger(R.integer.style_glass) -> accent.glassTheme
+                else -> accent.theme
+            }
+        if (overlay != 0) theme.applyStyle(overlay, true)
+        AcrylicTheme.following =
+            uiSettings.style == resources.getInteger(R.integer.style_acrylic) &&
+                uiSettings.acrylicFollow
+        if (!AcrylicTheme.following) return
+        __baseTheme = resources.newTheme().apply { setTo(theme) }
+        val swap: (AcrylicPalette) -> Unit = ::retheme
+        __retheme = swap
+        AcrylicTheme.retheme = swap
+        AcrylicTheme.palette?.let(swap)
+    }
+
+    // Anything inflated from now on picks up the song's accent, open views keep theirs
+    private fun retheme(palette: AcrylicPalette) {
+        val base: Resources.Theme = __baseTheme ?: return
+        theme.setTo(base)
+        val hue: Int = AcrylicTheme.hueOf(palette) ?: return
+        val hues = resources.obtainTypedArray(R.array.acrylic_hues)
+        val style: Int = hues.getResourceId(hue, 0)
+        hues.recycle()
+        if (style != 0) theme.applyStyle(style, true)
     }
 
     private fun setupEdgeToEdge(contentView: View) {

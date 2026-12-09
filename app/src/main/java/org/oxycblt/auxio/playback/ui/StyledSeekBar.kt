@@ -20,12 +20,15 @@ package org.oxycblt.auxio.playback.ui
 
 import android.content.Context
 import android.util.AttributeSet
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.slider.Slider
 import kotlin.math.max
 import org.oxycblt.auxio.databinding.ViewSeekBarBinding
 import org.oxycblt.auxio.playback.dsToSecs
 import org.oxycblt.auxio.playback.formatDurationDs
 import org.oxycblt.auxio.playback.formatDurationSecs
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.util.inflater
 import timber.log.Timber as L
 
@@ -66,6 +69,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     /** Sets the waveform peaks, without them it just shows a flat dotted line. */
     fun setWaveform(peaks: FloatArray?) {
         binding.seekBarWaveform.peaks = peaks
+    }
+
+    fun tint(swatch: Swatch) {
+        binding.seekBarWaveform.setColors(
+            swatch.content,
+            ColorUtils.setAlphaComponent(swatch.content, 0x66),
+        )
+        binding.seekBarPosition.tintPill(swatch)
+        binding.seekBarDuration.tintPill(swatch)
     }
 
     /** Enables/disables wavy active-track rendering to match playback state. */

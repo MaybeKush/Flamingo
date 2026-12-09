@@ -33,12 +33,12 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.ui.SleepWheelView
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 /** Dial up how long until playback pauses. */
 @AndroidEntryPoint
@@ -108,7 +108,7 @@ class SleepTimerDialog : DialogFragment() {
             sleepTimer.remainingMs.collect { title.text = describe(it) }
         }
 
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setView(root)
             .setPositiveButton(R.string.lbl_ok) { _, _ ->
                 prefs

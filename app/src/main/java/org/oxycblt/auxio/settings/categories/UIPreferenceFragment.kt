@@ -18,23 +18,26 @@
  
 package org.oxycblt.auxio.settings.categories
 
+import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.navigation.fragment.findNavController
 import androidx.preference.Preference
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.preference.PreferenceCategory
 import com.google.android.material.slider.Slider
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.ImageSettings
+import org.oxycblt.auxio.image.PIXEL_GRIDS
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.settings.ui.DeadSpacePreview
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.ui.UISettings
-import org.oxycblt.auxio.util.isNight
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.navigateSafe
-import timber.log.Timber as L
 
 /**
  * Display preferences.
@@ -44,14 +47,132 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
     @Inject lateinit var uiSettings: UISettings
+    @Inject lateinit var imageSettings: ImageSettings
 
     override fun onOpenDialogPreference(preference: WrappedDialogPreference) {
         if (preference.key == getString(R.string.set_key_accent)) {
-            L.d("Navigating to accent dialog")
             findNavController().navigateSafe(UIPreferenceFragmentDirections.accentSettings())
         } else if (preference.key == getString(R.string.set_key_edge_dead_space)) {
             showDeadSpaceDialog(preference)
+        } else if (preference.key == getString(R.string.set_key_pixel_covers)) {
+            showPixelCoversDialog(preference)
+        } else if (preference.key == getString(R.string.set_key_sfx_strength)) {
+            showSfxStrengthDialog(preference)
         }
+    }
+
+    private fun describeSfxStrength(strength: Float): String =
+        if (strength <= 0f) getString(R.string.lbl_dead_space_off)
+        else getString(R.string.fmt_sfx_strength, strength)
+
+    private fun showSfxStrengthDialog(preference: Preference) {
+        val context = requireContext()
+        val pad: Int = (20 * resources.displayMetrics.density).toInt()
+        val value =
+            TextView(context).apply {
+                gravity = Gravity.CENTER
+                textSize = 18f
+                text = describeSfxStrength(uiSettings.sfxStrength)
+            }
+        val slider =
+            Slider(context).apply {
+                valueFrom = 0f
+                valueTo = 2f
+                stepSize = 0.1f
+                // Slider throws on a value off its steps
+                this.value = (uiSettings.sfxStrength * 10).roundToInt().coerceIn(0, 20) / 10f
+                setLabelFormatter { describeSfxStrength(it) }
+                addOnChangeListener { _, v, _ -> value.text = describeSfxStrength(v) }
+            }
+        val hint =
+            TextView(context).apply {
+                setText(R.string.set_sfx_strength_desc)
+                textSize = 13f
+            }
+
+        val content = LinearLayout(context)
+        content.orientation = LinearLayout.VERTICAL
+        content.gravity = Gravity.CENTER_HORIZONTAL
+        content.setPadding(pad, pad / 2, pad, 0)
+        content.addView(value)
+        content.addView(
+            slider,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        content.addView(hint)
+
+        SfxDialogBuilder(context)
+            .setTitle(R.string.set_sfx_strength)
+            .setView(content)
+            .setPositiveButton(R.string.lbl_save) { _, _ ->
+                uiSettings.sfxStrength = slider.value
+                preference.summary = describeSfxStrength(slider.value)
+            }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
+    }
+
+    private fun describePixelCovers(grid: Int): String =
+        if (grid <= 0) getString(R.string.lbl_dead_space_off)
+        else getString(R.string.fmt_pixel_covers, grid)
+
+    private fun showPixelCoversDialog(preference: Preference) {
+        val context = requireContext()
+        val pad: Int = (20 * resources.displayMetrics.density).toInt()
+        val value =
+            TextView(context).apply {
+                gravity = Gravity.CENTER
+                textSize = 18f
+                text = describePixelCovers(imageSettings.pixelCovers)
+            }
+        val slider =
+            Slider(context).apply {
+                valueFrom = 0f
+                valueTo = (PIXEL_GRIDS.size - 1).toFloat()
+                stepSize = 1f
+                this.value =
+                    PIXEL_GRIDS.indexOf(imageSettings.pixelCovers).coerceAtLeast(0).toFloat()
+                setLabelFormatter { describePixelCovers(PIXEL_GRIDS[it.toInt()]) }
+                addOnChangeListener { _, v, _ ->
+                    value.text = describePixelCovers(PIXEL_GRIDS[v.toInt()])
+                }
+            }
+        val hint =
+            TextView(context).apply {
+                setText(R.string.set_pixel_covers_desc)
+                textSize = 13f
+            }
+
+        val content = LinearLayout(context)
+        content.orientation = LinearLayout.VERTICAL
+        content.gravity = Gravity.CENTER_HORIZONTAL
+        content.setPadding(pad, pad / 2, pad, 0)
+        content.addView(value)
+        content.addView(
+            slider,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        content.addView(hint)
+
+        SfxDialogBuilder(context)
+            .setTitle(R.string.set_pixel_covers)
+            .setView(content)
+            .setPositiveButton(R.string.lbl_save) { _, _ ->
+                val picked: Int = PIXEL_GRIDS[slider.value.toInt()]
+                if (picked == imageSettings.pixelCovers) return@setPositiveButton
+                imageSettings.pixelCovers = picked
+                preference.summary = describePixelCovers(picked)
+                // Covers on screen were loaded the old way
+                requireActivity().recreate()
+            }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
     }
 
     private fun describeDeadSpace(dp: Int): String =
@@ -105,7 +226,7 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
         val scroll = android.widget.ScrollView(context)
         scroll.addView(content)
 
-        MaterialAlertDialogBuilder(context)
+        SfxDialogBuilder(context)
             .setTitle(R.string.set_edge_dead_space)
             .setView(scroll)
             .setPositiveButton(R.string.lbl_save) { _, _ ->
@@ -118,41 +239,48 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
 
     override fun onSetupPreference(preference: Preference) {
         when (preference.key) {
-            getString(R.string.set_key_theme) -> {
-                L.d("Configuring theme setting")
-                preference.onPreferenceChangeListener =
-                    Preference.OnPreferenceChangeListener { _, value ->
-                        L.d("Theme changed, recreating")
-                        requireActivity().recreate()
-                        true
-                    }
-            }
+            getString(R.string.set_key_accent) ->
+                preference.summary = getString(uiSettings.accent.name)
             getString(R.string.set_key_edge_dead_space) ->
                 preference.summary = describeDeadSpace(uiSettings.edgeDeadSpaceDp)
-            getString(R.string.set_key_accent) -> {
-                L.d("Configuring accent setting")
-                preference.summary = getString(uiSettings.accent.name)
-            }
-            getString(R.string.set_key_full_cover) -> {
+            getString(R.string.set_key_pixel_covers) ->
+                preference.summary = describePixelCovers(imageSettings.pixelCovers)
+            getString(R.string.set_key_sfx_strength) ->
+                preference.summary = describeSfxStrength(uiSettings.sfxStrength)
+            getString(R.string.set_key_style) -> {
                 preference.onPreferenceChangeListener =
                     Preference.OnPreferenceChangeListener { _, _ ->
-                        requireActivity().recreate()
+                        // The value isn't saved yet while this runs
+                        val activity = requireActivity()
+                        activity.window.decorView.post { activity.recreate() }
                         true
                     }
             }
-            getString(R.string.set_key_black_theme) -> {
-                L.d("Configuring black theme setting")
-                preference.onPreferenceChangeListener =
+            getString(R.string.set_key_acrylic_follow) -> preference.onPreferenceChangeListener =
                     Preference.OnPreferenceChangeListener { _, _ ->
                         val activity = requireActivity()
-                        if (activity.isNight) {
-                            L.d("Black theme changed in night mode, recreating")
-                            activity.recreate()
-                        }
-
+                        activity.window.decorView.post { activity.recreate() }
+                        true
+                    }
+            getString(R.string.set_key_full_cover) -> {
+                // Retro always frames the cover
+                preference.isVisible =
+                    uiSettings.style != resources.getInteger(R.integer.style_retro)
+                preference.onPreferenceChangeListener =
+                    Preference.OnPreferenceChangeListener { _, _ ->
+                        requireActivity().recreate()
                         true
                     }
             }
         }
+    }
+
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        super.onCreatePreferences(savedInstanceState, rootKey)
+        // Picking another theme recreates the page, so this is enough
+        findPreference<PreferenceCategory>(getString(R.string.set_key_retro_header))?.isVisible =
+            uiSettings.style == resources.getInteger(R.integer.style_retro)
+        findPreference<PreferenceCategory>(getString(R.string.set_key_acrylic_header))?.isVisible =
+            uiSettings.style == resources.getInteger(R.integer.style_acrylic)
     }
 }

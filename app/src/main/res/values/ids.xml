@@ -2,4 +2,5 @@
 <resources>
     <item name="tag_drag_item" type="id" />
     <item name="tag_drag_select" type="id" />
+    <item name="tag_pixel" type="id" />
 </resources>

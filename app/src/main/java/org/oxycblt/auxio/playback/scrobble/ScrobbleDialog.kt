@@ -20,20 +20,24 @@ package org.oxycblt.auxio.playback.scrobble
 
 import android.app.Dialog
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatEditText
+import androidx.core.net.toUri
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.util.startIntent
 
 /** Log in to or out of one scrobbling service. */
 @AndroidEntryPoint
@@ -41,14 +45,17 @@ class ScrobbleDialog : DialogFragment() {
     @Inject lateinit var scrobbler: Scrobbler
     private var __logIn: (suspend () -> Unit)? = null
     private var __status: TextView? = null
+    // Waiting to be allowed in the browser
+    private var __token: String? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context: Context = requireContext()
         val service: ScrobbleService =
             ScrobbleService.entries[requireArguments().getInt(ARG_SERVICE)]
-        val builder = MaterialAlertDialogBuilder(context).setTitle(service.label)
+        val builder = SfxDialogBuilder(context).setTitle(service.label)
         val user: String? = scrobbler.user(service)
         __logIn = null
+        __token = savedInstanceState?.getString(KEY_TOKEN)
         // Also the way out of a login that stopped working
         if (user != null)
             builder.setNeutralButton(R.string.lbl_log_out) { _, _ ->
@@ -97,7 +104,13 @@ class ScrobbleDialog : DialogFragment() {
             note(R.string.lng_scrobble_token)
             val token = field(R.string.lbl_scrobble_token, true)
             __status = note(R.string.lng_scrobble_token_kept)
-            __logIn = { scrobbler.login(service, "", token.text.toString().trim(), "", "") }
+            __logIn = {
+                scrobbler.login(service, "", token.text.toString().trim(), "", "")
+                done()
+            }
+        } else if (service == ScrobbleService.LASTFM && scrobbler.hasBrowserLogin) {
+            __status = note(R.string.lng_scrobble_browser)
+            __logIn = { openBrowser() }
         } else {
             val lastfm: Boolean = service == ScrobbleService.LASTFM
             if (lastfm) note(R.string.lng_scrobble_key)
@@ -114,6 +127,7 @@ class ScrobbleDialog : DialogFragment() {
                     key?.text?.toString()?.trim().orEmpty(),
                     secret?.text?.toString()?.trim().orEmpty(),
                 )
+                done()
             }
         }
 
@@ -127,27 +141,71 @@ class ScrobbleDialog : DialogFragment() {
     override fun onStart() {
         super.onStart()
         val logIn: suspend () -> Unit = __logIn ?: return
-        val button = (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE) ?: return
+        val button = positiveButton() ?: return
         // Set here so a failed login doesn't close the dialog
-        button.setOnClickListener {
-            button.isEnabled = false
-            __status?.setText(R.string.lng_scrobble_working)
-            lifecycleScope.launch {
-                try {
-                    logIn()
-                    changed()
-                    dismissAllowingStateLoss()
-                } catch (e: IOException) {
-                    fail(e)
-                } catch (e: ScrobbleRejectedException) {
-                    fail(e)
-                } catch (e: IllegalArgumentException) {
-                    // Odd characters in a pasted token
-                    fail(e)
-                }
-                button.isEnabled = true
+        button.setOnClickListener { attempt(button, logIn) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the browser
+        val token: String = __token ?: return
+        val button: Button = positiveButton() ?: return
+        attempt(button) { finishBrowserLogin(token) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_TOKEN, __token)
+    }
+
+    private fun positiveButton(): Button? =
+        (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)
+
+    private fun attempt(button: Button, action: suspend () -> Unit) {
+        if (!button.isEnabled) return
+        button.isEnabled = false
+        __status?.setText(R.string.lng_scrobble_working)
+        lifecycleScope.launch {
+            try {
+                action()
+            } catch (e: IOException) {
+                fail(e)
+            } catch (e: ScrobbleRejectedException) {
+                fail(e)
+            } catch (e: IllegalArgumentException) {
+                // Odd characters in a pasted token
+                fail(e)
             }
+            button.isEnabled = true
         }
+    }
+
+    private suspend fun openBrowser() {
+        val token: String = scrobbler.requestToken()
+        __token = token
+        __status?.setText(R.string.lng_scrobble_browser)
+        // Not openInBrowser, that one logs the link
+        val intent = Intent(Intent.ACTION_VIEW, scrobbler.authUrl(token).toUri())
+        context?.startIntent(intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private suspend fun finishBrowserLogin(token: String) {
+        try {
+            scrobbler.loginWithToken(token)
+            done()
+        } catch (e: ScrobbleAuthException) {
+            __status?.setText(R.string.lng_scrobble_not_allowed)
+        } catch (e: ScrobbleRejectedException) {
+            // Expired
+            __token = null
+            throw e
+        }
+    }
+
+    private fun done() {
+        changed()
+        dismissAllowingStateLoss()
     }
 
     private fun fail(e: Exception) {
@@ -162,6 +220,7 @@ class ScrobbleDialog : DialogFragment() {
     companion object {
         const val CHANGED = "scrobble_changed"
         private const val ARG_SERVICE = "service"
+        private const val KEY_TOKEN = "token"
 
         fun of(service: ScrobbleService) =
             ScrobbleDialog().apply {

@@ -48,6 +48,7 @@ import coil3.asImage
 import coil3.request.ImageRequest
 import coil3.request.target
 import coil3.request.transformations
+import coil3.transform.Transformation
 import coil3.util.CoilUtils
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -59,6 +60,7 @@ import javax.inject.Inject
 import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.coil.GalleryCoverCollection
+import org.oxycblt.auxio.image.coil.PixelateTransformation
 import org.oxycblt.auxio.image.coil.RoundedRectTransformation
 import org.oxycblt.auxio.image.coil.SmatteringCoverComposition
 import org.oxycblt.auxio.image.coil.SquareCropTransformation
@@ -67,6 +69,9 @@ import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.Spatial
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.copyPicture
+import org.oxycblt.auxio.ui.retro.PixelFrame
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getColorCompat
 import org.oxycblt.auxio.util.getDimenPixels
@@ -122,6 +127,21 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private var __errorImage: Image? = null
     private var __errorRes = 0
     private var __rebind: (() -> Unit)? = null
+    private var __shownKey: Any? = null
+
+    /** A fresh copy of the frame around the picture, for copies that stand in for it. */
+    fun frameCopy(): Drawable? =
+        if (__frame != null) PixelFrame(context)
+        else foreground?.constantState?.newDrawable()?.mutate()
+
+    /** Corner radius the picture is drawn with right now, for copies that stand in for it. */
+    val cornerPx: Float
+        get() =
+            currentShapeAppearance.topLeftCornerSize.getCornerSize(
+                RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            )
+
+    private var __frame: PixelFrame? = null
     private val __onCoverChanged: () -> Unit = { __rebind?.invoke() }
 
     init {
@@ -134,14 +154,17 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 R.styleable.CoverView_shapeAppearance,
                 MR.style.ShapeAppearance_Material3_Corner_Medium,
             )
+        // Pixel covers are square in a dark frame
+        val round: Boolean = uiSettings.roundMode && !context.isRetro
+        if (context.isRetro) foreground = context.getDrawableCompat(R.drawable.px_cover_frame)
         squareishShapeAppearance =
-            if (uiSettings.roundMode) {
+            if (round) {
                 ShapeAppearanceModel.builder(context, shapeAppearanceRes, -1).build()
             } else {
                 ShapeAppearanceModel.builder().build()
             }
         circularShapeAppearance =
-            if (uiSettings.roundMode) {
+            if (round) {
                 ShapeAppearanceModel.builder().setAllCornerSizes(RelativeCornerSize(0.5f)).build()
             } else {
                 ShapeAppearanceModel.builder().build()
@@ -156,8 +179,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
         val playbackIndicatorEnabled =
             styledAttrs.getBoolean(R.styleable.CoverView_enablePlaybackIndicator, true)
+        // Pixel art shows selection as a raised row instead
         val selectionBadgeEnabled =
-            styledAttrs.getBoolean(R.styleable.CoverView_enableSelectionBadge, true)
+            styledAttrs.getBoolean(R.styleable.CoverView_enableSelectionBadge, true) &&
+                !context.isRetro
 
         styledAttrs.recycle()
 
@@ -199,7 +224,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     // For the player cover, which fills its box with its own corners
     fun fillWithCorners(radius: Float) {
         image.scaleType = ImageView.ScaleType.CENTER_CROP
-        squareishShapeAppearance = ShapeAppearanceModel.builder().setAllCornerSizes(radius).build()
+        val corner: Float = if (context.isRetro) 0f else radius
+        // No frame around the edge to edge cover
+        if (radius == 0f) foreground = null
+        else if (context.isRetro) {
+            val frame = PixelFrame(context)
+            foreground = frame
+            __frame = frame
+        }
+        squareishShapeAppearance = ShapeAppearanceModel.builder().setAllCornerSizes(corner).build()
         updateShapeAppearance(squareishShapeAppearance)
     }
 
@@ -243,6 +276,20 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 },
             )
         }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // The clip needs the frame's shape before the foreground gets drawn
+        __frame?.setBounds(0, 0, w, h)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val frame: PixelFrame = __frame ?: return super.dispatchDraw(canvas)
+        canvas.save()
+        canvas.clipPath(frame.outer)
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -376,6 +423,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_album_cover, song.album.name),
             R.drawable.ic_album_24,
             squareishShapeAppearance,
+            song.uid,
         )
 
     /**
@@ -392,6 +440,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_album_cover, album.name),
             R.drawable.ic_album_24,
             squareishShapeAppearance,
+            album.uid,
         )
     }
 
@@ -422,6 +471,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_artist_image, artist.name),
             R.drawable.ic_artist_24,
             circularShapeAppearance,
+            artist.uid,
         )
     }
 
@@ -438,6 +488,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_artist_image, artist.name),
             R.drawable.ic_artist_24,
             squareishShapeAppearance,
+            artist.uid,
         )
     }
 
@@ -461,6 +512,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_genre_image, genre.name),
             R.drawable.ic_genre_24,
             squareishShapeAppearance,
+            genre.uid,
         )
 
     /**
@@ -486,6 +538,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             context.getString(R.string.desc_playlist_image, playlist.name),
             R.drawable.ic_playlist_24,
             squareishShapeAppearance,
+            playlist.uid,
         )
 
     /**
@@ -514,6 +567,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             desc,
             errorRes,
             squareishShapeAppearance,
+            uidSeed,
         )
 
     private fun bindImpl(
@@ -521,12 +575,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         desc: String,
         @DrawableRes errorRes: Int,
         shapeAppearanceModel: ShapeAppearanceModel,
+        key: Any? = null,
     ) {
         // prep proper shape to use if necessary. be safe and do it now
         // idk if doing it at layout time will cause issues
         updateShapeAppearance(shapeAppearanceModel)
-        __rebind = { bindWait(img, desc, errorRes, shapeAppearanceModel) }
-        bindWait(img, desc, errorRes, shapeAppearanceModel)
+        __rebind = { bindWait(img, desc, errorRes, shapeAppearanceModel, key) }
+        bindWait(img, desc, errorRes, shapeAppearanceModel, key)
     }
 
     private fun bindWait(
@@ -534,14 +589,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         desc: String,
         @DrawableRes errorRes: Int,
         shapeAppearanceModel: ShapeAppearanceModel,
+        key: Any?,
     ) {
         // for some reason randomly corner radii started breaking on menus
         // fix this by waiting until we are laid out instead
         val size = resolveSize()
         if (size != null) {
-            bindSized(img, desc, errorRes, size, shapeAppearanceModel)
+            bindSized(img, desc, errorRes, size, shapeAppearanceModel, key)
         } else {
-            doOnLayout { bindImpl(img, desc, errorRes, shapeAppearanceModel) }
+            doOnLayout { bindImpl(img, desc, errorRes, shapeAppearanceModel, key) }
         }
     }
 
@@ -551,10 +607,16 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         @DrawableRes errorRes: Int,
         size: Size,
         shapeAppearanceModel: ShapeAppearanceModel,
+        key: Any?,
     ) {
         val data: Any? = img(size)
         val request =
             ImageRequest.Builder(context).data(data).error(errorImage(errorRes)).target(image)
+        // Same item at a new size (zoom), the old picture stays up until the new one is ready
+        val kept: Drawable? =
+            if (key != null && key == __shownKey) copyPicture(image.drawable) else null
+        if (kept != null) request.placeholder(kept.asImage())
+        __shownKey = key
 
         val bounds = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
         val cornerRadius = shapeAppearanceModel.topLeftCornerSize.getCornerSize(bounds)
@@ -569,10 +631,17 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 !circular &&
                 !imageSettings.forceSquareCovers
         image.clipToOutline = clipped
+        val grid: Int = imageSettings.pixelCovers
+        val pixelate: List<Transformation> =
+            if (grid > 0) listOf(PixelateTransformation(grid)) else emptyList()
         if (circular || imageSettings.forceSquareCovers) {
-            request.transformations(SquareCropTransformation.INSTANCE, cornersTransformation)
+            request.transformations(
+                listOf(SquareCropTransformation.INSTANCE) + pixelate + cornersTransformation,
+            )
         } else if (!clipped) {
-            request.transformations(cornersTransformation)
+            request.transformations(pixelate + cornersTransformation)
+        } else if (grid > 0) {
+            request.transformations(pixelate)
         }
 
         // Dispose of any previous image request and load a new image.

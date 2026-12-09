@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Headers sit above the rows: brighter, thick lit edge, deep ledge under it -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#6B6A72" />
+    </item>
+    <item
+        android:height="3dp"
+        android:gravity="top">
+        <color android:color="#9897A0" />
+    </item>
+    <item
+        android:height="4dp"
+        android:gravity="bottom">
+        <color android:color="#232327" />
+    </item>
+    <item
+        android:bottom="4dp"
+        android:gravity="bottom"
+        android:height="2dp">
+        <color android:color="#4A4950" />
+    </item>
+</layer-list>

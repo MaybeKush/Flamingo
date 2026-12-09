@@ -142,6 +142,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         binding.detailNormalToolbar.title = name
 
         binding.detailCover.bindFlat(artist)
+        showAcrylicColors(artist.songs)
         binding.detailType.text = context.getString(R.string.lbl_artist)
         binding.detailName.text = name
 

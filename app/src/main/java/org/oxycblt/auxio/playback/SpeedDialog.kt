@@ -26,11 +26,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.ui.SpeedWheelView
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 /** Dial the playback speed, applied as it turns. */
 @AndroidEntryPoint
@@ -88,7 +88,7 @@ class SpeedDialog : DialogFragment() {
             LinearLayout.LayoutParams.WRAP_CONTENT,
         )
 
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setTitle(R.string.lbl_speed)
             .setView(root)
             .setPositiveButton(R.string.lbl_ok, null)

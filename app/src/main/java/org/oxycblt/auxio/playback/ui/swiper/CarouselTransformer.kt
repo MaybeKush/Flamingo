@@ -155,3 +155,16 @@ class CarouselTransformer : ViewPager2.PageTransformer {
         const val PARALLAX = 0.2f
     }
 }
+
+/** Pixel art slides the whole page across, frame and all, nothing shrinks or fades. */
+class SlideTransformer : ViewPager2.PageTransformer {
+    private val __mask = RectF()
+
+    override fun transformPage(page: View, position: Float) {
+        page.translationX = 0f
+        page.alpha = 1f
+        __mask.set(0f, 0f, page.width.toFloat(), page.height.toFloat())
+        val maskable = page as MaskableFrameLayout
+        if (maskable.maskRectF != __mask) maskable.setMaskRectF(__mask)
+    }
+}

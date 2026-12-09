@@ -1,0 +1,582 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated, one accent per 10 degrees of hue, for acrylic following the playing song -->
+<resources>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.0" parent="">
+        <item name="colorPrimary">#F65555</item>
+        <item name="colorPrimaryInverse">#F65555</item>
+        <item name="colorPrimaryContainer">#521414</item>
+        <item name="colorTertiary">#FF6B6B</item>
+        <item name="colorTertiaryContainer">#381414</item>
+        <item name="colorPrimaryFixed">#FFDBDB</item>
+        <item name="colorOnPrimaryFixed">#3D0000</item>
+        <item name="colorPrimaryFixedDim">#FFB2B2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F0000</item>
+        <item name="colorTertiaryFixed">#FFDBDB</item>
+        <item name="colorOnTertiaryFixed">#3D0000</item>
+        <item name="colorTertiaryFixedDim">#FFB2B2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F0000</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.1" parent="">
+        <item name="colorPrimary">#F67055</item>
+        <item name="colorPrimaryInverse">#F67055</item>
+        <item name="colorPrimaryContainer">#521F14</item>
+        <item name="colorTertiary">#FF846B</item>
+        <item name="colorTertiaryContainer">#381A14</item>
+        <item name="colorPrimaryFixed">#FFE1DB</item>
+        <item name="colorOnPrimaryFixed">#3D0A00</item>
+        <item name="colorPrimaryFixedDim">#FFBFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F1800</item>
+        <item name="colorTertiaryFixed">#FFE1DB</item>
+        <item name="colorOnTertiaryFixed">#3D0A00</item>
+        <item name="colorTertiaryFixedDim">#FFBFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F1800</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.2" parent="">
+        <item name="colorPrimary">#F68B55</item>
+        <item name="colorPrimaryInverse">#F68B55</item>
+        <item name="colorPrimaryContainer">#522914</item>
+        <item name="colorTertiary">#FF9C6B</item>
+        <item name="colorTertiaryContainer">#382014</item>
+        <item name="colorPrimaryFixed">#FFE7DB</item>
+        <item name="colorOnPrimaryFixed">#3D1400</item>
+        <item name="colorPrimaryFixedDim">#FFCCB2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F3000</item>
+        <item name="colorTertiaryFixed">#FFE7DB</item>
+        <item name="colorOnTertiaryFixed">#3D1400</item>
+        <item name="colorTertiaryFixedDim">#FFCCB2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F3000</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.3" parent="">
+        <item name="colorPrimary">#F6A655</item>
+        <item name="colorPrimaryInverse">#F6A655</item>
+        <item name="colorPrimaryContainer">#523314</item>
+        <item name="colorTertiary">#FFB56B</item>
+        <item name="colorTertiaryContainer">#382614</item>
+        <item name="colorPrimaryFixed">#FFEDDB</item>
+        <item name="colorOnPrimaryFixed">#3D1F00</item>
+        <item name="colorPrimaryFixedDim">#FFD9B2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F4700</item>
+        <item name="colorTertiaryFixed">#FFEDDB</item>
+        <item name="colorOnTertiaryFixed">#3D1F00</item>
+        <item name="colorTertiaryFixedDim">#FFD9B2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F4700</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.4" parent="">
+        <item name="colorPrimary">#F6C155</item>
+        <item name="colorPrimaryInverse">#F6C155</item>
+        <item name="colorPrimaryContainer">#523D14</item>
+        <item name="colorTertiary">#FFCE6B</item>
+        <item name="colorTertiaryContainer">#382C14</item>
+        <item name="colorPrimaryFixed">#FFF3DB</item>
+        <item name="colorOnPrimaryFixed">#3D2900</item>
+        <item name="colorPrimaryFixedDim">#FFE6B2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F5F00</item>
+        <item name="colorTertiaryFixed">#FFF3DB</item>
+        <item name="colorOnTertiaryFixed">#3D2900</item>
+        <item name="colorTertiaryFixedDim">#FFE6B2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F5F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.5" parent="">
+        <item name="colorPrimary">#F6DB55</item>
+        <item name="colorPrimaryInverse">#F6DB55</item>
+        <item name="colorPrimaryContainer">#524714</item>
+        <item name="colorTertiary">#FFE66B</item>
+        <item name="colorTertiaryContainer">#383214</item>
+        <item name="colorPrimaryFixed">#FFF9DB</item>
+        <item name="colorOnPrimaryFixed">#3D3300</item>
+        <item name="colorPrimaryFixedDim">#FFF2B2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F7700</item>
+        <item name="colorTertiaryFixed">#FFF9DB</item>
+        <item name="colorOnTertiaryFixed">#3D3300</item>
+        <item name="colorTertiaryFixedDim">#FFF2B2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F7700</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.6" parent="">
+        <item name="colorPrimary">#F6F655</item>
+        <item name="colorPrimaryInverse">#F6F655</item>
+        <item name="colorPrimaryContainer">#525214</item>
+        <item name="colorTertiary">#FFFF6B</item>
+        <item name="colorTertiaryContainer">#383814</item>
+        <item name="colorPrimaryFixed">#FFFFDB</item>
+        <item name="colorOnPrimaryFixed">#3D3D00</item>
+        <item name="colorPrimaryFixedDim">#FFFFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F8F00</item>
+        <item name="colorTertiaryFixed">#FFFFDB</item>
+        <item name="colorOnTertiaryFixed">#3D3D00</item>
+        <item name="colorTertiaryFixedDim">#FFFFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F8F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.7" parent="">
+        <item name="colorPrimary">#DBF655</item>
+        <item name="colorPrimaryInverse">#DBF655</item>
+        <item name="colorPrimaryContainer">#475214</item>
+        <item name="colorTertiary">#E6FF6B</item>
+        <item name="colorTertiaryContainer">#323814</item>
+        <item name="colorPrimaryFixed">#F9FFDB</item>
+        <item name="colorOnPrimaryFixed">#333D00</item>
+        <item name="colorPrimaryFixedDim">#F2FFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#778F00</item>
+        <item name="colorTertiaryFixed">#F9FFDB</item>
+        <item name="colorOnTertiaryFixed">#333D00</item>
+        <item name="colorTertiaryFixedDim">#F2FFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#778F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.8" parent="">
+        <item name="colorPrimary">#C1F655</item>
+        <item name="colorPrimaryInverse">#C1F655</item>
+        <item name="colorPrimaryContainer">#3D5214</item>
+        <item name="colorTertiary">#CEFF6B</item>
+        <item name="colorTertiaryContainer">#2C3814</item>
+        <item name="colorPrimaryFixed">#F3FFDB</item>
+        <item name="colorOnPrimaryFixed">#293D00</item>
+        <item name="colorPrimaryFixedDim">#E5FFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#5F8F00</item>
+        <item name="colorTertiaryFixed">#F3FFDB</item>
+        <item name="colorOnTertiaryFixed">#293D00</item>
+        <item name="colorTertiaryFixedDim">#E5FFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#5F8F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.9" parent="">
+        <item name="colorPrimary">#A6F655</item>
+        <item name="colorPrimaryInverse">#A6F655</item>
+        <item name="colorPrimaryContainer">#335214</item>
+        <item name="colorTertiary">#B5FF6B</item>
+        <item name="colorTertiaryContainer">#263814</item>
+        <item name="colorPrimaryFixed">#EDFFDB</item>
+        <item name="colorOnPrimaryFixed">#1F3D00</item>
+        <item name="colorPrimaryFixedDim">#D9FFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#478F00</item>
+        <item name="colorTertiaryFixed">#EDFFDB</item>
+        <item name="colorOnTertiaryFixed">#1F3D00</item>
+        <item name="colorTertiaryFixedDim">#D9FFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#478F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.10" parent="">
+        <item name="colorPrimary">#8BF655</item>
+        <item name="colorPrimaryInverse">#8BF655</item>
+        <item name="colorPrimaryContainer">#295214</item>
+        <item name="colorTertiary">#9CFF6B</item>
+        <item name="colorTertiaryContainer">#203814</item>
+        <item name="colorPrimaryFixed">#E7FFDB</item>
+        <item name="colorOnPrimaryFixed">#143D00</item>
+        <item name="colorPrimaryFixedDim">#CCFFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#308F00</item>
+        <item name="colorTertiaryFixed">#E7FFDB</item>
+        <item name="colorOnTertiaryFixed">#143D00</item>
+        <item name="colorTertiaryFixedDim">#CCFFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#308F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.11" parent="">
+        <item name="colorPrimary">#70F655</item>
+        <item name="colorPrimaryInverse">#70F655</item>
+        <item name="colorPrimaryContainer">#1F5214</item>
+        <item name="colorTertiary">#84FF6B</item>
+        <item name="colorTertiaryContainer">#1A3814</item>
+        <item name="colorPrimaryFixed">#E1FFDB</item>
+        <item name="colorOnPrimaryFixed">#0A3D00</item>
+        <item name="colorPrimaryFixedDim">#BFFFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#188F00</item>
+        <item name="colorTertiaryFixed">#E1FFDB</item>
+        <item name="colorOnTertiaryFixed">#0A3D00</item>
+        <item name="colorTertiaryFixedDim">#BFFFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#188F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.12" parent="">
+        <item name="colorPrimary">#55F655</item>
+        <item name="colorPrimaryInverse">#55F655</item>
+        <item name="colorPrimaryContainer">#145214</item>
+        <item name="colorTertiary">#6BFF6B</item>
+        <item name="colorTertiaryContainer">#143814</item>
+        <item name="colorPrimaryFixed">#DBFFDB</item>
+        <item name="colorOnPrimaryFixed">#003D00</item>
+        <item name="colorPrimaryFixedDim">#B2FFB2</item>
+        <item name="colorOnPrimaryFixedVariant">#008F00</item>
+        <item name="colorTertiaryFixed">#DBFFDB</item>
+        <item name="colorOnTertiaryFixed">#003D00</item>
+        <item name="colorTertiaryFixedDim">#B2FFB2</item>
+        <item name="colorOnTertiaryFixedVariant">#008F00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.13" parent="">
+        <item name="colorPrimary">#55F670</item>
+        <item name="colorPrimaryInverse">#55F670</item>
+        <item name="colorPrimaryContainer">#14521F</item>
+        <item name="colorTertiary">#6BFF84</item>
+        <item name="colorTertiaryContainer">#14381A</item>
+        <item name="colorPrimaryFixed">#DBFFE1</item>
+        <item name="colorOnPrimaryFixed">#003D0A</item>
+        <item name="colorPrimaryFixedDim">#B2FFBF</item>
+        <item name="colorOnPrimaryFixedVariant">#008F18</item>
+        <item name="colorTertiaryFixed">#DBFFE1</item>
+        <item name="colorOnTertiaryFixed">#003D0A</item>
+        <item name="colorTertiaryFixedDim">#B2FFBF</item>
+        <item name="colorOnTertiaryFixedVariant">#008F18</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.14" parent="">
+        <item name="colorPrimary">#55F68B</item>
+        <item name="colorPrimaryInverse">#55F68B</item>
+        <item name="colorPrimaryContainer">#145229</item>
+        <item name="colorTertiary">#6BFF9C</item>
+        <item name="colorTertiaryContainer">#143820</item>
+        <item name="colorPrimaryFixed">#DBFFE7</item>
+        <item name="colorOnPrimaryFixed">#003D14</item>
+        <item name="colorPrimaryFixedDim">#B2FFCC</item>
+        <item name="colorOnPrimaryFixedVariant">#008F30</item>
+        <item name="colorTertiaryFixed">#DBFFE7</item>
+        <item name="colorOnTertiaryFixed">#003D14</item>
+        <item name="colorTertiaryFixedDim">#B2FFCC</item>
+        <item name="colorOnTertiaryFixedVariant">#008F30</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.15" parent="">
+        <item name="colorPrimary">#55F6A6</item>
+        <item name="colorPrimaryInverse">#55F6A6</item>
+        <item name="colorPrimaryContainer">#145233</item>
+        <item name="colorTertiary">#6BFFB5</item>
+        <item name="colorTertiaryContainer">#143826</item>
+        <item name="colorPrimaryFixed">#DBFFED</item>
+        <item name="colorOnPrimaryFixed">#003D1F</item>
+        <item name="colorPrimaryFixedDim">#B2FFD9</item>
+        <item name="colorOnPrimaryFixedVariant">#008F47</item>
+        <item name="colorTertiaryFixed">#DBFFED</item>
+        <item name="colorOnTertiaryFixed">#003D1F</item>
+        <item name="colorTertiaryFixedDim">#B2FFD9</item>
+        <item name="colorOnTertiaryFixedVariant">#008F47</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.16" parent="">
+        <item name="colorPrimary">#55F6C1</item>
+        <item name="colorPrimaryInverse">#55F6C1</item>
+        <item name="colorPrimaryContainer">#14523D</item>
+        <item name="colorTertiary">#6BFFCE</item>
+        <item name="colorTertiaryContainer">#14382C</item>
+        <item name="colorPrimaryFixed">#DBFFF3</item>
+        <item name="colorOnPrimaryFixed">#003D29</item>
+        <item name="colorPrimaryFixedDim">#B2FFE6</item>
+        <item name="colorOnPrimaryFixedVariant">#008F5F</item>
+        <item name="colorTertiaryFixed">#DBFFF3</item>
+        <item name="colorOnTertiaryFixed">#003D29</item>
+        <item name="colorTertiaryFixedDim">#B2FFE6</item>
+        <item name="colorOnTertiaryFixedVariant">#008F5F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.17" parent="">
+        <item name="colorPrimary">#55F6DB</item>
+        <item name="colorPrimaryInverse">#55F6DB</item>
+        <item name="colorPrimaryContainer">#145247</item>
+        <item name="colorTertiary">#6BFFE6</item>
+        <item name="colorTertiaryContainer">#143832</item>
+        <item name="colorPrimaryFixed">#DBFFF9</item>
+        <item name="colorOnPrimaryFixed">#003D33</item>
+        <item name="colorPrimaryFixedDim">#B2FFF2</item>
+        <item name="colorOnPrimaryFixedVariant">#008F77</item>
+        <item name="colorTertiaryFixed">#DBFFF9</item>
+        <item name="colorOnTertiaryFixed">#003D33</item>
+        <item name="colorTertiaryFixedDim">#B2FFF2</item>
+        <item name="colorOnTertiaryFixedVariant">#008F77</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.18" parent="">
+        <item name="colorPrimary">#55F6F6</item>
+        <item name="colorPrimaryInverse">#55F6F6</item>
+        <item name="colorPrimaryContainer">#145252</item>
+        <item name="colorTertiary">#6BFFFF</item>
+        <item name="colorTertiaryContainer">#143838</item>
+        <item name="colorPrimaryFixed">#DBFFFF</item>
+        <item name="colorOnPrimaryFixed">#003D3D</item>
+        <item name="colorPrimaryFixedDim">#B2FFFF</item>
+        <item name="colorOnPrimaryFixedVariant">#008F8F</item>
+        <item name="colorTertiaryFixed">#DBFFFF</item>
+        <item name="colorOnTertiaryFixed">#003D3D</item>
+        <item name="colorTertiaryFixedDim">#B2FFFF</item>
+        <item name="colorOnTertiaryFixedVariant">#008F8F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.19" parent="">
+        <item name="colorPrimary">#55DBF6</item>
+        <item name="colorPrimaryInverse">#55DBF6</item>
+        <item name="colorPrimaryContainer">#144752</item>
+        <item name="colorTertiary">#6BE6FF</item>
+        <item name="colorTertiaryContainer">#143238</item>
+        <item name="colorPrimaryFixed">#DBF9FF</item>
+        <item name="colorOnPrimaryFixed">#00333D</item>
+        <item name="colorPrimaryFixedDim">#B2F2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#00778F</item>
+        <item name="colorTertiaryFixed">#DBF9FF</item>
+        <item name="colorOnTertiaryFixed">#00333D</item>
+        <item name="colorTertiaryFixedDim">#B2F2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#00778F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.20" parent="">
+        <item name="colorPrimary">#55C1F6</item>
+        <item name="colorPrimaryInverse">#55C1F6</item>
+        <item name="colorPrimaryContainer">#143D52</item>
+        <item name="colorTertiary">#6BCEFF</item>
+        <item name="colorTertiaryContainer">#142C38</item>
+        <item name="colorPrimaryFixed">#DBF3FF</item>
+        <item name="colorOnPrimaryFixed">#00293D</item>
+        <item name="colorPrimaryFixedDim">#B2E5FF</item>
+        <item name="colorOnPrimaryFixedVariant">#005F8F</item>
+        <item name="colorTertiaryFixed">#DBF3FF</item>
+        <item name="colorOnTertiaryFixed">#00293D</item>
+        <item name="colorTertiaryFixedDim">#B2E5FF</item>
+        <item name="colorOnTertiaryFixedVariant">#005F8F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.21" parent="">
+        <item name="colorPrimary">#55A6F6</item>
+        <item name="colorPrimaryInverse">#55A6F6</item>
+        <item name="colorPrimaryContainer">#143352</item>
+        <item name="colorTertiary">#6BB5FF</item>
+        <item name="colorTertiaryContainer">#142638</item>
+        <item name="colorPrimaryFixed">#DBEDFF</item>
+        <item name="colorOnPrimaryFixed">#001F3D</item>
+        <item name="colorPrimaryFixedDim">#B2D9FF</item>
+        <item name="colorOnPrimaryFixedVariant">#00478F</item>
+        <item name="colorTertiaryFixed">#DBEDFF</item>
+        <item name="colorOnTertiaryFixed">#001F3D</item>
+        <item name="colorTertiaryFixedDim">#B2D9FF</item>
+        <item name="colorOnTertiaryFixedVariant">#00478F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.22" parent="">
+        <item name="colorPrimary">#558BF6</item>
+        <item name="colorPrimaryInverse">#558BF6</item>
+        <item name="colorPrimaryContainer">#142952</item>
+        <item name="colorTertiary">#6B9CFF</item>
+        <item name="colorTertiaryContainer">#142038</item>
+        <item name="colorPrimaryFixed">#DBE7FF</item>
+        <item name="colorOnPrimaryFixed">#00143D</item>
+        <item name="colorPrimaryFixedDim">#B2CCFF</item>
+        <item name="colorOnPrimaryFixedVariant">#00308F</item>
+        <item name="colorTertiaryFixed">#DBE7FF</item>
+        <item name="colorOnTertiaryFixed">#00143D</item>
+        <item name="colorTertiaryFixedDim">#B2CCFF</item>
+        <item name="colorOnTertiaryFixedVariant">#00308F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.23" parent="">
+        <item name="colorPrimary">#5570F6</item>
+        <item name="colorPrimaryInverse">#5570F6</item>
+        <item name="colorPrimaryContainer">#141F52</item>
+        <item name="colorTertiary">#6B84FF</item>
+        <item name="colorTertiaryContainer">#141A38</item>
+        <item name="colorPrimaryFixed">#DBE1FF</item>
+        <item name="colorOnPrimaryFixed">#000A3D</item>
+        <item name="colorPrimaryFixedDim">#B2BFFF</item>
+        <item name="colorOnPrimaryFixedVariant">#00188F</item>
+        <item name="colorTertiaryFixed">#DBE1FF</item>
+        <item name="colorOnTertiaryFixed">#000A3D</item>
+        <item name="colorTertiaryFixedDim">#B2BFFF</item>
+        <item name="colorOnTertiaryFixedVariant">#00188F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.24" parent="">
+        <item name="colorPrimary">#5555F6</item>
+        <item name="colorPrimaryInverse">#5555F6</item>
+        <item name="colorPrimaryContainer">#141452</item>
+        <item name="colorTertiary">#6B6BFF</item>
+        <item name="colorTertiaryContainer">#141438</item>
+        <item name="colorPrimaryFixed">#DBDBFF</item>
+        <item name="colorOnPrimaryFixed">#00003D</item>
+        <item name="colorPrimaryFixedDim">#B2B2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#00008F</item>
+        <item name="colorTertiaryFixed">#DBDBFF</item>
+        <item name="colorOnTertiaryFixed">#00003D</item>
+        <item name="colorTertiaryFixedDim">#B2B2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#00008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.25" parent="">
+        <item name="colorPrimary">#7055F6</item>
+        <item name="colorPrimaryInverse">#7055F6</item>
+        <item name="colorPrimaryContainer">#1F1452</item>
+        <item name="colorTertiary">#846BFF</item>
+        <item name="colorTertiaryContainer">#1A1438</item>
+        <item name="colorPrimaryFixed">#E1DBFF</item>
+        <item name="colorOnPrimaryFixed">#0A003D</item>
+        <item name="colorPrimaryFixedDim">#BFB2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#18008F</item>
+        <item name="colorTertiaryFixed">#E1DBFF</item>
+        <item name="colorOnTertiaryFixed">#0A003D</item>
+        <item name="colorTertiaryFixedDim">#BFB2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#18008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.26" parent="">
+        <item name="colorPrimary">#8B55F6</item>
+        <item name="colorPrimaryInverse">#8B55F6</item>
+        <item name="colorPrimaryContainer">#291452</item>
+        <item name="colorTertiary">#9C6BFF</item>
+        <item name="colorTertiaryContainer">#201438</item>
+        <item name="colorPrimaryFixed">#E7DBFF</item>
+        <item name="colorOnPrimaryFixed">#14003D</item>
+        <item name="colorPrimaryFixedDim">#CCB2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#30008F</item>
+        <item name="colorTertiaryFixed">#E7DBFF</item>
+        <item name="colorOnTertiaryFixed">#14003D</item>
+        <item name="colorTertiaryFixedDim">#CCB2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#30008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.27" parent="">
+        <item name="colorPrimary">#A655F6</item>
+        <item name="colorPrimaryInverse">#A655F6</item>
+        <item name="colorPrimaryContainer">#331452</item>
+        <item name="colorTertiary">#B56BFF</item>
+        <item name="colorTertiaryContainer">#261438</item>
+        <item name="colorPrimaryFixed">#EDDBFF</item>
+        <item name="colorOnPrimaryFixed">#1F003D</item>
+        <item name="colorPrimaryFixedDim">#D9B2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#47008F</item>
+        <item name="colorTertiaryFixed">#EDDBFF</item>
+        <item name="colorOnTertiaryFixed">#1F003D</item>
+        <item name="colorTertiaryFixedDim">#D9B2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#47008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.28" parent="">
+        <item name="colorPrimary">#C155F6</item>
+        <item name="colorPrimaryInverse">#C155F6</item>
+        <item name="colorPrimaryContainer">#3D1452</item>
+        <item name="colorTertiary">#CE6BFF</item>
+        <item name="colorTertiaryContainer">#2C1438</item>
+        <item name="colorPrimaryFixed">#F3DBFF</item>
+        <item name="colorOnPrimaryFixed">#29003D</item>
+        <item name="colorPrimaryFixedDim">#E6B2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#5F008F</item>
+        <item name="colorTertiaryFixed">#F3DBFF</item>
+        <item name="colorOnTertiaryFixed">#29003D</item>
+        <item name="colorTertiaryFixedDim">#E6B2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#5F008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.29" parent="">
+        <item name="colorPrimary">#DB55F6</item>
+        <item name="colorPrimaryInverse">#DB55F6</item>
+        <item name="colorPrimaryContainer">#471452</item>
+        <item name="colorTertiary">#E66BFF</item>
+        <item name="colorTertiaryContainer">#321438</item>
+        <item name="colorPrimaryFixed">#F9DBFF</item>
+        <item name="colorOnPrimaryFixed">#33003D</item>
+        <item name="colorPrimaryFixedDim">#F2B2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#77008F</item>
+        <item name="colorTertiaryFixed">#F9DBFF</item>
+        <item name="colorOnTertiaryFixed">#33003D</item>
+        <item name="colorTertiaryFixedDim">#F2B2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#77008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.30" parent="">
+        <item name="colorPrimary">#F655F6</item>
+        <item name="colorPrimaryInverse">#F655F6</item>
+        <item name="colorPrimaryContainer">#521452</item>
+        <item name="colorTertiary">#FF6BFF</item>
+        <item name="colorTertiaryContainer">#381438</item>
+        <item name="colorPrimaryFixed">#FFDBFF</item>
+        <item name="colorOnPrimaryFixed">#3D003D</item>
+        <item name="colorPrimaryFixedDim">#FFB2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#8F008F</item>
+        <item name="colorTertiaryFixed">#FFDBFF</item>
+        <item name="colorOnTertiaryFixed">#3D003D</item>
+        <item name="colorTertiaryFixedDim">#FFB2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#8F008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.31" parent="">
+        <item name="colorPrimary">#F655DB</item>
+        <item name="colorPrimaryInverse">#F655DB</item>
+        <item name="colorPrimaryContainer">#521447</item>
+        <item name="colorTertiary">#FF6BE6</item>
+        <item name="colorTertiaryContainer">#381432</item>
+        <item name="colorPrimaryFixed">#FFDBF9</item>
+        <item name="colorOnPrimaryFixed">#3D0033</item>
+        <item name="colorPrimaryFixedDim">#FFB2F2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F0077</item>
+        <item name="colorTertiaryFixed">#FFDBF9</item>
+        <item name="colorOnTertiaryFixed">#3D0033</item>
+        <item name="colorTertiaryFixedDim">#FFB2F2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F0077</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.32" parent="">
+        <item name="colorPrimary">#F655C1</item>
+        <item name="colorPrimaryInverse">#F655C1</item>
+        <item name="colorPrimaryContainer">#52143D</item>
+        <item name="colorTertiary">#FF6BCE</item>
+        <item name="colorTertiaryContainer">#38142C</item>
+        <item name="colorPrimaryFixed">#FFDBF3</item>
+        <item name="colorOnPrimaryFixed">#3D0029</item>
+        <item name="colorPrimaryFixedDim">#FFB2E5</item>
+        <item name="colorOnPrimaryFixedVariant">#8F005F</item>
+        <item name="colorTertiaryFixed">#FFDBF3</item>
+        <item name="colorOnTertiaryFixed">#3D0029</item>
+        <item name="colorTertiaryFixedDim">#FFB2E5</item>
+        <item name="colorOnTertiaryFixedVariant">#8F005F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.33" parent="">
+        <item name="colorPrimary">#F655A6</item>
+        <item name="colorPrimaryInverse">#F655A6</item>
+        <item name="colorPrimaryContainer">#521433</item>
+        <item name="colorTertiary">#FF6BB5</item>
+        <item name="colorTertiaryContainer">#381426</item>
+        <item name="colorPrimaryFixed">#FFDBED</item>
+        <item name="colorOnPrimaryFixed">#3D001F</item>
+        <item name="colorPrimaryFixedDim">#FFB2D9</item>
+        <item name="colorOnPrimaryFixedVariant">#8F0047</item>
+        <item name="colorTertiaryFixed">#FFDBED</item>
+        <item name="colorOnTertiaryFixed">#3D001F</item>
+        <item name="colorTertiaryFixedDim">#FFB2D9</item>
+        <item name="colorOnTertiaryFixedVariant">#8F0047</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.34" parent="">
+        <item name="colorPrimary">#F6558B</item>
+        <item name="colorPrimaryInverse">#F6558B</item>
+        <item name="colorPrimaryContainer">#521429</item>
+        <item name="colorTertiary">#FF6B9C</item>
+        <item name="colorTertiaryContainer">#381420</item>
+        <item name="colorPrimaryFixed">#FFDBE7</item>
+        <item name="colorOnPrimaryFixed">#3D0014</item>
+        <item name="colorPrimaryFixedDim">#FFB2CC</item>
+        <item name="colorOnPrimaryFixedVariant">#8F0030</item>
+        <item name="colorTertiaryFixed">#FFDBE7</item>
+        <item name="colorOnTertiaryFixed">#3D0014</item>
+        <item name="colorTertiaryFixedDim">#FFB2CC</item>
+        <item name="colorOnTertiaryFixedVariant">#8F0030</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.AcrylicHue.35" parent="">
+        <item name="colorPrimary">#F65570</item>
+        <item name="colorPrimaryInverse">#F65570</item>
+        <item name="colorPrimaryContainer">#52141F</item>
+        <item name="colorTertiary">#FF6B84</item>
+        <item name="colorTertiaryContainer">#38141A</item>
+        <item name="colorPrimaryFixed">#FFDBE1</item>
+        <item name="colorOnPrimaryFixed">#3D000A</item>
+        <item name="colorPrimaryFixedDim">#FFB2BF</item>
+        <item name="colorOnPrimaryFixedVariant">#8F0018</item>
+        <item name="colorTertiaryFixed">#FFDBE1</item>
+        <item name="colorOnTertiaryFixed">#3D000A</item>
+        <item name="colorTertiaryFixedDim">#FFB2BF</item>
+        <item name="colorOnTertiaryFixedVariant">#8F0018</item>
+    </style>
+    <array name="acrylic_hues">
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.0</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.1</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.2</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.3</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.4</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.5</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.6</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.7</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.8</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.9</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.10</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.11</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.12</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.13</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.14</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.15</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.16</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.17</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.18</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.19</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.20</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.21</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.22</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.23</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.24</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.25</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.26</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.27</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.28</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.29</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.30</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.31</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.32</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.33</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.34</item>
+        <item>@style/ThemeOverlay.Flamingo.AcrylicHue.35</item>
+    </array>
+</resources>

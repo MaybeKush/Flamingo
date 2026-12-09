@@ -18,12 +18,16 @@
  
 package org.oxycblt.auxio.playback.ui.swiper
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.min
 import org.oxycblt.auxio.databinding.ItemCoverBinding
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.adapter.SimpleDiffCallback
 import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Song
 
@@ -39,6 +43,9 @@ class CoverPagerAdapter(private val listener: StepperOverlay.Listener) :
 
     override fun onCreateViewHolder(parent: ViewGroup, pos: Int) = CoverViewHolder.from(parent)
 
+    // Covers have no accent in them, rebuilding would only reload them
+    override fun follow(palette: AcrylicPalette) {}
+
     override fun onBindViewHolder(viewHolder: CoverViewHolder, pos: Int) {
         viewHolder.bind(currentList[pos], listener)
     }
@@ -53,6 +60,16 @@ class CoverViewHolder private constructor(private val binding: ItemCoverBinding)
     RecyclerView.ViewHolder(binding.root) {
     init {
         binding.cover.fillWithCorners(binding.root.coverCorner)
+        if (binding.root.context.isRetro) {
+            // Pixel cover sits smaller on the player's own grey, nothing else moves
+            val page = binding.cover.parent as View
+            page.background = null
+            page.addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
+                val inset: Int = (min(right - left, bottom - top) * 0.075f).toInt()
+                if (view.paddingLeft != inset)
+                    view.post { view.setPadding(inset, inset, inset, inset) }
+            }
+        }
     }
 
     /**

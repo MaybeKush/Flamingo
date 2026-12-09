@@ -43,3 +43,6 @@
 
 # Kuromoji finds its dictionary next to its own classes, so they can't be moved or renamed
 -keep class com.atilika.kuromoji.** { *; }
+
+# Named by the Retro theme, loaded by reflection
+-keep class org.oxycblt.auxio.ui.retro.RetroViewInflater { <init>(); }

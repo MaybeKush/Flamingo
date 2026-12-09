@@ -31,19 +31,19 @@ import org.oxycblt.auxio.ui.morphInterpolator
 import org.oxycblt.musikr.Song
 
 /**
- * Dragging one picked song takes the rest with it. They fold into the held row, and come back out
- * wherever it gets dropped.
+ * Dragging a song only moves the rows, the queue changes once when it's dropped. Dragging a picked
+ * song takes the rest with it, they fold into the held row and come back out where it lands.
  */
 class QueueGroupDrag(
     private val recycler: RecyclerView,
     private val adapter: QueueAdapter,
     private val holder: RecyclerView.ViewHolder,
-    positions: Set<Int>,
+    val positions: Set<Int>,
     private val queue: List<Song>,
     private val index: Int,
     private val added: List<Boolean>,
     private var __gap: Int,
-    private val onShow: (Int, Int, Int) -> Unit,
+    private val onShow: (Set<Int>, Int, Int) -> Unit,
 ) {
     // Queue positions, in the order the rows are in right now
     private val order: MutableList<Int> = queue.indices.toMutableList()
@@ -59,6 +59,11 @@ class QueueGroupDrag(
     fun merge() {
         if (started || __done) return
         started = true
+        if (others.isEmpty()) {
+            __folded = true
+            show()
+            return
+        }
         val rows: List<View> =
             recycler.children
                 .filter {
@@ -137,13 +142,14 @@ class QueueGroupDrag(
     private fun songs(): List<Song> = order.map { queue[it] }
 
     private fun show() {
-        val heldAt: Int = order.indexOf(held)
+        // A lone song shouldn't look picked
+        val marked: Set<Int> = if (others.isEmpty()) setOf() else setOf(order.indexOf(held))
         adapter.preview(
             order.indexOf(index),
-            setOf(heldAt),
+            marked,
             order.map { added.getOrElse(it) { false } },
         )
-        onShow(heldAt, order.size, __gap)
+        onShow(marked, order.size, __gap)
     }
 
     private companion object {

@@ -63,6 +63,9 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
     // Written ones, only held until the library has read the new tag
     private val __written: SharedPreferences =
         context.getSharedPreferences("normalizer_written", Context.MODE_PRIVATE)
+    // Measured by hand, these win over the file's own tags
+    private val __forced: SharedPreferences =
+        context.getSharedPreferences("normalizer_forced", Context.MODE_PRIVATE)
     // Not filesDir, the data folder would copy a whole song out of it
     private val __backup = File(context.noBackupFilesDir, "normalize_backup")
     private val __backupOwner = File(context.noBackupFilesDir, "normalize_backup_uri")
@@ -71,6 +74,9 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
     private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes
 
+    private val _forces = MutableStateFlow(0)
+    val forces: StateFlow<Int> = _forces
+
     init {
         // In case the app died in the middle of writing a file
         CoroutineScope(Dispatchers.IO).launch { synchronized(__fileLock) { restoreBackup() } }
@@ -78,7 +84,9 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
 
     /** Measured, and not written into the file yet. */
     fun isNormalized(song: Song): Boolean =
-        song.replayGainAdjustment.track == null && __gains.contains(keyOf(song))
+        (song.replayGainAdjustment.track == null || isForced(song)) && __gains.contains(keyOf(song))
+
+    fun isForced(song: Song): Boolean = __forced.contains(keyOf(song))
 
     fun needsAnalysis(song: Song): Boolean =
         song.replayGainAdjustment.track == null &&
@@ -88,6 +96,7 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
     /** The track gain to play [song] with, null to go by the file's own tags. */
     fun gainFor(song: Song): Float? {
         val key: String = keyOf(song)
+        if (__forced.contains(key)) return __gains.getFloat(key, 0f)
         if (song.replayGainAdjustment.track != null) {
             if (__written.contains(key)) __written.edit { remove(key) }
             return null
@@ -97,10 +106,20 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
         return null
     }
 
+    fun clearMeasured() {
+        __forced.edit { clear() }
+        __gains.edit { clear() }
+        _changes.update { it + 1 }
+    }
+
     /** False if the file can't be decoded. */
-    suspend fun analyze(song: Song): Boolean {
+    suspend fun analyze(song: Song, force: Boolean = false): Boolean {
         val gain: Float = measure(song) ?: return false
         __gains.edit { putFloat(keyOf(song), gain) }
+        if (force) {
+            __forced.edit { putBoolean(keyOf(song), true) }
+            _forces.update { it + 1 }
+        }
         _changes.update { it + 1 }
         return true
     }
@@ -140,6 +159,7 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
             __backupOwner.delete()
             __backup.delete()
             __written.edit { putFloat(key, gain) }
+            __forced.edit { remove(key) }
             __gains.edit { remove(key) }
         }
         _changes.update { it + 1 }

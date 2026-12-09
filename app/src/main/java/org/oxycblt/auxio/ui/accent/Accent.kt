@@ -18,98 +18,66 @@
  
 package org.oxycblt.auxio.ui.accent
 
-import android.os.Build
 import org.oxycblt.auxio.R
 import timber.log.Timber as L
 
 private val accentNames =
     intArrayOf(
-        R.string.clr_red,
-        R.string.clr_pink,
-        R.string.clr_purple,
-        R.string.clr_deep_purple,
-        R.string.clr_indigo,
-        R.string.clr_blue,
-        R.string.clr_deep_blue,
-        R.string.clr_cyan,
-        R.string.clr_teal,
-        R.string.clr_green,
-        R.string.clr_deep_green,
-        R.string.clr_lime,
-        R.string.clr_yellow,
         R.string.clr_orange,
-        R.string.clr_brown,
-        R.string.clr_grey,
-        R.string.clr_dynamic,
+        R.string.clr_cyan,
+        R.string.clr_blue,
+        R.string.clr_violet,
+        R.string.clr_hot_pink,
+        R.string.clr_cherry_red,
+        R.string.clr_leaf_green,
     )
 
 private val accentThemes =
     intArrayOf(
-        R.style.Theme_Auxio_Red,
-        R.style.Theme_Auxio_Pink,
-        R.style.Theme_Auxio_Purple,
-        R.style.Theme_Auxio_DeepPurple,
-        R.style.Theme_Auxio_Indigo,
-        R.style.Theme_Auxio_Blue,
-        R.style.Theme_Auxio_DeepBlue,
-        R.style.Theme_Auxio_Cyan,
-        R.style.Theme_Auxio_Teal,
-        R.style.Theme_Auxio_Green,
-        R.style.Theme_Auxio_DeepGreen,
-        R.style.Theme_Auxio_Lime,
-        R.style.Theme_Auxio_Yellow,
-        R.style.Theme_Auxio_Orange,
-        R.style.Theme_Auxio_Brown,
-        R.style.Theme_Auxio_Grey,
-        R.style.Theme_Auxio_App, // Dynamic colors are on the base theme
+        R.style.ThemeOverlay_Flamingo_Orange,
+        R.style.ThemeOverlay_Flamingo_Cyan,
+        R.style.ThemeOverlay_Flamingo_Blue,
+        R.style.ThemeOverlay_Flamingo_Violet,
+        0,
+        R.style.ThemeOverlay_Flamingo_CherryRed,
+        R.style.ThemeOverlay_Flamingo_LeafGreen,
     )
 
-private val accentBlackThemes =
+private val accentRetroThemes =
     intArrayOf(
-        R.style.Theme_Auxio_Red_Black,
-        R.style.Theme_Auxio_Pink_Black,
-        R.style.Theme_Auxio_Purple_Black,
-        R.style.Theme_Auxio_DeepPurple_Black,
-        R.style.Theme_Auxio_Indigo_Black,
-        R.style.Theme_Auxio_Blue_Black,
-        R.style.Theme_Auxio_DeepBlue_Black,
-        R.style.Theme_Auxio_Cyan_Black,
-        R.style.Theme_Auxio_Teal_Black,
-        R.style.Theme_Auxio_Green_Black,
-        R.style.Theme_Auxio_DeepGreen_Black,
-        R.style.Theme_Auxio_Lime_Black,
-        R.style.Theme_Auxio_Yellow_Black,
-        R.style.Theme_Auxio_Orange_Black,
-        R.style.Theme_Auxio_Brown_Black,
-        R.style.Theme_Auxio_Grey_Black,
-        R.style.Theme_Auxio_Black, // Dynamic colors are on the base theme
+        R.style.ThemeOverlay_Flamingo_Orange_Retro,
+        R.style.ThemeOverlay_Flamingo_Cyan_Retro,
+        R.style.ThemeOverlay_Flamingo_Blue_Retro,
+        R.style.ThemeOverlay_Flamingo_Violet_Retro,
+        0,
+        R.style.ThemeOverlay_Flamingo_CherryRed_Retro,
+        R.style.ThemeOverlay_Flamingo_LeafGreen_Retro,
+    )
+
+private val accentGlassThemes =
+    intArrayOf(
+        R.style.ThemeOverlay_Flamingo_Orange_Glass,
+        R.style.ThemeOverlay_Flamingo_Cyan_Glass,
+        R.style.ThemeOverlay_Flamingo_Blue_Glass,
+        R.style.ThemeOverlay_Flamingo_Violet_Glass,
+        0,
+        R.style.ThemeOverlay_Flamingo_CherryRed_Glass,
+        R.style.ThemeOverlay_Flamingo_LeafGreen_Glass,
     )
 
 private val accentPrimaryColors =
     intArrayOf(
-        R.color.red_primary,
-        R.color.pink_primary,
-        R.color.purple_primary,
-        R.color.deep_purple_primary,
-        R.color.indigo_primary,
-        R.color.blue_primary,
-        R.color.deep_blue_primary,
-        R.color.cyan_primary,
-        R.color.teal_primary,
-        R.color.green_primary,
-        R.color.deep_green_primary,
-        R.color.lime_primary,
-        R.color.yellow_primary,
-        R.color.orange_primary,
-        R.color.brown_primary,
-        R.color.grey_primary,
-        R.color.dynamic_primary,
+        R.color.accent_orange,
+        R.color.accent_cyan,
+        R.color.accent_blue,
+        R.color.accent_violet,
+        R.color.accent_hot_pink,
+        R.color.accent_cherry_red,
+        R.color.accent_leaf_green,
     )
 
 /**
- * The data object for a colored theme to use in the UI. This can be nominally used to gleam some
- * attributes about a given color scheme, but this is not recommended. Attributes are the better
- * option in nearly all cases.
+ * An accent color the user can lay over a theme.
  *
  * @param index The unique number for this particular accent.
  * @author Alexander Capehart (OxygenCobalt)
@@ -119,15 +87,15 @@ class Accent private constructor(val index: Int) {
     val name: Int
         get() = accentNames[index]
 
-    /** The theme resource for this accent. */
+    /** Theme overlays for each style, 0 when the style already has this color. */
     val theme: Int
         get() = accentThemes[index]
 
-    /**
-     * The black theme resource for this accent. Identical to [theme], but with a black background.
-     */
-    val blackTheme: Int
-        get() = accentBlackThemes[index]
+    val retroTheme: Int
+        get() = accentRetroThemes[index]
+
+    val glassTheme: Int
+        get() = accentGlassThemes[index]
 
     /** The accent's primary color. */
     val primary: Int
@@ -153,23 +121,10 @@ class Accent private constructor(val index: Int) {
             return Accent(index)
         }
 
-        /** The default accent. */
-        val DEFAULT =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Use dynamic coloring on devices that support it.
-                accentThemes.lastIndex
-            } else {
-                // Use blue everywhere else.
-                5
-            }
+        /** Hot pink. */
+        const val DEFAULT = 4
 
         /** The amount of valid accents. */
-        val MAX =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                accentThemes.size
-            } else {
-                // Disable the option for a dynamic accent on unsupported devices.
-                accentThemes.size - 1
-            }
+        val MAX = accentNames.size
     }
 }

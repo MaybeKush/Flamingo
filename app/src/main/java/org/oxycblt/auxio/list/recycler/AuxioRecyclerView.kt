@@ -30,6 +30,8 @@ import androidx.recyclerview.widget.SimpleItemAnimator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.coil.ScrollGate
+import org.oxycblt.auxio.ui.retro.PixelItemAnimator
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
 /**
@@ -56,6 +58,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // Keep more rows bound-but-detached so scrolling back and forth skips rebinding them
         setItemViewCacheSize(ITEM_CACHE_SIZE)
         // Change animations cross-fade the whole row on every rebind, which only costs frames
+        if (context.isRetro) itemAnimator = PixelItemAnimator()
         (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
     }
 
@@ -77,6 +80,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         if (abs(dy).toFloat() / elapsed > FAST_DP_PER_MS * resources.displayMetrics.density)
             ScrollGate.hurry()
         // MainFragment listens here to hide the nav bar and player while scrolling down
+        // Only the finger brings them back, not the app moving a list itself
+        if (dy < 0 && scrollState == SCROLL_STATE_IDLE) return
         (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(dy)
     }
 

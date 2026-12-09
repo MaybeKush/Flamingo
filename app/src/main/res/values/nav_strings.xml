@@ -55,6 +55,7 @@
     <string name="lbl_next_short">Next</string>
     <string name="lbl_rate_short">Rate</string>
     <string name="lbl_queue_short">Queue</string>
+    <string name="lbl_queue_pick">Add to a chosen queue</string>
     <string name="lbl_playlist_short">Playlist</string>
     <string name="lng_queue_added_to">Added to %1$s</string>
     <string name="lbl_album_art">Album art</string>
@@ -162,6 +163,8 @@
     <string name="lng_scrobble_token">Copy your token from listenbrainz.org/settings</string>
     <string name="lng_scrobble_password_kept">Your password is only used to log in, it isn\'t saved</string>
     <string name="lng_scrobble_token_kept">The token is only kept on this phone</string>
+    <string name="lng_scrobble_browser">Log in on Last.fm and allow access, then come back here</string>
+    <string name="lng_scrobble_not_allowed">Not allowed yet. Press Log in to try again</string>
     <string name="lng_scrobble_working">Logging in…</string>
     <string name="set_fades">Fades</string>
     <string name="set_fade_play">Fade on play</string>
@@ -248,7 +251,6 @@
     <string name="lbl_sel_art">Cover</string>
     <string name="lbl_sel_tags">Tags</string>
     <string name="lbl_sel_rate">Rate</string>
-    <string name="lbl_sel_share">Share</string>
     <string name="lbl_sel_more">More</string>
     <string name="lbl_sel_mix">Mix</string>
     <string name="layout_artist_page">Artist page</string>
@@ -292,6 +294,16 @@
     <string name="fmt_home_folder">Folder: %1$s</string>
     <string name="set_full_cover">Edge to edge cover</string>
     <string name="set_full_cover_desc">Cover fills the top of the player. Off shows it framed with rounded corners</string>
+    <string name="set_pixel_covers">Pixelated covers</string>
+    <string name="set_pixel_covers_desc">Draws every cover on a grid this many pixels across. Smaller is chunkier</string>
+    <string name="fmt_pixel_covers">%1$d × %1$d</string>
+    <string name="set_sfx_speaker">UI sounds on phone speaker</string>
+    <string name="set_sfx_speaker_desc">Plays them from the phone\'s own speaker, even when music goes to headphones or Bluetooth</string>
+    <string name="set_sfx_strength">UI sound strength</string>
+    <string name="set_acrylic_follow">Follow the playing song</string>
+    <string name="set_acrylic_follow_desc">The whole app takes the playing song\'s colors, not just the player</string>
+    <string name="set_sfx_strength_desc">How loud the UI sounds are. 0 mutes them</string>
+    <string name="fmt_sfx_strength">%1$.1fx</string>
     <string name="set_normalize">Normalize</string>
     <string name="set_normalize_desc">Make all songs play at the same loudness</string>
     <string name="lbl_normalize_all">Normalize all songs</string>
@@ -310,6 +322,16 @@
     <string name="fmt_normalize_skipped">%d skipped, playing now or not writable</string>
     <string name="fmt_normalize_warning">This edits your song files (%d of them). There\'s no undo here. MP3 tags get re-saved as ID3v2.4. The song playing now and the next one are skipped.</string>
     <string name="lng_normalize_off">ReplayGain is off in Audio settings, turn it on to hear this</string>
+    <string name="lbl_normalize_multiplier">Volume multiplier</string>
+    <string name="lng_normalize_multiplier">How loud normalized songs play, from 0.25 to 4. 1 is the ReplayGain standard level. High values can distort quiet songs.</string>
+    <string name="lbl_normalize_reset">Reset measured volumes</string>
+    <string name="lng_normalize_reset">Forgets every volume this app measured, so they can be measured again. Volumes already written to song files stay.</string>
+    <string name="lbl_normalize_reset_start">Reset</string>
+    <string name="fmt_normalize_reset_warning">Forget the measured volume of %d songs? They play unadjusted until measured again.</string>
     <string name="lbl_normalized">Normalized</string>
     <string name="lng_normalized">This song has been normalized. Go to settings to make this permanent.</string>
+    <string name="lbl_force_normalize">Force normalize</string>
+    <string name="lbl_force_waveform">Force regenerate waveform</string>
+    <string name="lng_normalizing">Normalizing…</string>
+    <string name="lng_normalize_unreadable">Couldn\'t read this song</string>
 </resources>

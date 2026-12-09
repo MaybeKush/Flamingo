@@ -19,6 +19,9 @@
 package org.oxycblt.auxio.playback
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -32,7 +35,14 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.edgeToEdgeCover
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.addSheetSfx
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getAttrColorCompat
+import org.oxycblt.auxio.util.getColorCompat
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -53,6 +63,16 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
         sheetBackgroundDrawable =
             MaterialShapeDrawable.createWithElevationOverlay(context).apply {
                 fillColor = context.getAttrColorCompat(MR.attr.colorSurfaceContainerLow)
+                if (context.isRetro) {
+                    strokeColor = context.getColorCompat(R.color.retro_outline)
+                    strokeWidth = 3 * context.resources.displayMetrics.density
+                }
+                // Only the rim, the pane under this does the filling
+                if (context.isGlass) {
+                    fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
+                    strokeColor = ColorStateList.valueOf(GlassTint.RIM)
+                    strokeWidth = context.resources.displayMetrics.density
+                }
                 shapeAppearanceModel =
                     if (uiSettings.roundMode) {
                         ShapeAppearanceModel.builder(
@@ -69,6 +89,7 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
 
     init {
         isHideable = true
+        addSheetSfx(Sfx.PLAYER_SHOW, Sfx.PLAYER_HIDE)
     }
 
     override fun getIdealBarHeight(context: Context) =
@@ -87,11 +108,22 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
             arrayOf(
                 // Add another colored background so that there is always an obscuring
                 // element even as the actual "background" element is faded out.
-                MaterialShapeDrawable(sheetBackgroundDrawable.shapeAppearanceModel).apply {
-                    fillColor = sheetBackgroundDrawable.fillColor
-                },
+                if (context.isGlass) glassPane()
+                else
+                    MaterialShapeDrawable(sheetBackgroundDrawable.shapeAppearanceModel).apply {
+                        fillColor = sheetBackgroundDrawable.fillColor
+                    },
                 sheetBackgroundDrawable,
             ),
+        )
+
+    private fun glassPane() =
+        GlassDrawable(
+            GlassTint.PANE,
+            corner =
+                sheetBackgroundDrawable.shapeAppearanceModel.topLeftCornerSize.getCornerSize(
+                    RectF(),
+                ),
         )
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {

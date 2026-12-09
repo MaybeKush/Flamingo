@@ -18,26 +18,37 @@
  
 package org.oxycblt.auxio.detail
 
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
+import java.io.File
+import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
@@ -58,8 +69,26 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.Ghost
 import org.oxycblt.auxio.ui.HeroSource
 import org.oxycblt.auxio.ui.LayoutArea
+import org.oxycblt.auxio.ui.acrylic.AcrylicColors
+import org.oxycblt.auxio.ui.acrylic.AcrylicDrawable
+import org.oxycblt.auxio.ui.acrylic.AcrylicHeader
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.acrylicPage
+import org.oxycblt.auxio.ui.acrylic.applyAcrylic
+import org.oxycblt.auxio.ui.acrylic.boundsIn
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
+import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.acrylic.tintButtonsOver
+import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.ui.coverGhost
 import org.oxycblt.auxio.ui.fly
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.liveGlass
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.spotOf
 import org.oxycblt.auxio.ui.textGhost
 import org.oxycblt.auxio.util.collectImmediately
@@ -93,10 +122,13 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         lastWasScrolled = savedInstanceState?.getBoolean(KEY_SCROLLED) ?: false
         // Detail transitions are always on the X axis. Shared element transitions are more
         // semantically correct, but are also too buggy to be sensible.
-        enterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        returnTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
-        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
+        enterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        returnTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true).pixelSteps(requireContext())
+        reenterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.Z, false).pixelSteps(requireContext())
     }
 
     override fun onCreateBinding(inflater: LayoutInflater) = FragmentDetailBinding.inflate(inflater)
@@ -147,6 +179,16 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
     override fun getSelectionToolbar(binding: FragmentDetailBinding) =
         binding.detailSelectionToolbar
+
+    @Inject lateinit var acrylicColors: AcrylicColors
+    private var __backdrop: AcrylicHeader? = null
+    private var __glass: GlassDrawable? = null
+    private var __retro = false
+    private var __glassFades: List<Pair<View, GlassDrawable>> = listOf()
+    private var __paletteJob: Job? = null
+    private var __palette: AcrylicPalette? = null
+    private var __listScroll = 0
+    private var __barScroll = 0
 
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
@@ -230,7 +272,210 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
         spacingTop = (8 * resources.displayMetrics.density).toInt()
 
+        if (requireContext().isAcrylic) setupAcrylic(binding)
+        if (requireContext().isGlass) setupGlass(binding)
+        __retro = requireContext().isRetro
+        if (__retro) {
+            // Cover ends on a hard ledge, nothing fades into the list
+            binding.detailScrim?.background = null
+            binding.detailBackdrop?.foreground = null
+            binding.detailHeader?.foreground =
+                ContextCompat.getDrawable(requireContext(), R.drawable.px_cover_ledge)
+        }
         setupHero(binding)
+    }
+
+    private fun setupAcrylic(binding: FragmentDetailBinding) {
+        val backdrop = AcrylicHeader()
+        (binding.root as ViewGroup).getChildAt(0).background = backdrop
+        __backdrop = backdrop
+        __listScroll = 0
+        __barScroll = 0
+        binding.detailAppbar?.applyAcrylic()
+        binding.root.onPlacesChanged({ placedViews(binding) }) {
+            __palette?.let { tintByPlace(binding, it) }
+        }
+        binding.detailCollapsingToolbar?.contentScrim = null
+        binding.detailCollapsingToolbar?.statusBarScrim = null
+        binding.detailRecycler.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    // The computed offset jumps around with mixed row heights, so count it
+                    __listScroll =
+                        if (recyclerView.canScrollVertically(-1)) __listScroll + dy else 0
+                    shiftBackdrop()
+                }
+            },
+        )
+    }
+
+    private fun setupGlass(binding: FragmentDetailBinding) {
+        val page = GlassDrawable(GlassTint.PAGE)
+        (binding.root as ViewGroup).getChildAt(0).background = page
+        __glass = page
+        binding.detailAppbar?.applyAcrylic()
+        binding.root.onPlacesChanged({ placedViews(binding) }) {
+            __palette?.let { tintByPlace(binding, it) }
+        }
+        binding.detailCollapsingToolbar?.contentScrim = null
+        binding.detailCollapsingToolbar?.statusBarScrim = null
+        // The art melts into the page, so these have to line up with it
+        val scrim = GlassDrawable(GlassTint.PAGE, fade = true)
+        val backdrop = GlassDrawable(GlassTint.PAGE, fade = true)
+        binding.detailScrim?.background = scrim
+        binding.detailBackdrop?.foreground = backdrop
+        __glassFades =
+            listOfNotNull(
+                binding.detailScrim?.let { it to scrim },
+                binding.detailBackdrop?.let { it to backdrop },
+            )
+        for (row in listOfNotNull(binding.detailActionsStart, binding.detailActionsEnd)) {
+            row.liveGlass(
+                binding.detailBackdrop,
+                binding.detailCover,
+                binding.detailScrim,
+                targets = row.children.toList(),
+            )
+        }
+        for ((view, _) in __glassFades) {
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeGlassFades() }
+        }
+    }
+
+    private fun placeGlassFades() {
+        if (__glassFades.isEmpty()) return
+        val page: View = (binding?.root as? ViewGroup)?.getChildAt(0) ?: return
+        val origin = IntArray(2)
+        val at = IntArray(2)
+        page.getLocationInWindow(origin)
+        for ((view, fade) in __glassFades) {
+            view.getLocationInWindow(at)
+            fade.place(at[1] - origin[1], page.height)
+        }
+    }
+
+    private fun shiftBackdrop() {
+        __backdrop?.setShift((__barScroll + __listScroll).toFloat())
+        placeGlassFades()
+    }
+
+    protected open fun pickedArt(): File? = null
+
+    /** Colors the top of the page and its buttons after the art of [songs]. */
+    protected fun showAcrylicColors(songs: Collection<Song>) {
+        __glass?.let {
+            showGlassArt(it, pickedArt() ?: acrylicColors.artOf(songs))
+            return
+        }
+        if (__backdrop == null) return
+        val art: Any? = pickedArt() ?: acrylicColors.artOf(songs)
+        __paletteJob?.cancel()
+        __paletteJob =
+            viewLifecycleOwner.lifecycleScope.launch { applyPalette(acrylicColors.of(art)) }
+    }
+
+    private fun showGlassArt(page: GlassDrawable, art: Any?) {
+        __paletteJob?.cancel()
+        __paletteJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                val wall: Bitmap? = acrylicColors.wallOf(art)
+                page.art = wall
+                for ((_, fade) in __glassFades) fade.art = wall
+            }
+    }
+
+    private fun applyPalette(palette: AcrylicPalette) {
+        val binding = binding ?: return
+        val backdrop: AcrylicHeader = __backdrop ?: return
+        val fade =
+            intArrayOf(0, 0x4D, 0xFF).also {
+                for (i in it.indices) it[i] = ColorUtils.setAlphaComponent(palette.edge, it[i])
+            }
+        // The art has to fade into the same color the page has under it
+        binding.detailBackdrop?.foreground =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fade)
+        binding.detailScrim?.background =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fade)
+        val seam: Int =
+            if (binding.detailHeader == null) 0
+            else headerArt(binding).layoutParams.height.coerceAtLeast(0)
+        backdrop.setHeader(palette, seam.toFloat())
+        __palette = palette
+        tintByPlace(binding, palette)
+    }
+
+    // Each pill and button takes the color that stands out against what's behind it
+    private fun tintByPlace(binding: FragmentDetailBinding, palette: AcrylicPalette) {
+        val root: View = (binding.root as ViewGroup).getChildAt(0)
+        val behind = { x: Float, y: Float -> colorBehind(binding, palette, root, x, y) }
+        for (pill in
+            listOfNotNull(
+                binding.detailType,
+                binding.detailName,
+                binding.detailSubhead,
+                binding.detailInfo,
+            )) {
+            pill.tintPill(pill.swatchOver(root, palette, behind))
+        }
+        binding.detailActionsStart?.tintButtonsOver(root, palette, behind)
+        binding.detailActionsEnd?.tintButtonsOver(root, palette, behind)
+    }
+
+    private fun placedViews(binding: FragmentDetailBinding): List<View> {
+        val rows: List<ViewGroup> =
+            listOfNotNull(binding.detailActionsStart, binding.detailActionsEnd)
+        return rows +
+            rows.flatMap { it.children.toList() } +
+            listOfNotNull(
+                headerArt(binding),
+                binding.detailScrim,
+                binding.detailType,
+                binding.detailName,
+                binding.detailSubhead,
+                binding.detailInfo,
+            )
+    }
+
+    // The art (and the fades over it) where there is art, the page everywhere else
+    private fun colorBehind(
+        binding: FragmentDetailBinding,
+        palette: AcrylicPalette,
+        root: View,
+        x: Float,
+        y: Float,
+    ): Int {
+        // The app's blobs, with this page's header colors over them
+        var color: Int = palette.edge
+        root.acrylicPage()?.let { (page: View, blobs: AcrylicDrawable) ->
+            val offset: RectF = root.boundsIn(page)
+            color = blobs.colorAt(x + offset.left, y + offset.top)
+        }
+        __backdrop?.let { color = it.colorOver(color, x, y) }
+        val art: RectF = headerArt(binding).boundsIn(root)
+        if (art.contains(x, y) && !art.isEmpty) {
+            // Cropped to fill, so a square cover runs past the short side
+            val side: Float = maxOf(art.width(), art.height())
+            color =
+                palette.coverAt(
+                    (x - art.left + (side - art.width()) / 2f) / side,
+                    (y - art.top + (side - art.height()) / 2f) / side,
+                )
+            if (binding.detailBackdrop?.foreground != null)
+                color = fadeOver(color, palette, (y - art.top) / art.height())
+        }
+        val scrim: View? = binding.detailScrim?.takeIf { it.background != null }
+        if (scrim != null) {
+            val wash: RectF = scrim.boundsIn(root)
+            if (wash.contains(x, y) && !wash.isEmpty)
+                color = fadeOver(color, palette, (y - wash.top) / wash.height())
+        }
+        return color
+    }
+
+    // Same 0, 0x4D, 0xFF fade applyPalette puts over the art
+    private fun fadeOver(color: Int, palette: AcrylicPalette, at: Float): Int {
+        val alpha: Float = if (at < 0.5f) at / 0.5f * 0x4D else 0x4D + (at - 0.5f) / 0.5f * 0xB2
+        return ColorUtils.blendARGB(color, palette.edge, alpha.coerceIn(0f, 255f) / 255f)
     }
 
     private fun setupHero(binding: FragmentDetailBinding) {
@@ -323,6 +568,11 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         super.onDestroyBinding(binding)
         __backListener?.let { findNavController().removeOnDestinationChangedListener(it) }
         __backListener = null
+        __paletteJob?.cancel()
+        __backdrop = null
+        __glass = null
+        __glassFades = listOf()
+        binding.detailRecycler.clearOnScrollListeners()
         binding.detailAppbar?.removeOnOffsetChangedListener(this)
         binding.detailNormalToolbar.setOnMenuItemClickListener(null)
         binding.detailRecycler.adapter = null
@@ -347,16 +597,18 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         if (detailHeader != null) {
             detailHeader.scaleX = 1 - 0.2f * outRatio / (5f / 3f)
             detailHeader.scaleY = 1 - 0.2f * outRatio / (5f / 3f)
-            detailHeader.alpha = 1 - outRatio
+            detailHeader.alpha = if (!__retro) 1 - outRatio else if (outRatio < 0.5f) 1f else 0f
         }
 
         // Art behind the header leaves with it
         binding.detailBackdrop?.let {
             it.translationY = verticalOffset.toFloat()
-            it.alpha = 1 - ratio
+            it.alpha = if (!__retro) 1 - ratio else if (ratio < 0.5f) 1f else 0f
         }
 
         __scrollRatio = ratio
+        __barScroll = -verticalOffset
+        shiftBackdrop()
         val inRatio = max(ratio - 0.5f, 0f) * 2
         animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
         animateToolbarActionButton(

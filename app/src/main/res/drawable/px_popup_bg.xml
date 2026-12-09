@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pixel panel for menus: outline, lit top and left, shaded bottom and right -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/retro_outline" />
+            <padding
+                android:bottom="5dp"
+                android:left="4dp"
+                android:right="4dp"
+                android:top="4dp" />
+        </shape>
+    </item>
+    <item
+        android:bottom="2dp"
+        android:left="2dp"
+        android:right="2dp"
+        android:top="2dp">
+        <color android:color="#3C3C42" />
+    </item>
+    <item
+        android:bottom="5dp"
+        android:left="2dp"
+        android:right="4dp"
+        android:top="2dp">
+        <color android:color="#7A7982" />
+    </item>
+    <item
+        android:bottom="5dp"
+        android:left="4dp"
+        android:right="4dp"
+        android:top="4dp">
+        <color android:color="@color/retro_panel" />
+    </item>
+</layer-list>

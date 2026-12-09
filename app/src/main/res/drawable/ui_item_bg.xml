@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="?attr/colorSurface" />
-    <item android:drawable="@drawable/sel_selection_bg" />
-    <item android:drawable="@drawable/ui_item_ripple" />
+    <item android:drawable="?attr/flamingoRowBackground" />
+    <item android:drawable="@drawable/sel_playing_row" />
+    <item android:drawable="?attr/flamingoSelectionBg" />
+    <item android:drawable="?attr/flamingoItemPress" />
 </layer-list>

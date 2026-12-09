@@ -31,6 +31,8 @@ import android.widget.TextView
 import androidx.core.animation.doOnEnd
 import coil3.transition.CrossfadeDrawable
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.CoverView
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.musikr.Music
 
 /** Where a cover, or the start of a line of text, sits inside some root view. */
@@ -98,6 +100,8 @@ fun coverGhost(source: View): ImageView? {
     return ImageView(source.context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageDrawable(copy)
+        // Retro's outline goes along
+        foreground = (source as? CoverView)?.frameCopy()
     }
 }
 
@@ -108,6 +112,8 @@ fun textGhost(source: TextView): TextView =
         setTextColor(source.currentTextColor)
         includeFontPadding = source.includeFontPadding
         letterSpacing = source.letterSpacing
+        // Retro's pixel drop shadow
+        setShadowLayer(source.shadowRadius, source.shadowDx, source.shadowDy, source.shadowColor)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
@@ -147,6 +153,7 @@ fun ViewGroup.fly(ghosts: List<Ghost>, hidden: List<View>) {
     val animator: ValueAnimator = ValueAnimator.ofFloat(0f, 1f)
     animator.duration = MORPH_MS
     animator.interpolator = morphInterpolator()
+    animator.pixelSteps(context)
     animator.addUpdateListener { running ->
         ghosts.forEach { it.place(running.animatedValue as Float) }
     }

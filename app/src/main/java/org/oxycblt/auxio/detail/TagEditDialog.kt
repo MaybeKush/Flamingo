@@ -31,7 +31,6 @@ import androidx.core.os.bundleOf
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +39,7 @@ import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.Song
@@ -112,7 +112,7 @@ class TagEditDialog : DialogFragment() {
             }
         }
         val scroll = ScrollView(context).apply { addView(form) }
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setTitle(R.string.lbl_edit_tags)
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)

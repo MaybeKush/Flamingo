@@ -39,6 +39,8 @@ import org.oxycblt.auxio.search.songsMatching
 import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.StatsRepository
 import org.oxycblt.auxio.stats.statsKey
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.Album
@@ -194,6 +196,9 @@ constructor(
 
     private fun show(target: HomePlace) {
         if (target == _place.value) return
+        val back: Boolean =
+            target.category == null || (target.folder == null && _place.value.folder != null)
+        RetroSfx.play(if (back) Sfx.TRANSITION_BACK else Sfx.TRANSITION)
         listQuery.value = null
         val sort: Sort? = target.category?.sort()
         if (sort != __songSortOverride || target.folder != __folder) {

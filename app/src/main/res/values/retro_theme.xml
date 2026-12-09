@@ -1,0 +1,427 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="retro_page">#4A4A50</color>
+    <color name="retro_panel">#5A5A61</color>
+    <color name="retro_button">#76757D</color>
+    <color name="retro_highlight">#A2A1AA</color>
+    <color name="retro_outline">#1B1B1F</color>
+    <color name="retro_pink">#FB3F8C</color>
+    <color name="retro_pink_light">#FF8DBD</color>
+    <color name="retro_pink_dark">#B82762</color>
+    <color name="retro_white">#F7F6F8</color>
+
+    <!-- Grey, white and pink with bold dark outlines, same layout as the others -->
+    <style name="Theme.Flamingo.Retro">
+        <item name="colorPrimary">@color/retro_pink</item>
+        <item name="colorOnPrimary">@color/retro_white</item>
+        <item name="colorPrimaryContainer">@color/retro_pink_dark</item>
+        <item name="colorOnPrimaryContainer">@color/retro_white</item>
+        <item name="colorSecondary">@color/retro_white</item>
+        <item name="colorOnSecondary">@color/retro_outline</item>
+        <item name="colorSecondaryContainer">@color/retro_button</item>
+        <item name="colorOnSecondaryContainer">@color/retro_white</item>
+        <item name="colorTertiary">#FF7BA8</item>
+        <item name="colorOnTertiary">@color/retro_outline</item>
+        <item name="colorTertiaryContainer">#6A2644</item>
+        <item name="colorOnTertiaryContainer">@color/retro_white</item>
+        <item name="android:colorBackground">@color/retro_page</item>
+        <item name="colorOnBackground">@color/retro_white</item>
+        <item name="colorSurface">@color/retro_page</item>
+        <item name="colorOnSurface">@color/retro_white</item>
+        <item name="colorSurfaceVariant">@color/retro_button</item>
+        <item name="colorOnSurfaceVariant">#D2D1D7</item>
+        <item name="colorOutline">#A09FA7</item>
+        <item name="colorOutlineVariant">@color/retro_outline</item>
+        <item name="colorSurfaceInverse">@color/retro_white</item>
+        <item name="colorOnSurfaceInverse">@color/retro_outline</item>
+        <item name="colorPrimaryInverse">@color/retro_pink</item>
+        <item name="colorSurfaceDim">#404046</item>
+        <item name="colorSurfaceBright">@color/retro_highlight</item>
+        <item name="colorSurfaceContainerLowest">#404046</item>
+        <item name="colorSurfaceContainerLow">#515157</item>
+        <item name="colorSurfaceContainer">@color/retro_panel</item>
+        <item name="colorSurfaceContainerHigh">#626168</item>
+        <item name="colorSurfaceContainerHighest">#6B6A72</item>
+        <item name="flamingoRetro">true</item>
+        <item name="flamingoCornerFamily">1</item>
+        <item name="flamingoCornerSize">4dp</item>
+        <item name="flamingoSheetCornerSize">8dp</item>
+        <item name="flamingoOutline">@color/retro_outline</item>
+        <item name="flamingoOutlineWidth">2dp</item>
+        <item name="flamingoButton">@color/retro_button</item>
+        <item name="flamingoButtonDim">#E6626168</item>
+        <item name="flamingoPill">#F2404046</item>
+        <item name="flamingoPillRadius">3dp</item>
+        <item name="flamingoToolRadius">3dp</item>
+        <item name="flamingoSelectPanel">@color/retro_panel</item>
+        <item name="flamingoGradientStart">@color/retro_page</item>
+        <item name="flamingoGradientCenter">@color/retro_page</item>
+        <item name="flamingoGradientEnd">@color/retro_page</item>
+        <item name="flamingoFadeStart">#004A4A50</item>
+        <item name="flamingoFadeCenter">#4D4A4A50</item>
+        <item name="flamingoFadeEnd">#FF4A4A50</item>
+        <item name="flamingoScrim">#E64A4A50</item>
+        <item name="flamingoScrimEnd">#004A4A50</item>
+        <item name="flamingoPlayingText">@color/retro_white</item>
+        <item name="flamingoPlayingRow">@color/retro_pink</item>
+        <item name="flamingoPlayingSubText">#FFE3ED</item>
+        <item name="flamingoAccentLight">@color/retro_pink_light</item>
+        <item name="flamingoAccentDark">@color/retro_pink_dark</item>
+        <item name="flamingoItemPress">@drawable/px_item_press</item>
+        <item name="flamingoHeaderBackground">@drawable/px_header_bg</item>
+        <item name="flamingoSelectionBg">@drawable/px_selection_bg</item>
+        <!-- Presses are on or off, no ripples growing -->
+        <item name="android:selectableItemBackground">@drawable/px_item_press</item>
+        <item name="selectableItemBackground">@drawable/px_item_press</item>
+        <item name="android:selectableItemBackgroundBorderless">@drawable/px_item_press</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/px_item_press</item>
+        <item name="android:colorControlHighlight">@android:color/transparent</item>
+        <item name="colorControlHighlight">@android:color/transparent</item>
+        <!-- Menus and drop downs on a pixel panel, no soft shadow, no fade in -->
+        <item name="popupMenuBackground">@drawable/px_popup_bg</item>
+        <item name="popupMenuStyle">@style/Widget.Flamingo.Retro.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/Widget.Flamingo.Retro.PopupMenu</item>
+        <item name="listPopupWindowStyle">@style/Widget.Flamingo.Retro.ListPopup</item>
+        <item name="android:listPopupWindowStyle">@style/Widget.Flamingo.Retro.ListPopup</item>
+        <item name="android:textAppearance">@style/TextAppearance.Retro.Base</item>
+        <item name="android:textAppearanceSmall">@style/TextAppearance.Retro.Small</item>
+        <item name="android:textAppearanceMedium">@style/TextAppearance.Retro.Medium</item>
+        <item name="android:textAppearanceLarge">@style/TextAppearance.Retro.Large</item>
+        <item name="android:textAppearanceListItem">@style/TextAppearance.Retro.ListItem</item>
+        <item name="android:textAppearanceListItemSmall">@style/TextAppearance.Retro.ListItem</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Retro.ListItemSecondary</item>
+        <item name="viewInflaterClass">org.oxycblt.auxio.ui.retro.RetroViewInflater</item>
+        <!-- Android's own click would double up with ours -->
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.Retro.ExtraSmall</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Retro.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Retro.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Retro.Large</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.Retro.ExtraLarge</item>
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.Retro.DisplayLarge</item>
+        <item name="textAppearanceDisplayLargeEmphasized">@style/TextAppearance.Retro.DisplayLarge.Emphasized</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Retro.DisplayMedium</item>
+        <item name="textAppearanceDisplayMediumEmphasized">@style/TextAppearance.Retro.DisplayMedium.Emphasized</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.Retro.DisplaySmall</item>
+        <item name="textAppearanceDisplaySmallEmphasized">@style/TextAppearance.Retro.DisplaySmall.Emphasized</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Retro.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineLargeEmphasized">@style/TextAppearance.Retro.HeadlineLarge.Emphasized</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Retro.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineMediumEmphasized">@style/TextAppearance.Retro.HeadlineMedium.Emphasized</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Retro.HeadlineSmall</item>
+        <item name="textAppearanceHeadlineSmallEmphasized">@style/TextAppearance.Retro.HeadlineSmall.Emphasized</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Retro.TitleLarge</item>
+        <item name="textAppearanceTitleLargeEmphasized">@style/TextAppearance.Retro.TitleLarge.Emphasized</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Retro.TitleMedium</item>
+        <item name="textAppearanceTitleMediumEmphasized">@style/TextAppearance.Retro.TitleMedium.Emphasized</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Retro.TitleSmall</item>
+        <item name="textAppearanceTitleSmallEmphasized">@style/TextAppearance.Retro.TitleSmall.Emphasized</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Retro.LabelLarge</item>
+        <item name="textAppearanceLabelLargeEmphasized">@style/TextAppearance.Retro.LabelLarge.Emphasized</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Retro.LabelMedium</item>
+        <item name="textAppearanceLabelMediumEmphasized">@style/TextAppearance.Retro.LabelMedium.Emphasized</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Retro.LabelSmall</item>
+        <item name="textAppearanceLabelSmallEmphasized">@style/TextAppearance.Retro.LabelSmall.Emphasized</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Retro.BodyLarge</item>
+        <item name="textAppearanceBodyLargeEmphasized">@style/TextAppearance.Retro.BodyLarge.Emphasized</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Retro.BodyMedium</item>
+        <item name="textAppearanceBodyMediumEmphasized">@style/TextAppearance.Retro.BodyMedium.Emphasized</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Retro.BodySmall</item>
+        <item name="textAppearanceBodySmallEmphasized">@style/TextAppearance.Retro.BodySmall.Emphasized</item>
+    </style>
+
+    <style name="Widget.Flamingo.Retro.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/px_popup_bg</item>
+        <item name="android:popupElevation">0dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.Flamingo.Retro.Instant</item>
+        <item name="android:popupEnterTransition">@null</item>
+        <item name="android:popupExitTransition">@null</item>
+    </style>
+
+    <style name="Widget.Flamingo.Retro.ListPopup" parent="Widget.Material3.PopupMenu.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/px_popup_bg</item>
+        <item name="android:popupElevation">0dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.Flamingo.Retro.Instant</item>
+        <item name="android:popupEnterTransition">@null</item>
+        <item name="android:popupExitTransition">@null</item>
+    </style>
+
+    <style name="Animation.Flamingo.Retro.Instant" parent="">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
+
+    <style name="ShapeAppearance.Retro.ExtraSmall" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">2dp</item>
+    </style>
+    <style name="ShapeAppearance.Retro.Small" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">3dp</item>
+    </style>
+    <style name="ShapeAppearance.Retro.Medium" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+    <style name="ShapeAppearance.Retro.Large" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+    <style name="ShapeAppearance.Retro.ExtraLarge" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+
+    <style name="TextAppearance.Retro.DisplayLarge" parent="TextAppearance.Auxio.DisplayLarge">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.DisplayLarge.Emphasized" parent="TextAppearance.Auxio.DisplayLarge.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.DisplayMedium" parent="TextAppearance.Auxio.DisplayMedium">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.DisplayMedium.Emphasized" parent="TextAppearance.Auxio.DisplayMedium.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.DisplaySmall" parent="TextAppearance.Auxio.DisplaySmall">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.DisplaySmall.Emphasized" parent="TextAppearance.Auxio.DisplaySmall.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineLarge" parent="TextAppearance.Auxio.HeadlineLarge">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineLarge.Emphasized" parent="TextAppearance.Auxio.HeadlineLarge.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineMedium" parent="TextAppearance.Auxio.HeadlineMedium">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineMedium.Emphasized" parent="TextAppearance.Auxio.HeadlineMedium.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineSmall" parent="TextAppearance.Auxio.HeadlineSmall">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.HeadlineSmall.Emphasized" parent="TextAppearance.Auxio.HeadlineSmall.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleLarge" parent="TextAppearance.Auxio.TitleLarge">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleLarge.Emphasized" parent="TextAppearance.Auxio.TitleLarge.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleMedium" parent="TextAppearance.Auxio.TitleMedium">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleMedium.Emphasized" parent="TextAppearance.Auxio.TitleMedium.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleSmall" parent="TextAppearance.Auxio.TitleSmall">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.TitleSmall.Emphasized" parent="TextAppearance.Auxio.TitleSmall.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelLarge" parent="TextAppearance.Auxio.LabelLarge">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelLarge.Emphasized" parent="TextAppearance.Auxio.LabelLarge.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+            <item name="android:shadowColor">#B3141417</item>
+        <item name="android:shadowDx">2</item>
+        <item name="android:shadowDy">3</item>
+        <item name="android:shadowRadius">0.01</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelMedium" parent="TextAppearance.Auxio.LabelMedium">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelMedium.Emphasized" parent="TextAppearance.Auxio.LabelMedium.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelSmall" parent="TextAppearance.Auxio.LabelSmall">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.LabelSmall.Emphasized" parent="TextAppearance.Auxio.LabelSmall.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodyLarge" parent="TextAppearance.Auxio.BodyLarge">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodyLarge.Emphasized" parent="TextAppearance.Auxio.BodyLarge.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodyMedium" parent="TextAppearance.Auxio.BodyMedium">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodyMedium.Emphasized" parent="TextAppearance.Auxio.BodyMedium.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodySmall" parent="TextAppearance.Auxio.BodySmall">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.Retro.BodySmall.Emphasized" parent="TextAppearance.Auxio.BodySmall.Emphasized">
+        <item name="fontFamily">@font/pixel</item>
+        <item name="android:fontFamily">@font/pixel</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <!-- Text that doesn't go through the Material styles still gets the pixel font -->
+    <style name="TextAppearance.Retro.Base" parent="android:TextAppearance.Material">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+    <style name="TextAppearance.Retro.Small" parent="android:TextAppearance.Material.Small">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+    <style name="TextAppearance.Retro.Medium" parent="android:TextAppearance.Material.Medium">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+    <style name="TextAppearance.Retro.Large" parent="android:TextAppearance.Material.Large">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+    <style name="TextAppearance.Retro.ListItem" parent="android:TextAppearance.Material.Subhead">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+    <style name="TextAppearance.Retro.ListItemSecondary" parent="android:TextAppearance.Material.Body1">
+        <item name="android:fontFamily">@font/pixel</item>
+    </style>
+</resources>

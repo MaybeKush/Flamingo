@@ -37,6 +37,10 @@ import org.oxycblt.auxio.settings.ui.IntListPreferenceDialog
 import org.oxycblt.auxio.settings.ui.PreferenceHeaderItemDecoration
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.ui.AuxioToolbar
+import org.oxycblt.auxio.ui.acrylic.applyAcrylic
+import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import timber.log.Timber as L
 
@@ -63,17 +67,29 @@ abstract class BasePreferenceFragment(@XmlRes private val screen: Int) :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enterTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
-        returnTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
-        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
+        enterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.X, true).pixelSteps(requireContext())
+        returnTransition =
+            MaterialSharedAxis(MaterialSharedAxis.X, false).pixelSteps(requireContext())
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true).pixelSteps(requireContext())
+        reenterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.X, false).pixelSteps(requireContext())
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        view.findViewById<AppBarLayout>(R.id.preferences_appbar).liftOnScrollTargetViewId =
-            androidx.preference.R.id.recycler_view
+        view.applyAcrylicPage()
+        view.findViewById<AppBarLayout>(R.id.preferences_appbar).apply {
+            liftOnScrollTargetViewId = androidx.preference.R.id.recycler_view
+            applyAcrylic()
+            // Page title is a header, raised like the rest of them
+            if (context.isRetro) {
+                stateListAnimator = null
+                elevation = 0f
+                setBackgroundResource(R.drawable.px_header_bg)
+            }
+        }
         view.findViewById<AuxioToolbar>(R.id.preferences_toolbar).apply {
             title = preferenceScreen.title
             setNavigationOnClickListener { findNavController().navigateUp() }

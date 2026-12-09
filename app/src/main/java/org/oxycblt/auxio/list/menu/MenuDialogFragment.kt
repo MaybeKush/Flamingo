@@ -133,7 +133,8 @@ abstract class MenuDialogFragment<M : Menu> :
             }
         val area: LayoutArea? =
             when (res) {
-                R.menu.song -> LayoutArea.SONG_MENU
+                R.menu.song,
+                R.menu.playback_song -> LayoutArea.SONG_MENU
                 R.menu.album,
                 R.menu.artist_album,
                 R.menu.detail_album -> LayoutArea.ALBUM_MENU

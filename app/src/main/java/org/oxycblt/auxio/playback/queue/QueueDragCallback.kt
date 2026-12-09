@@ -32,7 +32,6 @@ import org.oxycblt.auxio.list.recycler.MaterialDragCallback
  * @author Alexander Capehart (OxygenCobalt)
  */
 class QueueDragCallback(
-    private val queueModel: QueueViewModel,
     private val group: () -> QueueGroupDrag?,
     private val onReleased: () -> Unit,
     private val onRemove: (Int) -> Unit,
@@ -44,7 +43,7 @@ class QueueDragCallback(
     ): Boolean {
         val from: Int = viewHolder.bindingAdapterPosition
         val to: Int = target.bindingAdapterPosition
-        val drag: QueueGroupDrag = group() ?: return queueModel.moveQueueDataItems(from, to)
+        val drag: QueueGroupDrag = group() ?: return false
         if (from < 0 || to < 0) return false
         // Only the rows move until it's dropped
         drag.merge()

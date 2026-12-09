@@ -14,6 +14,39 @@
     <integer name="anim_fade_enter_duration">200</integer>
     <integer name="anim_fade_exit_duration">100</integer>
 
+    <attr name="flamingoAcrylic" format="boolean" />
+    <attr name="flamingoGlass" format="boolean" />
+    <attr name="flamingoRowRadius" format="dimension" />
+    <attr name="flamingoRetro" format="boolean" />
+    <attr name="flamingoCornerFamily" format="integer" />
+    <attr name="flamingoCornerSize" format="dimension" />
+    <attr name="flamingoSheetCornerSize" format="dimension" />
+    <attr name="flamingoOutline" format="color|reference" />
+    <attr name="flamingoOutlineWidth" format="dimension" />
+    <attr name="flamingoButton" format="color|reference" />
+    <attr name="flamingoButtonDim" format="color|reference" />
+    <attr name="flamingoPill" format="color|reference" />
+    <attr name="flamingoPillRadius" format="dimension" />
+    <attr name="flamingoToolRadius" format="dimension" />
+    <attr name="flamingoSelectPanel" format="color|reference" />
+    <attr name="flamingoGradientStart" format="color|reference" />
+    <attr name="flamingoGradientCenter" format="color|reference" />
+    <attr name="flamingoGradientEnd" format="color|reference" />
+    <attr name="flamingoFadeStart" format="color|reference" />
+    <attr name="flamingoFadeCenter" format="color|reference" />
+    <attr name="flamingoFadeEnd" format="color|reference" />
+    <attr name="flamingoScrim" format="color|reference" />
+    <attr name="flamingoScrimEnd" format="color|reference" />
+    <attr name="flamingoPlayingText" format="color|reference" />
+    <attr name="flamingoPlayingRow" format="color|reference" />
+    <attr name="flamingoPlayingSubText" format="color|reference" />
+    <attr name="flamingoAccentLight" format="color|reference" />
+    <attr name="flamingoAccentDark" format="color|reference" />
+    <attr name="flamingoRowBackground" format="color|reference" />
+    <attr name="flamingoHeaderBackground" format="color|reference" />
+    <attr name="flamingoSelectionBg" format="reference" />
+    <attr name="flamingoItemPress" format="reference" />
+
     <declare-styleable name="CoverView">
         <attr name="shapeAppearance" format="reference" />
         <attr name="iconSize" format="dimension" />

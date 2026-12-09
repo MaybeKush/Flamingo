@@ -26,7 +26,6 @@ import androidx.navigation.NavController
 import androidx.navigation.findNavController
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
-import com.google.android.material.transition.MaterialFadeThrough
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -37,6 +36,8 @@ import org.oxycblt.auxio.playback.scrobble.ScrobbleService
 import org.oxycblt.auxio.playback.scrobble.Scrobbler
 import org.oxycblt.auxio.settings.ui.WrappedDialogPreference
 import org.oxycblt.auxio.ui.AuxioToolbar
+import org.oxycblt.auxio.ui.retro.pixelFadeThrough
+import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.showToast
 import timber.log.Timber as L
@@ -55,10 +56,11 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        enterTransition = MaterialFadeThrough()
-        returnTransition = MaterialFadeThrough()
-        exitTransition = MaterialFadeThrough()
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
+        enterTransition = pixelFadeThrough(requireContext())
+        returnTransition = pixelFadeThrough(requireContext())
+        exitTransition = pixelFadeThrough(requireContext())
+        reenterTransition =
+            MaterialSharedAxis(MaterialSharedAxis.X, false).pixelSteps(requireContext())
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

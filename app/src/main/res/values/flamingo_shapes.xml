@@ -2,8 +2,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The one button shape. The Material names below (and in xml/) are overrides of its own -->
     <style name="ShapeAppearance.Flamingo.Button" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">12dp</item>
+        <item name="cornerFamily">?attr/flamingoCornerFamily</item>
+        <item name="cornerSize">?attr/flamingoCornerSize</item>
     </style>
 
     <style name="ShapeAppearance.M3.Comp.Button.Small.Container.Shape.Round" parent="ShapeAppearance.Flamingo.Button" tools:override="true" />

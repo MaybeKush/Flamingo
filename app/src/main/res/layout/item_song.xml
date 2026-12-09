@@ -23,7 +23,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_mid_medium"
-        android:textColor="@color/sel_selectable_text_primary"
+        android:textColor="@color/sel_row_text_primary"
         app:layout_constraintBottom_toTopOf="@+id/song_info"
         app:layout_constraintEnd_toStartOf="@+id/song_side"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
@@ -34,6 +34,7 @@
     <TextView
         android:id="@+id/song_info"
         style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:textColor="@color/sel_row_text_secondary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_mid_medium"
@@ -46,6 +47,7 @@
     <TextView
         android:id="@+id/song_extra"
         style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:textColor="@color/sel_row_text_secondary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_small"
@@ -60,6 +62,7 @@
     <TextView
         android:id="@+id/song_plays"
         style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:textColor="@color/sel_row_text_secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_small"
@@ -76,7 +79,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_mid_medium"
-        android:textColor="?attr/colorPrimary"
+        android:textColor="@color/sel_row_rating"
         android:visibility="gone"
         app:layout_constraintBaseline_toBaselineOf="@+id/song_extra"
         app:layout_constraintEnd_toStartOf="@+id/song_menu"
@@ -87,6 +90,7 @@
     <TextView
         android:id="@+id/song_side"
         style="@style/Widget.Auxio.TextView.Item.Secondary"
+        android:textColor="@color/sel_row_text_secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="end"

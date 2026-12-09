@@ -51,7 +51,7 @@
             android:id="@+id/queue_selection_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/flamingo_select_panel"
+            android:background="?attr/flamingoSelectPanel"
             android:clickable="true"
             android:clipChildren="false"
             android:gravity="center_vertical"

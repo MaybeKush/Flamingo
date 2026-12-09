@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark frosted glass over the blurred cover. Surfaces stay solid for dialogs and menus -->
+    <style name="Theme.Flamingo.Glass">
+        <item name="android:colorBackground">#17121F</item>
+        <item name="colorSurface">#17121F</item>
+        <item name="colorSurfaceDim">#100C17</item>
+        <item name="colorSurfaceBright">#3A3248</item>
+        <item name="colorSurfaceContainerLowest">#100C17</item>
+        <item name="colorSurfaceContainerLow">#1C1626</item>
+        <item name="colorSurfaceContainer">#221C2E</item>
+        <item name="colorSurfaceContainerHigh">#29223A</item>
+        <item name="colorSurfaceContainerHighest">#332B46</item>
+        <item name="colorSurfaceVariant">#332B46</item>
+        <item name="colorOnSurfaceVariant">#D6D1E0</item>
+        <item name="colorOutline">#8F889E</item>
+        <item name="colorOutlineVariant">#33FFFFFF</item>
+        <item name="colorSecondaryContainer">#29FFFFFF</item>
+        <item name="colorPrimaryContainer">#8C1440</item>
+        <item name="flamingoGlass">true</item>
+        <item name="flamingoRowBackground">@android:color/transparent</item>
+        <item name="flamingoRowRadius">18dp</item>
+        <item name="flamingoCornerSize">18dp</item>
+        <item name="flamingoSheetCornerSize">28dp</item>
+        <item name="flamingoOutline">#38FFFFFF</item>
+        <item name="flamingoOutlineWidth">1dp</item>
+        <item name="flamingoButton">#66140F1E</item>
+        <item name="flamingoButtonDim">#4D140F1E</item>
+        <item name="flamingoPill">#73140F1E</item>
+        <item name="flamingoPillRadius">16dp</item>
+        <item name="flamingoToolRadius">14dp</item>
+        <item name="flamingoSelectPanel">#F2221C2E</item>
+        <item name="flamingoGradientStart">#17121F</item>
+        <item name="flamingoGradientCenter">#17121F</item>
+        <item name="flamingoGradientEnd">#17121F</item>
+        <item name="flamingoFadeStart">#0017121F</item>
+        <item name="flamingoFadeCenter">#4D17121F</item>
+        <item name="flamingoFadeEnd">#FF17121F</item>
+        <item name="flamingoScrim">#E617121F</item>
+        <item name="flamingoScrimEnd">#0017121F</item>
+        <item name="flamingoPlayingText">#FFFFFF</item>
+        <item name="flamingoPlayingRow">#4DFC1B63</item>
+        <item name="flamingoPlayingSubText">#FFE3ED</item>
+    </style>
+</resources>

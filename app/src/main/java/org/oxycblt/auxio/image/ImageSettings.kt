@@ -36,12 +36,16 @@ interface ImageSettings : Settings<ImageSettings.Listener> {
     val coverMode: CoverMode
     /** Whether to force all album covers to have a 1:1 aspect ratio. */
     val forceSquareCovers: Boolean
+    /** Pixels along a cover's long side when pixelated, 0 is off. One of [PIXEL_GRIDS]. */
+    var pixelCovers: Int
 
     interface Listener {
         /** Called when [coverMode] changes. */
         fun onImageSettingsChanged() {}
     }
 }
+
+val PIXEL_GRIDS = listOf(0, 16, 32, 64, 128)
 
 class ImageSettingsImpl @Inject constructor(@ApplicationContext context: Context) :
     Settings.Impl<ImageSettings.Listener>(context), ImageSettings {
@@ -53,6 +57,12 @@ class ImageSettingsImpl @Inject constructor(@ApplicationContext context: Context
 
     override val forceSquareCovers: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_square_covers), false)
+
+    override var pixelCovers: Int
+        get() = sharedPreferences.getInt(getString(R.string.set_key_pixel_covers), 0)
+        set(value) {
+            sharedPreferences.edit { putInt(getString(R.string.set_key_pixel_covers), value) }
+        }
 
     override fun migrate() {
         // Show album covers and Ignore MediaStore covers were unified in 3.0.0

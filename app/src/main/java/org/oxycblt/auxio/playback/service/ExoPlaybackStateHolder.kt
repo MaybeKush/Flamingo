@@ -404,12 +404,7 @@ class ExoPlaybackStateHolder(
         // Items trade places but the spots don't, so these only need working out once
         val indices = player.unscrambleQueueIndices()
         if (indices.isEmpty()) return
-        for ((a, b) in ack.pairs) {
-            val low: Int = minOf(indices[a], indices[b])
-            val high: Int = maxOf(indices[a], indices[b])
-            player.moveMediaItem(low, high)
-            player.moveMediaItem(high - 1, low)
-        }
+        for ((a, b) in ack.pairs) trade(indices[a], indices[b])
         playbackManager.ack(this, ack)
         deferSave()
     }
@@ -420,22 +415,27 @@ class ExoPlaybackStateHolder(
             return
         }
 
-        val trueFrom = indices[from]
-        val trueTo = indices[to]
-        // ExoPlayer does not actually update it's ShuffleOrder when moving items. Retain a
-        // semblance of "normalcy" by doing a weird no-op swap that actually moves the item.
-        when {
-            trueFrom > trueTo -> {
-                player.moveMediaItem(trueFrom, trueTo)
-                player.moveMediaItem(trueTo + 1, trueFrom)
-            }
-            trueTo > trueFrom -> {
-                player.moveMediaItem(trueFrom, trueTo)
-                player.moveMediaItem(trueTo - 1, trueFrom)
+        if (!player.shuffleModeEnabled) {
+            player.moveMediaItem(from, to)
+        } else {
+            // ExoPlayer doesn't update it's ShuffleOrder when moving items, so walk it over
+            // one trade at a time
+            val step: Int = if (to > from) 1 else -1
+            var at: Int = from
+            while (at != to) {
+                trade(indices[at], indices[at + step])
+                at += step
             }
         }
         playbackManager.ack(this, ack)
         deferSave()
+    }
+
+    private fun trade(a: Int, b: Int) {
+        val low: Int = minOf(a, b)
+        val high: Int = maxOf(a, b)
+        player.moveMediaItem(low, high)
+        player.moveMediaItem(high - 1, low)
     }
 
     override fun remove(at: Int, ack: StateAck.Remove) {

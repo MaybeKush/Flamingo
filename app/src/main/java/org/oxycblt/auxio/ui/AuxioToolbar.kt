@@ -41,9 +41,15 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.children
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import com.google.android.material.R as MR
+import com.google.android.material.button.MaterialButton
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ViewToolbarBinding
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.util.isRtl
 import org.oxycblt.auxio.util.unlikelyToBeNull
 
@@ -89,6 +95,11 @@ constructor(
         }
 
         configureIconButton(binding.toolbarNavigationButton)
+        // A visible key can't tuck under the title
+        if (context.isRetro)
+            binding.toolbarNavigationButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginEnd = 0
+            }
 
         val toolbarAttrs =
             context.obtainStyledAttributes(attrs, AR.styleable.Toolbar, defStyleAttr, 0)
@@ -242,6 +253,9 @@ constructor(
         button.minimumWidth = resources.getDimensionPixelSize(R.dimen.size_touchable_small)
         button.minimumHeight = resources.getDimensionPixelSize(R.dimen.size_touchable_small)
         button.iconSize = resources.getDimensionPixelSize(R.dimen.size_icon_small)
+        // No text, so the icon centers whatever the padding adds up to
+        button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+        if (context.isRetro) button.pixelKey()
     }
 
     @SuppressLint("RestrictedApi")
@@ -329,11 +343,13 @@ constructor(
             originalItems[item.itemId] = item
         }
         popup.setOnMenuItemClickListener { clickedItem ->
+            RetroSfx.play(Sfx.CLICK)
             val originalItem =
                 originalItems[clickedItem.itemId] ?: return@setOnMenuItemClickListener false
             menuItemClickListener?.onMenuItemClick(originalItem) ?: false
         }
         popup.show()
+        RetroSfx.play(Sfx.TRANSITION)
     }
 
     private fun createActionButtonContext(itemId: Int): Context {

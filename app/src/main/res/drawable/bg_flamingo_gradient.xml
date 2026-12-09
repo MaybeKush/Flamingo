@@ -3,7 +3,7 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:angle="270"
-        android:centerColor="#0B0B0D"
-        android:endColor="#000000"
-        android:startColor="#18181C" />
+        android:centerColor="?attr/flamingoGradientCenter"
+        android:endColor="?attr/flamingoGradientEnd"
+        android:startColor="?attr/flamingoGradientStart" />
 </shape>

@@ -43,12 +43,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogQueuesBinding
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 @AndroidEntryPoint
 class QueuesDialog : DialogFragment() {
@@ -96,7 +96,7 @@ class QueuesDialog : DialogFragment() {
             }
         }
 
-        return MaterialAlertDialogBuilder(requireContext())
+        return SfxDialogBuilder(requireContext())
             .setTitle(R.string.lbl_queues)
             .setView(binding.root)
             .setNeutralButton(R.string.lbl_queue_remove_others) { _, _ -> slots.removeOthers() }

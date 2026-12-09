@@ -53,7 +53,8 @@ class SearchAdapter(private val listener: SelectableListListener<Music>) :
     var zoom = ListZoom.DEFAULT
         set(value) {
             field = value
-            notifyDataSetChanged()
+            // Same holders keep their rows, a full reset reshuffles them and every cover reloads
+            notifyItemRangeChanged(0, itemCount)
         }
 
     // Plays and stars only show from the stats zoom up

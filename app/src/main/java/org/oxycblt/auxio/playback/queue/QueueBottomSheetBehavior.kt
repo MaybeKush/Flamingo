@@ -32,6 +32,8 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.BaseBottomSheetBehavior
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.edgeToEdgeCover
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.addSheetSfx
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -51,6 +53,7 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
     init {
         // Not hide-able (and not programmatically hide-able)
         isHideable = false
+        addSheetSfx(Sfx.TRANSITION, Sfx.TRANSITION_BACK)
     }
 
     override fun getIdealBarHeight(context: Context) =

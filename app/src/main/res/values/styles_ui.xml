@@ -59,7 +59,8 @@
 
     <style name="ShapeAppearance.Auxio.BottomSheet" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
         <!-- This is really badly off-spec, but is needed to nicely harmonize the corner radii in the playback bar -->
-        <item name="cornerSize">20dp</item>
+        <item name="cornerFamily">?attr/flamingoCornerFamily</item>
+        <item name="cornerSize">?attr/flamingoSheetCornerSize</item>
     </style>
 
     <style name="Widget.Auxio.BottomSheet.Modal" parent="Widget.Material3.BottomSheet.Modal">
@@ -315,11 +316,15 @@
     <!-- BUTTON STYLES -->
 
     <style name="Widget.Auxio.Button" parent="Widget.Material3Expressive.Button">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="labelTextAppearance">?attr/textAppearanceLabelLargeEmphasized</item>
         <item name="android:textAppearance">?attr/textAppearanceLabelLargeEmphasized</item>
     </style>
 
     <style name="Widget.Auxio.Button.TonalButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="labelTextAppearance">?attr/textAppearanceLabelLargeEmphasized</item>
         <item name="android:textAppearance">?attr/textAppearanceLabelLargeEmphasized</item>
     </style>
@@ -421,6 +426,8 @@
     </style>
 
     <style name="Widget.Auxio.Button.Icon.Small.Primary" parent="Widget.Material3Expressive.Button.IconButton.Filled">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="iconSize">@dimen/size_icon_small</item>
         <item name="android:minWidth">@dimen/size_touchable_small</item>
         <item name="android:minHeight">@dimen/size_touchable_small</item>
@@ -435,6 +442,8 @@
     </style>
 
     <style name="Widget.Auxio.Button.Icon.Small.Secondary" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="iconSize">@dimen/size_icon_small</item>
         <item name="android:minWidth">@dimen/size_touchable_small</item>
         <item name="android:minHeight">@dimen/size_touchable_small</item>
@@ -482,9 +491,14 @@
         <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
     </style>
 
-    <style name="Widget.Auxio.Button.Playback.Skip" parent="Widget.Material3Expressive.Button.IconButton.Tonal" />
+    <style name="Widget.Auxio.Button.Playback.Skip" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
+    </style>
 
     <style name="Widget.Auxio.Button.Playback.PlayPause" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="strokeColor">?attr/flamingoOutline</item>
+        <item name="strokeWidth">?attr/flamingoOutlineWidth</item>
         <item name="android:checkable">true</item>
         <item name="materialThemeOverlay">@style/ThemeOverlay.Auxio.Button.PrimaryTonal</item>
     </style>

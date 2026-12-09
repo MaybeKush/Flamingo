@@ -22,14 +22,17 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
@@ -39,6 +42,7 @@ import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.replaygain.ReplayGainMode
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Song
 
@@ -54,6 +58,7 @@ class NormalizeDialog : DialogFragment() {
 
     private lateinit var __measure: Section
     private lateinit var __write: Section
+    private lateinit var __reset: Section
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context: Context = requireContext()
@@ -61,6 +66,7 @@ class NormalizeDialog : DialogFragment() {
         val content = LinearLayout(context)
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(pad, pad / 3, pad, 0)
+        addMultiplier(content)
         __measure =
             addSection(content, R.string.lbl_normalize_all, R.string.lng_normalize_all) {
                 toggleMeasure()
@@ -69,6 +75,12 @@ class NormalizeDialog : DialogFragment() {
             addSection(content, R.string.lbl_normalize_write, R.string.lng_normalize_write) {
                 toggleWrite()
             }
+        __reset =
+            addSection(content, R.string.lbl_normalize_reset, R.string.lng_normalize_reset) {
+                confirmReset()
+            }
+        __reset.status.isVisible = false
+        __reset.button.setText(R.string.lbl_normalize_reset_start)
         lifecycleScope.launch {
             combine(bulkTasks.loudness, bulkTasks.writing, loudnessRepository.changes) { _, _, _ ->
                 }
@@ -76,11 +88,45 @@ class NormalizeDialog : DialogFragment() {
         }
         val scroll = ScrollView(context)
         scroll.addView(content)
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setTitle(R.string.set_normalize)
             .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)
             .create()
+    }
+
+    private fun addMultiplier(content: LinearLayout) {
+        addHeading(content, R.string.lbl_normalize_multiplier, R.string.lng_normalize_multiplier)
+        val input = EditText(requireContext())
+        input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        input.setText(playbackSettings.normalizerMultiplier.toString())
+        input.doAfterTextChanged {
+            // Some keyboards type a comma
+            val value: Float? = it.toString().replace(',', '.').toFloatOrNull()
+            if (value != null && value in MIN_MULTIPLIER..MAX_MULTIPLIER)
+                playbackSettings.normalizerMultiplier = value
+        }
+        content.addView(input)
+    }
+
+    private fun addHeading(
+        content: LinearLayout,
+        @StringRes title: Int,
+        @StringRes description: Int,
+    ) {
+        val context: Context = requireContext()
+        val gap: Int = (6 * resources.displayMetrics.density).toInt()
+        val heading = TextView(context)
+        heading.setText(title)
+        heading.textSize = 16f
+        heading.typeface = Typeface.create(heading.typeface, Typeface.BOLD)
+        heading.setPadding(0, gap * 2, 0, 0)
+        val info = TextView(context)
+        info.setText(description)
+        info.textSize = 13f
+        info.alpha = 0.7f
+        content.addView(heading)
+        content.addView(info)
     }
 
     private fun addSection(
@@ -91,22 +137,12 @@ class NormalizeDialog : DialogFragment() {
     ): Section {
         val context: Context = requireContext()
         val gap: Int = (6 * resources.displayMetrics.density).toInt()
-        val heading = TextView(context)
-        heading.setText(title)
-        heading.textSize = 16f
-        heading.setTypeface(null, Typeface.BOLD)
-        heading.setPadding(0, gap * 2, 0, 0)
-        val info = TextView(context)
-        info.setText(description)
-        info.textSize = 13f
-        info.alpha = 0.7f
+        addHeading(content, title, description)
         val status = TextView(context)
         status.textSize = 13f
         status.setPadding(0, gap, 0, 0)
         val button = MaterialButton(context)
         button.setOnClickListener { onClick() }
-        content.addView(heading)
-        content.addView(info)
         content.addView(status)
         content.addView(button)
         return Section(status, button)
@@ -116,6 +152,7 @@ class NormalizeDialog : DialogFragment() {
         val songs: Collection<Song> = musicRepository.library?.songs ?: emptyList()
         refreshMeasure(songs)
         refreshWrite(songs)
+        refreshReset(songs)
     }
 
     private fun refreshMeasure(songs: Collection<Song>) {
@@ -163,6 +200,14 @@ class NormalizeDialog : DialogFragment() {
         __write.button.isEnabled = running || waiting > 0
     }
 
+    private fun refreshReset(songs: Collection<Song>) {
+        // Clearing under a running job would just fill back up
+        __reset.button.isEnabled =
+            bulkTasks.loudness.value?.state != BulkTasks.State.RUNNING &&
+                bulkTasks.writing.value?.state != BulkTasks.State.RUNNING &&
+                songs.any(loudnessRepository::isNormalized)
+    }
+
     private fun toggleMeasure() {
         if (bulkTasks.loudness.value?.state == BulkTasks.State.RUNNING) {
             bulkTasks.pauseNormalize()
@@ -187,7 +232,7 @@ class NormalizeDialog : DialogFragment() {
     private fun confirmWrite() {
         val songs: Collection<Song> = musicRepository.library?.songs ?: return
         val waiting: Int = songs.count(loudnessRepository::isNormalized)
-        MaterialAlertDialogBuilder(requireContext())
+        SfxDialogBuilder(requireContext())
             .setTitle(R.string.lbl_normalize_write)
             .setMessage(getString(R.string.fmt_normalize_warning, waiting))
             .setNegativeButton(R.string.lbl_cancel, null)
@@ -197,5 +242,24 @@ class NormalizeDialog : DialogFragment() {
 
     private fun startWrite() {
         if (!bulkTasks.writeVolumes()) requireContext().showToast(R.string.lng_bulk_not_ready)
+    }
+
+    private fun confirmReset() {
+        val songs: Collection<Song> = musicRepository.library?.songs ?: return
+        val measured: Int = songs.count(loudnessRepository::isNormalized)
+        SfxDialogBuilder(requireContext())
+            .setTitle(R.string.lbl_normalize_reset)
+            .setMessage(getString(R.string.fmt_normalize_reset_warning, measured))
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .setPositiveButton(R.string.lbl_normalize_reset_start) { _, _ ->
+                bulkTasks.forgetNormalize()
+                loudnessRepository.clearMeasured()
+            }
+            .show()
+    }
+
+    private companion object {
+        const val MIN_MULTIPLIER = 0.25f
+        const val MAX_MULTIPLIER = 4f
     }
 }

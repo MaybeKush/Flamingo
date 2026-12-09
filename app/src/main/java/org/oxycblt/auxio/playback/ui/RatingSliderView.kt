@@ -42,26 +42,49 @@ import kotlin.math.ceil
 import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.FeatherButton
+import org.oxycblt.auxio.ui.retro.PixelPanel
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 /**
  * Five stars that pop up while a rating star is held. [ratingAt] turns a finger position into a
  * rating, so dragging right (up when [vertical]) fills more stars.
  */
+// The player's rate button lays its stars out the same way, so they line up with the slider's
+const val RATING_SLOT_DP = 29.6f
+const val RATING_PAD_DP = 6f
+const val RATING_STAR_DP = 24f
+
 class RatingSliderView(context: Context, private val vertical: Boolean = false) : View(context) {
     var rating = 0
         private set
 
     private val density: Float = resources.displayMetrics.density
-    private val slot: Float = 40 * density
-    private val pad: Float = 6 * density
-    private val starSize: Float = 24 * density
+    private val slot: Float = RATING_SLOT_DP * density
+    private val pad: Float = RATING_PAD_DP * density
+    private val starSize: Float = RATING_STAR_DP * density
     private val scales = FloatArray(STARS) { 1f }
     private val bounds = RectF()
-    private val filled = ContextCompat.getDrawable(context, R.drawable.ic_star_filled_24)!!.mutate()
-    private val empty = ContextCompat.getDrawable(context, R.drawable.ic_star_24)!!.mutate()
+    private val retro: Boolean = context.isRetro
+    private val filled =
+        ContextCompat.getDrawable(
+                context,
+                if (retro) R.drawable.ic_px_star_filled_24 else R.drawable.ic_star_filled_24,
+            )!!
+            .mutate()
+    private val empty =
+        ContextCompat.getDrawable(
+                context,
+                if (retro) R.drawable.ic_px_star_24 else R.drawable.ic_star_24,
+            )!!
+            .mutate()
+    // Pixel art sits on a raised panel instead of the rounded pill
+    private val panel: PixelPanel? = if (retro) PixelPanel(context) else null
     private val accent: Int =
         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFFFC1B63.toInt())
-    private val dim: Int = 0x80FFFFFF.toInt()
+    private val dim: Int = if (retro) 0xFFA2A1AA.toInt() else 0x80FFFFFF.toInt()
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2101012.toInt() }
     private val strokePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -71,7 +94,7 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
         }
 
     init {
-        elevation = 8 * density
+        elevation = if (retro) 0f else 8 * density
     }
 
     /**
@@ -96,7 +119,8 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
     fun show() {
         animate().cancel()
         visibility = VISIBLE
-        alpha = 0f
+        // Pixel art only grows it, no fade
+        alpha = if (retro) 1f else 0f
         scaleX = 0.85f
         scaleY = 0.85f
         pivotX = if (vertical) measuredWidth / 2f else 0f
@@ -107,17 +131,19 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
             .scaleY(1f)
             .setDuration(140)
             .setInterpolator(OvershootInterpolator(1.4f))
+            .pixelSteps(context)
             .start()
     }
 
     fun hide(onEnd: () -> Unit = {}) {
         animate().cancel()
         animate()
-            .alpha(0f)
+            .alpha(if (retro) 1f else 0f)
             .scaleX(0.9f)
             .scaleY(0.9f)
             .setDuration(160)
             .setInterpolator(DecelerateInterpolator())
+            .pixelSteps(context)
             .withEndAction {
                 visibility = INVISIBLE
                 onEnd()
@@ -130,6 +156,7 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
         ValueAnimator.ofFloat(1.45f, 1f).apply {
             duration = 220
             interpolator = OvershootInterpolator(2f)
+            pixelSteps(context)
             addUpdateListener {
                 scales[index] = it.animatedValue as Float
                 invalidate()
@@ -147,9 +174,14 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
     override fun onDraw(canvas: Canvas) {
         val radius: Float = min(width, height) / 2f
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawRoundRect(bounds, radius, radius, backgroundPaint)
-        bounds.inset(strokePaint.strokeWidth / 2, strokePaint.strokeWidth / 2)
-        canvas.drawRoundRect(bounds, radius, radius, strokePaint)
+        if (panel != null) {
+            panel.setBounds(0, 0, width, height)
+            panel.draw(canvas)
+        } else {
+            canvas.drawRoundRect(bounds, radius, radius, backgroundPaint)
+            bounds.inset(strokePaint.strokeWidth / 2, strokePaint.strokeWidth / 2)
+            canvas.drawRoundRect(bounds, radius, radius, strokePaint)
+        }
         for (i in 0 until STARS) {
             val star = if (i < rating) filled else empty
             star.setTint(if (i < rating) accent else dim)
@@ -196,6 +228,7 @@ fun FeatherButton.rateOnHold(
                 dragging = false
                 popup = RatingPopup(view, current(), onRate).apply { open(back) }
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                RetroSfx.tapped(view)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(event.rawY - downY) >= slop) dragging = true
@@ -275,8 +308,9 @@ private class RatingPopup(
     fun track(rawY: Float) {
         val before: Int = slider.rating
         slider.setRating(slider.ratingAt(rawY - __top))
-        if (slider.rating != before)
-            slider.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (slider.rating == before) return
+        slider.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        RetroSfx.play(Sfx.CLICK)
     }
 
     fun finish(rating: Int = slider.rating) {

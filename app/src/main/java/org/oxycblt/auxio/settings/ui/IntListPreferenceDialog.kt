@@ -22,9 +22,9 @@ import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.AppCompatButton
 import androidx.preference.PreferenceDialogFragmentCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.fixDoubleRipple
 
 /**
@@ -52,7 +52,7 @@ class IntListPreferenceDialog : PreferenceDialogFragmentCompat() {
         // PreferenceDialogFragmentCompat does not allow us to customize the actual creation
         // of the alert dialog, so we have to override onCreateDialog and create a new dialog
         // ourselves.
-        MaterialAlertDialogBuilder(requireContext(), theme)
+        SfxDialogBuilder(requireContext(), theme)
             .setTitle(listPreference.title)
             .setPositiveButton(null, null)
             .setNegativeButton(R.string.lbl_cancel, null)

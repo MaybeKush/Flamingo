@@ -3,16 +3,15 @@
     app:title="@string/set_ui">
 
     <org.oxycblt.auxio.settings.ui.IntListPreference
-        app:defaultValue="@integer/theme_auto"
-        app:entries="@array/entries_theme"
-        app:entryIcons="@array/icons_theme"
-        app:entryValues="@array/values_theme"
+        app:defaultValue="@integer/style_current"
+        app:entries="@array/entries_style"
+        app:entryValues="@array/values_style"
         app:icon="@drawable/ic_light_24"
-        app:key="@string/set_key_theme"
-        app:title="@string/set_theme" />
+        app:key="@string/set_key_style"
+        app:title="@string/set_style" />
 
     <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
-        app:icon="@drawable/ic_accent_dynamic_24"
+        app:icon="@drawable/ic_accent_24"
         app:key="@string/set_key_accent"
         app:title="@string/set_accent" />
 
@@ -21,21 +20,42 @@
         app:title="@string/set_edge_dead_space" />
 
     <SwitchPreferenceCompat
-        app:defaultValue="false"
-        app:key="@string/set_key_black_theme"
-        app:summary="@string/set_black_mode_desc"
-        app:title="@string/set_black_mode" />
-
-    <SwitchPreferenceCompat
-        app:defaultValue="true"
-        app:key="@string/set_key_round_mode"
-        app:summary="@string/set_round_mode_desc"
-        app:title="@string/set_round_mode" />
-
-    <SwitchPreferenceCompat
         app:defaultValue="true"
         app:key="@string/set_key_full_cover"
         app:summary="@string/set_full_cover_desc"
         app:title="@string/set_full_cover" />
+
+    <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+        app:key="@string/set_key_pixel_covers"
+        app:title="@string/set_pixel_covers" />
+
+    <!-- Theme only settings, each header shows only while its theme is picked -->
+    <PreferenceCategory
+        app:key="@string/set_key_acrylic_header"
+        app:title="@string/set_style_acrylic">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_acrylic_follow"
+            app:summary="@string/set_acrylic_follow_desc"
+            app:title="@string/set_acrylic_follow" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="@string/set_key_retro_header"
+        app:title="@string/set_style_retro">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_sfx_speaker"
+            app:summary="@string/set_sfx_speaker_desc"
+            app:title="@string/set_sfx_speaker" />
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_sfx_strength"
+            app:title="@string/set_sfx_strength" />
+
+    </PreferenceCategory>
 
 </PreferenceScreen>

@@ -38,6 +38,8 @@ import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.playback.state.QueueChange
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.state.ShuffleMode
+import org.oxycblt.auxio.ui.retro.RetroSfx
+import org.oxycblt.auxio.ui.retro.Sfx
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
 import org.oxycblt.musikr.Album
@@ -515,6 +517,7 @@ constructor(
      * @param song The [Song] to add.
      */
     fun playNext(song: Song) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing $song next")
         playbackManager.playNext(song)
     }
@@ -525,6 +528,7 @@ constructor(
      * @param album The [Album] to add.
      */
     fun playNext(album: Album) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing $album next")
         playbackManager.playNext(listSettings.albumSongSort.songs(album.songs))
     }
@@ -535,6 +539,7 @@ constructor(
      * @param artist The [Artist] to add.
      */
     fun playNext(artist: Artist) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing $artist next")
         playbackManager.playNext(listSettings.artistSongSort.songs(artist.songs))
     }
@@ -545,6 +550,7 @@ constructor(
      * @param genre The [Genre] to add.
      */
     fun playNext(genre: Genre) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing $genre next")
         playbackManager.playNext(listSettings.genreSongSort.songs(genre.songs))
     }
@@ -555,6 +561,7 @@ constructor(
      * @param playlist The [Playlist] to add.
      */
     fun playNext(playlist: Playlist) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing $playlist next")
         playbackManager.playNext(playlist.songs)
     }
@@ -565,6 +572,7 @@ constructor(
      * @param songs The [Song]s to add.
      */
     fun playNext(songs: List<Song>) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Playing ${songs.size} songs next")
         playbackManager.playNext(songs)
     }
@@ -575,6 +583,7 @@ constructor(
      * @param song The [Song] to add.
      */
     fun addToQueue(song: Song) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding $song to queue")
         playbackManager.addToQueue(song)
     }
@@ -585,6 +594,7 @@ constructor(
      * @param album The [Album] to add.
      */
     fun addToQueue(album: Album) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding $album to queue")
         playbackManager.addToQueue(listSettings.albumSongSort.songs(album.songs))
     }
@@ -595,6 +605,7 @@ constructor(
      * @param artist The [Artist] to add.
      */
     fun addToQueue(artist: Artist) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding $artist to queue")
         playbackManager.addToQueue(listSettings.artistSongSort.songs(artist.songs))
     }
@@ -605,6 +616,7 @@ constructor(
      * @param genre The [Genre] to add.
      */
     fun addToQueue(genre: Genre) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding $genre to queue")
         playbackManager.addToQueue(listSettings.genreSongSort.songs(genre.songs))
     }
@@ -615,6 +627,7 @@ constructor(
      * @param playlist The [Playlist] to add.
      */
     fun addToQueue(playlist: Playlist) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding $playlist to queue")
         playbackManager.addToQueue(playlist.songs)
     }
@@ -625,6 +638,7 @@ constructor(
      * @param songs The [Song]s to add.
      */
     fun addToQueue(songs: List<Song>) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Adding ${songs.size} songs to queue")
         playbackManager.addToQueue(songs)
     }
@@ -635,6 +649,7 @@ constructor(
      * @param songs The [Song]s to add.
      */
     fun mixIntoQueue(songs: List<Song>) {
+        RetroSfx.play(Sfx.QUEUE)
         L.d("Mixing ${songs.size} songs into the queue")
         playbackManager.mixIntoQueue(songs)
     }

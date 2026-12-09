@@ -102,15 +102,13 @@
 
     <ImageButton
         android:id="@+id/lyrics_close"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_margin="4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        style="@style/Widget.Flamingo.LyricsTool"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
         android:contentDescription="@string/lbl_lyrics"
         android:src="@drawable/ic_down_24"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="?attr/colorOnSurface" />
+        app:layout_constraintTop_toTopOf="parent" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/lyrics_strip"
@@ -172,16 +170,23 @@
             app:layout_constraintTop_toTopOf="parent"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Small" />
 
-        <SeekBar
+        <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
             android:id="@+id/lyrics_strip_progress"
-            android:layout_width="0dp"
-            android:layout_height="30dp"
-            android:paddingHorizontal="16dp"
-            android:progressTint="?attr/colorPrimary"
-            android:thumbTint="?attr/colorPrimary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+            app:layout_constraintStart_toStartOf="parent">
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/lyrics_strip_progress_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="@dimen/spacing_small"
+                android:layout_marginEnd="@dimen/spacing_small" />
+
+        </org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

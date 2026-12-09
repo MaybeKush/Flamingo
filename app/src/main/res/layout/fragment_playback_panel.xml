@@ -163,7 +163,8 @@
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_sleep_timer"
                 app:icon="@drawable/ic_timer_24"
-                android:checkable="true" />
+                android:checkable="true"
+                app:toggleCheckedStateOnClick="false" />
 
             <!-- Stands in for whichever button the speed setting picks -->
             <com.google.android.material.button.MaterialButton
@@ -321,6 +322,7 @@
                     style="@style/Widget.Flamingo.PlayerButton.Round"
                     android:layout_width="62dp"
                     android:layout_height="62dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="@string/desc_skip_prev"
                     app:icon="@drawable/ic_fast_rewind_24"
                     app:iconSize="32dp" />
@@ -341,6 +343,7 @@
                     style="@style/Widget.Flamingo.PlayerButton.Round"
                     android:layout_width="62dp"
                     android:layout_height="62dp"
+                    android:layout_marginStart="8dp"
                     android:contentDescription="@string/desc_skip_next"
                     app:icon="@drawable/ic_fast_forward_24"
                     app:iconSize="32dp" />

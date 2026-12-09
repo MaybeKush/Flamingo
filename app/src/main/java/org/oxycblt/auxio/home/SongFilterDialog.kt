@@ -29,9 +29,9 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.activityViewModels
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 
 @AndroidEntryPoint
 class SongFilterDialog : DialogFragment() {
@@ -93,7 +93,7 @@ class SongFilterDialog : DialogFragment() {
         form.addView(label(getString(R.string.lbl_filter_text)))
         form.addView(textEdit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap))
 
-        return MaterialAlertDialogBuilder(context)
+        return SfxDialogBuilder(context)
             .setTitle(R.string.lbl_filter_songs)
             .setView(form)
             .setNegativeButton(android.R.string.cancel, null)

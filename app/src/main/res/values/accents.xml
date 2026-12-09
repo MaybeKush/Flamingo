@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent_orange">#F76B00</color>
+    <color name="accent_cyan">#00A9C6</color>
+    <color name="accent_blue">#2979FF</color>
+    <color name="accent_violet">#8B3DFF</color>
+    <color name="accent_hot_pink">#FC1B63</color>
+    <color name="accent_cherry_red">#DC0F1E</color>
+    <color name="accent_leaf_green">#3A9D2F</color>
+
+    <!-- Laid over the theme. Hot pink has none, it's the themes as they are -->
+    <style name="ThemeOverlay.Flamingo.Orange" parent="">
+        <item name="colorPrimary">@color/accent_orange</item>
+        <item name="colorPrimaryInverse">@color/accent_orange</item>
+        <item name="colorPrimaryContainer">#582E0E</item>
+        <item name="colorTertiary">#FFAB6B</item>
+        <item name="colorTertiaryContainer">#382414</item>
+        <item name="colorPrimaryFixed">#FFEBDB</item>
+        <item name="colorOnPrimaryFixed">#3D1B00</item>
+        <item name="colorPrimaryFixedDim">#FFD4B2</item>
+        <item name="colorOnPrimaryFixedVariant">#8F3E00</item>
+        <item name="colorTertiaryFixed">#FFEBDB</item>
+        <item name="colorOnTertiaryFixed">#3D1B00</item>
+        <item name="colorTertiaryFixedDim">#FFD4B2</item>
+        <item name="colorOnTertiaryFixedVariant">#8F3E00</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Orange.Retro" parent="ThemeOverlay.Flamingo.Orange">
+        <item name="colorPrimaryContainer">#B96627</item>
+        <item name="colorTertiary">#FFB47A</item>
+        <item name="colorTertiaryContainer">#694326</item>
+        <item name="flamingoAccentLight">#FFBF8F</item>
+        <item name="flamingoAccentDark">#B96627</item>
+        <item name="flamingoPlayingRow">@color/accent_orange</item>
+        <item name="flamingoPlayingSubText">#FFF1E5</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Orange.Glass" parent="ThemeOverlay.Flamingo.Orange">
+        <item name="colorPrimaryContainer">#8A4714</item>
+        <item name="flamingoPlayingRow">#4DF76B00</item>
+        <item name="flamingoPlayingSubText">#FFF1E5</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Cyan" parent="">
+        <item name="colorPrimary">@color/accent_cyan</item>
+        <item name="colorPrimaryInverse">@color/accent_cyan</item>
+        <item name="colorPrimaryContainer">#0E4D58</item>
+        <item name="colorTertiary">#6BE9FF</item>
+        <item name="colorTertiaryContainer">#143338</item>
+        <item name="colorPrimaryFixed">#DBFAFF</item>
+        <item name="colorOnPrimaryFixed">#00343D</item>
+        <item name="colorPrimaryFixedDim">#B2F4FF</item>
+        <item name="colorOnPrimaryFixedVariant">#007A8F</item>
+        <item name="colorTertiaryFixed">#DBFAFF</item>
+        <item name="colorOnTertiaryFixed">#00343D</item>
+        <item name="colorTertiaryFixedDim">#B2F4FF</item>
+        <item name="colorOnTertiaryFixedVariant">#007A8F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Cyan.Retro" parent="ThemeOverlay.Flamingo.Cyan">
+        <item name="colorPrimaryContainer">#27A4B9</item>
+        <item name="colorTertiary">#7AECFF</item>
+        <item name="colorTertiaryContainer">#265F69</item>
+        <item name="flamingoAccentLight">#8FEFFF</item>
+        <item name="flamingoAccentDark">#27A4B9</item>
+        <item name="flamingoPlayingRow">@color/accent_cyan</item>
+        <item name="flamingoPlayingSubText">#E5FBFF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Cyan.Glass" parent="ThemeOverlay.Flamingo.Cyan">
+        <item name="colorPrimaryContainer">#14798A</item>
+        <item name="flamingoPlayingRow">#4D00A9C6</item>
+        <item name="flamingoPlayingSubText">#E5FBFF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Blue" parent="">
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorPrimaryInverse">@color/accent_blue</item>
+        <item name="colorPrimaryContainer">#0E2A58</item>
+        <item name="colorTertiary">#6BA2FF</item>
+        <item name="colorTertiaryContainer">#142238</item>
+        <item name="colorPrimaryFixed">#DBE9FF</item>
+        <item name="colorOnPrimaryFixed">#00173D</item>
+        <item name="colorPrimaryFixedDim">#B2CFFF</item>
+        <item name="colorOnPrimaryFixedVariant">#00358F</item>
+        <item name="colorTertiaryFixed">#DBE9FF</item>
+        <item name="colorOnTertiaryFixed">#00173D</item>
+        <item name="colorTertiaryFixedDim">#B2CFFF</item>
+        <item name="colorOnTertiaryFixedVariant">#00358F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Blue.Retro" parent="ThemeOverlay.Flamingo.Blue">
+        <item name="colorPrimaryContainer">#275EB9</item>
+        <item name="colorTertiary">#7AACFF</item>
+        <item name="colorTertiaryContainer">#263F69</item>
+        <item name="flamingoAccentLight">#8FB9FF</item>
+        <item name="flamingoAccentDark">#275EB9</item>
+        <item name="flamingoPlayingRow">@color/accent_blue</item>
+        <item name="flamingoPlayingSubText">#E5EFFF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Blue.Glass" parent="ThemeOverlay.Flamingo.Blue">
+        <item name="colorPrimaryContainer">#14408A</item>
+        <item name="flamingoPlayingRow">#4D2979FF</item>
+        <item name="flamingoPlayingSubText">#E5EFFF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Violet" parent="">
+        <item name="colorPrimary">@color/accent_violet</item>
+        <item name="colorPrimaryInverse">@color/accent_violet</item>
+        <item name="colorPrimaryContainer">#2C0E58</item>
+        <item name="colorTertiary">#A76BFF</item>
+        <item name="colorTertiaryContainer">#231438</item>
+        <item name="colorPrimaryFixed">#EADBFF</item>
+        <item name="colorOnPrimaryFixed">#19003D</item>
+        <item name="colorPrimaryFixedDim">#D1B2FF</item>
+        <item name="colorOnPrimaryFixedVariant">#39008F</item>
+        <item name="colorTertiaryFixed">#EADBFF</item>
+        <item name="colorOnTertiaryFixed">#19003D</item>
+        <item name="colorTertiaryFixedDim">#D1B2FF</item>
+        <item name="colorOnTertiaryFixedVariant">#39008F</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Violet.Retro" parent="ThemeOverlay.Flamingo.Violet">
+        <item name="colorPrimaryContainer">#6227B9</item>
+        <item name="colorTertiary">#B07AFF</item>
+        <item name="colorTertiaryContainer">#412669</item>
+        <item name="flamingoAccentLight">#BC8FFF</item>
+        <item name="flamingoAccentDark">#6227B9</item>
+        <item name="flamingoPlayingRow">@color/accent_violet</item>
+        <item name="flamingoPlayingSubText">#F0E5FF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Violet.Glass" parent="ThemeOverlay.Flamingo.Violet">
+        <item name="colorPrimaryContainer">#43148A</item>
+        <item name="flamingoPlayingRow">#4D8B3DFF</item>
+        <item name="flamingoPlayingSubText">#F0E5FF</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.CherryRed" parent="">
+        <item name="colorPrimary">@color/accent_cherry_red</item>
+        <item name="colorPrimaryInverse">@color/accent_cherry_red</item>
+        <item name="colorPrimaryContainer">#580E14</item>
+        <item name="colorTertiary">#FF6B76</item>
+        <item name="colorTertiaryContainer">#381417</item>
+        <item name="colorPrimaryFixed">#FFDBDE</item>
+        <item name="colorOnPrimaryFixed">#3D0004</item>
+        <item name="colorPrimaryFixedDim">#FFB2B8</item>
+        <item name="colorOnPrimaryFixedVariant">#8F000A</item>
+        <item name="colorTertiaryFixed">#FFDBDE</item>
+        <item name="colorOnTertiaryFixed">#3D0004</item>
+        <item name="colorTertiaryFixedDim">#FFB2B8</item>
+        <item name="colorOnTertiaryFixedVariant">#8F000A</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.CherryRed.Retro" parent="ThemeOverlay.Flamingo.CherryRed">
+        <item name="colorPrimaryContainer">#B92732</item>
+        <item name="colorTertiary">#FF7A84</item>
+        <item name="colorTertiaryContainer">#69262B</item>
+        <item name="flamingoAccentLight">#FF8F97</item>
+        <item name="flamingoAccentDark">#B92732</item>
+        <item name="flamingoPlayingRow">@color/accent_cherry_red</item>
+        <item name="flamingoPlayingSubText">#FFE5E7</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.CherryRed.Glass" parent="ThemeOverlay.Flamingo.CherryRed">
+        <item name="colorPrimaryContainer">#8A141C</item>
+        <item name="flamingoPlayingRow">#4DDC0F1E</item>
+        <item name="flamingoPlayingSubText">#FFE5E7</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.LeafGreen" parent="">
+        <item name="colorPrimary">@color/accent_leaf_green</item>
+        <item name="colorPrimaryInverse">@color/accent_leaf_green</item>
+        <item name="colorPrimaryContainer">#1D4F17</item>
+        <item name="colorTertiary">#88ED7D</item>
+        <item name="colorTertiaryContainer">#1B3419</item>
+        <item name="colorPrimaryFixed">#E2FBE0</item>
+        <item name="colorOnPrimaryFixed">#0C3608</item>
+        <item name="colorPrimaryFixedDim">#C2F6BC</item>
+        <item name="colorOnPrimaryFixedVariant">#1C7D12</item>
+        <item name="colorTertiaryFixed">#E2FBE0</item>
+        <item name="colorOnTertiaryFixed">#0C3608</item>
+        <item name="colorTertiaryFixedDim">#C2F6BC</item>
+        <item name="colorOnTertiaryFixedVariant">#1C7D12</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.LeafGreen.Retro" parent="ThemeOverlay.Flamingo.LeafGreen">
+        <item name="colorPrimaryContainer">#44A739</item>
+        <item name="colorTertiary">#95EF8B</item>
+        <item name="colorTertiaryContainer">#33612E</item>
+        <item name="flamingoAccentLight">#A5F19D</item>
+        <item name="flamingoAccentDark">#44A739</item>
+        <item name="flamingoPlayingRow">@color/accent_leaf_green</item>
+        <item name="flamingoPlayingSubText">#EBFCE9</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.LeafGreen.Glass" parent="ThemeOverlay.Flamingo.LeafGreen">
+        <item name="colorPrimaryContainer">#2B7C22</item>
+        <item name="flamingoPlayingRow">#4D3A9D2F</item>
+        <item name="flamingoPlayingSubText">#EBFCE9</item>
+    </style>
+</resources>

@@ -29,12 +29,12 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.musikr.Song
 
 /** The dialogs behind the lyrics buttons: find (pick from online results), edit and offset. */
@@ -63,7 +63,7 @@ class LyricsActions(
             val box = FrameLayout(context)
             box.setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
             box.addView(input, FrameLayout.LayoutParams(-1, -2))
-            MaterialAlertDialogBuilder(context)
+            SfxDialogBuilder(context)
                 .setTitle(R.string.lbl_lyrics_edit)
                 .setView(box)
                 .setPositiveButton(R.string.lbl_lyrics_save) { _, _ ->
@@ -114,7 +114,7 @@ class LyricsActions(
             repository.setOffsetMs(song, offset)
             onChanged(offset)
         }
-        MaterialAlertDialogBuilder(context)
+        SfxDialogBuilder(context)
             .setTitle(R.string.lbl_lyrics_offset)
             .setMessage(R.string.lng_lyrics_offset)
             .setView(box)
@@ -163,7 +163,7 @@ class LyricsActions(
         column.addView(status)
         column.addView(list, LinearLayout.LayoutParams(-1, (280 * dp).toInt()))
         val dialog =
-            MaterialAlertDialogBuilder(context)
+            SfxDialogBuilder(context)
                 .setTitle(R.string.lbl_lyrics_manual)
                 .setView(column)
                 .setNegativeButton(R.string.lbl_cancel, null)
