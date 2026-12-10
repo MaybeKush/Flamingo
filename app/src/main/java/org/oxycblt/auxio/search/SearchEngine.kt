@@ -48,7 +48,7 @@ interface SearchEngine {
      *
      * @param items The items to search over.
      * @param query The query to search for.
-     * @return A list of items filtered by the given query.
+     * @return A list of items filtered by the given query, closest first.
      */
     suspend fun search(
         items: Items,
@@ -65,6 +65,7 @@ interface SearchEngine {
      * @param artists A list of [Artist]s, null if empty.
      * @param genres A list of [Genre]s, null if empty.
      * @param playlists A list of [Playlist], null if empty.
+     * @param matches How close each of the items is. Only there in the output.
      */
     data class Items(
         val songs: Collection<Song>? = null,
@@ -72,8 +73,27 @@ interface SearchEngine {
         val artists: Collection<Artist>? = null,
         val genres: Collection<Genre>? = null,
         val playlists: Collection<Playlist>? = null,
+        val matches: Map<Music, Match> = emptyMap(),
     )
+
+    /** How close an item is in [percent], and [where] the words were for items that are tied. */
+    data class Match(val percent: Int, val where: Where)
+
+    /** Better places first. */
+    enum class Where {
+        WHOLE_NAME,
+        NAME_START,
+        NAME,
+        DETAILS,
+        LYRICS,
+    }
 }
+
+/** Equally close ones stay in the order they were in. */
+fun <T : Music> List<T>.closestFirst(matches: Map<Music, SearchEngine.Match>): List<T> =
+    sortedWith(
+        compareByDescending<T> { matches[it]?.percent ?: 0 }.thenBy { matches[it]?.where },
+    )
 
 class SearchEngineImpl
 @Inject
@@ -93,21 +113,26 @@ constructor(
         L.d("Launching search for $query")
         val job: CoroutineContext = coroutineContext
         if (__normalized.size > MAX_NORMALIZED) __normalized.clear()
-        val songMatches: List<Song>? =
-            items.songs?.searchListImpl(query, job, fuzzy) { song ->
-                val artists = song.artists.joinToString(" ") { it.name.resolve(context) }
-                "${song.path.name ?: ""} ${song.album.name.resolve(context)} $artists"
+        val matches = HashMap<Music, SearchEngine.Match>()
+        var songs: List<Song>? =
+            items.songs?.searchListImpl(query, job, fuzzy, matches) { song ->
+                listOf(
+                    song.artists.joinToString(" ") { it.name.resolve(context) },
+                    song.album.name.resolve(context),
+                    song.path.name ?: "",
+                )
             }
+        if (lyrics && items.songs != null) {
+            val extra: List<Song> = lyricMatches(items.songs, query, job, fuzzy, matches)
+            songs = ((songs ?: emptyList()) + extra).closestFirst(matches).ifEmpty { null }
+        }
         return SearchEngine.Items(
-            songs =
-                if (lyrics && items.songs != null) {
-                    val extra: List<Song> = lyricMatches(items.songs, query, songMatches, job)
-                    if (extra.isEmpty()) songMatches else (songMatches ?: emptyList()) + extra
-                } else songMatches,
-            albums = items.albums?.searchListImpl(query, job, fuzzy),
-            artists = items.artists?.searchListImpl(query, job, fuzzy),
-            genres = items.genres?.searchListImpl(query, job, fuzzy),
-            playlists = items.playlists?.searchListImpl(query, job, fuzzy),
+            songs = songs,
+            albums = items.albums?.searchListImpl(query, job, fuzzy, matches),
+            artists = items.artists?.searchListImpl(query, job, fuzzy, matches),
+            genres = items.genres?.searchListImpl(query, job, fuzzy, matches),
+            playlists = items.playlists?.searchListImpl(query, job, fuzzy, matches),
+            matches = matches,
         )
     }
 
@@ -116,53 +141,85 @@ constructor(
      *
      * @param query The query to search for. The routine will compare this query to the names of
      *   each object in the list and
-     * @param fallback Additional comparison code to run if the item does not match the query
-     *   initially. This can be used to compare against additional attributes to improve search
-     *   result quality.
+     * @param matches Where to put how close each result is.
+     * @param details Additional attributes to look for the words in, next to the name.
      */
     private inline fun <T : Music> Collection<T>.searchListImpl(
         query: String,
         job: CoroutineContext,
         fuzzy: Boolean,
-        extraText: (T) -> String = { "" },
+        matches: MutableMap<Music, SearchEngine.Match>,
+        details: (T) -> List<String> = { emptyList() },
     ): List<T>? {
-        val tokens = query.lowercase().split(' ').filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return null
-        val normalizedTokens: List<String> = tokens.map { normalize(it) }
-        val matches = mutableListOf<Pair<T, Int>>()
+        val wanted: String = normalize(query)
+        val words: List<String> = wanted.split(' ').filter { it.isNotEmpty() }
+        val matcher = WordMatcher(words, fuzzy)
+        val found = mutableListOf<T>()
         for ((i, item) in withIndex()) {
             // A newer keystroke cancels this search, stop scanning instead of finishing it
             if (i % CANCEL_CHECK_EVERY == 0) job.ensureActive()
             val name = item.name
             val resolved = name.resolve(context)
-            val sort = (name as? Name.Known)?.sort ?: ""
-            val haystack = "$resolved $sort ${extraText(item)}"
-            val normalized: String = __normalized.getOrPut(haystack) { normalize(haystack) }
-            val score = fuzzyScore(query, normalizedTokens, resolved, normalized, fuzzy)
-            if (score > 0) matches.add(item to score)
+            if (words.isEmpty()) {
+                // Nothing but punctuation
+                if (query.isBlank() || query !in resolved) continue
+                matches[item] = SearchEngine.Match(100, SearchEngine.Where.NAME)
+                found.add(item)
+                continue
+            }
+            val title: String = normalized(resolved)
+            matcher.start()
+            matcher.read(title)
+            (name as? Name.Known)?.sort?.let { matcher.read(normalized(it)) }
+            val where: SearchEngine.Where =
+                when {
+                    !matcher.complete -> SearchEngine.Where.DETAILS
+                    title == wanted -> SearchEngine.Where.WHOLE_NAME
+                    title.startsWith(wanted) -> SearchEngine.Where.NAME_START
+                    else -> SearchEngine.Where.NAME
+                }
+            if (matcher.percent < 100)
+                for (detail in details(item)) matcher.read(normalized(detail))
+            if (!matcher.complete) continue
+            matches[item] = SearchEngine.Match(matcher.percent, where)
+            found.add(item)
         }
-        return matches.sortedByDescending { it.second }.map { it.first }.ifEmpty { null }
+        return found.closestFirst(matches).ifEmpty { null }
     }
 
-    // Songs whose lyrics have every word of the query, only knows what has been indexed so far
+    // Songs not in [matches] yet that have the words in their lyrics, the ones in there get the
+    // better of the two. Only knows what has been indexed so far
     private fun lyricMatches(
         songs: Collection<Song>,
         query: String,
-        already: List<Song>?,
         job: CoroutineContext,
+        fuzzy: Boolean,
+        matches: MutableMap<Music, SearchEngine.Match>,
     ): List<Song> {
-        val tokens: List<String> = query.lowercase().split(' ').filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return emptyList()
-        val skip: Set<Song> = already?.toSet() ?: emptySet()
+        val words: List<String> = plainWords(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        // One or two words with a typo would match half of the library
+        val loose: Boolean = fuzzy && words.size >= MIN_LOOSE_WORDS
+        val matcher = WordMatcher(words, loose)
         val found = mutableListOf<Song>()
         for ((i, song) in songs.withIndex()) {
             if (i % CANCEL_CHECK_EVERY == 0) job.ensureActive()
-            if (song in skip) continue
+            val before: SearchEngine.Match? = matches[song]
+            if (before?.percent == 100) continue
             val text: String = lyricsIndex.textOf(song) ?: continue
-            if (tokens.all { text.contains(it) }) found.add(song)
+            if (!matcher.worthReading(text)) continue
+            matcher.start()
+            matcher.read(text)
+            val percent: Int = matcher.percent
+            if (!matcher.complete && (!loose || percent < MIN_LYRICS_PERCENT)) continue
+            if (before != null && before.percent >= percent) continue
+            matches[song] = SearchEngine.Match(percent, SearchEngine.Where.LYRICS)
+            if (before == null) found.add(song)
         }
         return found
     }
+
+    private fun normalized(text: String): String = __normalized.getOrPut(text) { normalize(text) }
 
     private fun normalize(text: String) =
         NORMALIZE_POST_PROCESSING_REGEX.replace(
@@ -171,54 +228,12 @@ constructor(
             )
             .lowercase()
 
-    // 0 = no match. Higher = closer
-    private fun fuzzyScore(
-        query: String,
-        tokens: List<String>,
-        name: String,
-        haystack: String,
-        fuzzy: Boolean,
-    ): Int {
-        if (name.contains(query, ignoreCase = true)) {
-            return if (name.startsWith(query, ignoreCase = true)) 100 else 90
-        }
-        var words: List<String>? = null
-        var score = 80
-        for (t in tokens) {
-            if (haystack.contains(t)) continue
-            val maxEdits = if (!fuzzy) 0 else if (t.length >= 7) 2 else if (t.length >= 4) 1 else 0
-            if (maxEdits == 0) return 0
-            // Only split when a token needs the typo check
-            val split: List<String> =
-                words ?: haystack.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
-            words = split
-            val close = split.any { w ->
-                editDistance(t, w.take(t.length + 1)) <= maxEdits || editDistance(t, w) <= maxEdits
-            }
-            if (!close) return 0
-            score -= 20
-        }
-        return score
-    }
-
-    private fun editDistance(a: String, b: String): Int {
-        if (kotlin.math.abs(a.length - b.length) > 2) return 99
-        var prev = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            val cur = IntArray(b.length + 1)
-            cur[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-            }
-            prev = cur
-        }
-        return prev[b.length]
-    }
-
     private companion object {
         const val CANCEL_CHECK_EVERY = 256
-        const val MAX_NORMALIZED = 60_000
+        const val MAX_NORMALIZED = 120_000
+        // Less than this of a query with a few words in the lyrics is just noise
+        const val MIN_LYRICS_PERCENT = 60
+        const val MIN_LOOSE_WORDS = 3
 
         /**
          * Converts the output of [Normalizer] to remove any junk characters added by it's

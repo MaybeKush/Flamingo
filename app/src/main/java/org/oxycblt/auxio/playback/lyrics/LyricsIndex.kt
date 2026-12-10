@@ -30,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import org.oxycblt.auxio.search.plainWords
 import org.oxycblt.musikr.Song
 
 /**
@@ -72,7 +73,7 @@ constructor(
                 val k: String = key(song)
                 if (texts.containsKey(k)) continue
                 // Empty means checked and nothing there, so it isn't read again
-                texts[k] = runCatching { lyricsRepository.textOf(song) }.getOrNull() ?: ""
+                texts[k] = plain(runCatching { lyricsRepository.textOf(song) }.getOrNull())
                 if (++sinceSave >= SAVE_EVERY) {
                     sinceSave = 0
                     save()
@@ -85,7 +86,7 @@ constructor(
     /** Reads [song] again, for when its lyrics changed. */
     suspend fun reread(song: Song) {
         loadFromDisk()
-        texts[key(song)] = lyricsRepository.textOf(song) ?: ""
+        texts[key(song)] = plain(lyricsRepository.textOf(song))
     }
 
     /** Writes the index out, if it was ever loaded. */
@@ -95,6 +96,10 @@ constructor(
 
     private fun key(song: Song): String = song.uid.toString()
 
+    // Blank would read as no lyrics at all, so a lone "♪" stays as it is
+    private fun plain(text: String?): String =
+        if (text == null) "" else plainWords(text).ifEmpty { text }
+
     @Synchronized
     private fun loadFromDisk() {
         if (__loaded) return
@@ -103,7 +108,7 @@ constructor(
             if (!file.isFile) return
             file.forEachLine {
                 val tab: Int = it.indexOf('\t')
-                if (tab > 0) texts[it.substring(0, tab)] = it.substring(tab + 1)
+                if (tab > 0) texts[it.substring(0, tab)] = plain(it.substring(tab + 1))
             }
         }
     }

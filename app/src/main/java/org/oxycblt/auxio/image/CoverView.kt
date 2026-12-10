@@ -187,6 +187,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         styledAttrs.recycle()
 
         image = ImageView(context, attrs)
+        // Covers that aren't square fill the box instead of sitting in it
+        image.scaleType = ImageView.ScaleType.CENTER_CROP
 
         // Initialize the playback indicator if enabled.
         playbackIndicator =

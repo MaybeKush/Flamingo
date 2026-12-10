@@ -531,7 +531,13 @@ class PlaybackPanelFragment :
         binding.playbackPlayPause.backgroundTintList =
             context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
         binding.playbackPlayPause.iconTint = context.getAttrColorCompat(MR.attr.colorOnPrimary)
-        (binding.playbackPlayPause.foreground as? PixelBevel)?.toggles = false
+        (binding.playbackPlayPause.foreground as? PixelBevel)?.apply {
+            toggles = false
+            scale = 2.5f
+        }
+        for (skip in listOf(binding.playbackSkipPrev, binding.playbackSkipNext)) (skip.foreground
+                as? PixelBevel)
+            ?.scale = 1.5f
         for (button in
             listOf(binding.playbackSkipPrev, binding.playbackPlayPause, binding.playbackSkipNext)) {
             button.shapeAppearanceModel = cutShape(0.3f)
@@ -545,6 +551,15 @@ class PlaybackPanelFragment :
         binding.playbackArtist.setTextColor(
             context.getAttrColorCompat(MR.attr.colorOnSurfaceVariant),
         )
+        // Rate and more sit under the framed cover, into the title's room if they have to
+        for (row in listOf(binding.playbackCoverStart, binding.playbackCoverEnd)) {
+            row.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+                topToBottom = R.id.playback_pager
+                bottomMargin = 0
+                topMargin = (2 * dp).toInt()
+            }
+        }
     }
 
     private fun setupGlass(binding: FragmentPlaybackPanelBinding) {
@@ -1209,28 +1224,30 @@ class PlaybackPanelFragment :
         // Actual snippet here was codex, just cleaned & adapted it / cognitive ownership
         requireBinding().playbackPager.apply {
             if (!isAttachedToWindow) {
-                post { updatePagerImpl(queue) }
+                post { updatePagerImpl() }
                 return
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isHardwareAccelerated) {
                 // New version using post-Q frame hooks
                 viewTreeObserver.registerFrameCommitCallback {
-                    post { postOnAnimation { updatePagerImpl(queue) } }
+                    post { postOnAnimation { updatePagerImpl() } }
                 }
                 postInvalidateOnAnimation()
             } else {
                 // Let current layout happen, then wait for the next to conclude
-                postOnAnimation { postOnAnimation { updatePagerImpl(queue) } }
+                postOnAnimation { postOnAnimation { updatePagerImpl() } }
             }
         }
     }
 
-    private fun updatePagerImpl(queue: PagerQueue) {
+    private fun updatePagerImpl() {
         // Android insanity means this may be executed after view destruction
         // but only on some devices.
         val binding = binding ?: return
 
+        // The command covers everything up to now, so the queue has to be the latest too
+        val queue: PagerQueue = playbackModel.pagerQueue.value
         val command = playbackModel.pagerCommand.consume()
         if (command == null) {
             // This probably shouldn't happen in practice, as QueueViewModel directly
@@ -1239,14 +1256,14 @@ class PlaybackPanelFragment :
             //
             // If it does happen we should just make sure the UI state is aligned. Don't
             // want broken UI.
-            coverPagerAdapter.update(queue.queue, null)
-            binding.playbackPager.setCurrentItem(queue.index, false)
+            coverPagerAdapter.update(queue.queue, null, ::alignPager)
             return
         }
 
         if (command.update != null) {
             // queue needs to be updated.
-            coverPagerAdapter.update(queue.queue, command.update)
+            coverPagerAdapter.update(queue.queue, command.update, ::alignPager)
+            return
         }
 
         if (command.scroll != null) {
@@ -1258,12 +1275,18 @@ class PlaybackPanelFragment :
                 // user scroll, carry on
                 return
             }
-            if (command.update == null && abs(delta) == 1) {
+            if (abs(delta) == 1) {
                 binding.playbackPager.smoothScrollByPageTo(command.scroll)
             } else {
                 binding.playbackPager.setCurrentItem(command.scroll, false)
             }
         }
+    }
+
+    private fun alignPager() {
+        val pager = binding?.playbackPager ?: return
+        val index: Int = playbackModel.pagerQueue.value.index
+        if (pager.currentItem != index) pager.setCurrentItem(index, false)
     }
 
     // Jumps to the song in whatever page is open, wobbles the title if it isn't in there

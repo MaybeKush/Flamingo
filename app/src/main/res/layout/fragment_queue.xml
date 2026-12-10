@@ -68,11 +68,21 @@
             android:background="?attr/flamingoSelectPanel"
             android:clickable="true"
             android:clipChildren="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
             android:visibility="gone">
+            <org.oxycblt.auxio.ui.ShuffleZone
+                android:id="@+id/queue_selection_zone"
+                android:layout_width="match_parent"
+                android:layout_height="56dp" />
+            <LinearLayout
+                android:id="@+id/queue_selection_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/queue_selection_playlist"
@@ -86,6 +96,12 @@
                     android:contentDescription="@string/lbl_queue_short"
                     android:text="@string/lbl_sel_queue"
                     app:drawableTopCompat="@drawable/ic_add_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
+                    android:id="@+id/queue_selection_add"
+                    style="@style/Widget.Flamingo.SelectionButton"
+                    android:contentDescription="@string/lbl_queue_add"
+                    android:text="@string/lbl_sel_queue"
+                    app:drawableTopCompat="@drawable/ic_sel_queue_24" />
                 <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/queue_selection_next"
                     style="@style/Widget.Flamingo.SelectionButton"
@@ -105,6 +121,7 @@
                     android:text="@string/lbl_sel_shuffle"
                     android:visibility="gone"
                     app:drawableTopCompat="@drawable/ic_shuffle_off_24" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 

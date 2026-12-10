@@ -264,7 +264,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             addOnItemTouchListener(PinchZoomListener(context) { searchZoom.step(it) })
             (layoutManager as GridLayoutManager).setFullWidthLookup {
                 val item =
-                    searchModel.searchResults.value.getOrElse(it) {
+                    searchModel.searchResults.value.items.getOrElse(it) {
                         return@setFullWidthLookup false
                     }
                 item is PlainDivider || item is PlainHeader
@@ -308,7 +308,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
     }
 
     override fun displayedItems(): List<Music> =
-        searchModel.searchResults.value.filterIsInstance<Music>()
+        searchModel.searchResults.value.items.filterIsInstance<Music>()
 
     override fun onOpenMenu(item: Music) {
         when (item) {
@@ -349,7 +349,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         // Old requests are stale, only act on fresh ones
         if (SystemClock.elapsedRealtime() - request > 1500) return
         val song: Song = playbackModel.song.value ?: return
-        val pos: Int = searchModel.searchResults.value.indexOf(song)
+        val pos: Int = searchModel.searchResults.value.items.indexOf(song)
         if (pos == -1) return
         val recycler = requireBinding().searchRecycler
         (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
@@ -359,8 +359,9 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         homeModel.reportLocated()
     }
 
-    private fun updateSearchResults(results: List<Item>) {
+    private fun updateSearchResults(searchResults: SearchResults) {
         val binding = requireBinding()
+        val results: List<Item> = searchResults.items
         // Don't show the RecyclerView (and it's stray overscroll effects) when there
         // are no results.
         binding.searchRecycler.isInvisible = results.isEmpty()
@@ -369,6 +370,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             // the query actually changes instead of once every re-creation event, but sadly
             // that doesn't seem possible.
             L.d("Update finished, scrolling to top")
+            searchAdapter.matches = searchResults.matches
             binding.searchRecycler.scrollToPosition(0)
             if (results.isEmpty()) {
                 // Expand the appbar when we no longer have results.

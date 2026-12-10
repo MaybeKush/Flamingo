@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true"
     android:overScrollMode="never"
     android:scrollbars="none">
@@ -12,6 +13,7 @@
         android:id="@+id/playback_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
         android:minHeight="520dp">
 
         <androidx.viewpager2.widget.ViewPager2
@@ -287,6 +289,7 @@
             android:id="@+id/playback_seek_bar"
             android:layout_width="0dp"
             android:layout_height="170dp"
+            android:clipChildren="false"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />

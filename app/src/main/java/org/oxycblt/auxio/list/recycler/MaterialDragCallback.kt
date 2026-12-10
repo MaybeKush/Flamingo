@@ -19,8 +19,10 @@
 package org.oxycblt.auxio.list.recycler
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.view.View
 import androidx.core.view.isInvisible
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -72,6 +74,10 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
     private val itemAlphaSpring = Effect.DEFAULT
     private val itemTranslateZString = Spatial.DEFAULT
     private val itemAnims = mutableMapOf<View, AnimBundle>()
+    private var __swipeX = 0f
+    private var __swipeAt = 0L
+    private var __swipeVx = 0f
+    private var __flung = false
 
     final override fun getMovementFlags(
         recyclerView: RecyclerView,
@@ -85,6 +91,31 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
         } else {
             0
         }
+
+    // The library only counts a fling when it's more sideways than downwards, a thumb swiping down
+    // never is. So the speed is read here and a fast one only needs a little travel
+    override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float =
+        if (__flung && SystemClock.uptimeMillis() - __swipeAt < FLING_STALE_MS) FLING_THRESHOLD
+        else super.getSwipeThreshold(viewHolder)
+
+    private fun trackSwipe(context: Context, dX: Float) {
+        val now: Long = SystemClock.uptimeMillis()
+        val elapsed: Long = now - __swipeAt
+        if (__swipeAt != 0L && elapsed > 0) {
+            val vx: Float = (dX - __swipeX) * 1000f / elapsed
+            __swipeVx = __swipeVx * 0.4f + vx * 0.6f
+        }
+        __swipeX = dX
+        __swipeAt = now
+        val escape: Float = FLING_SPEED_DP * context.resources.displayMetrics.density
+        __flung = abs(__swipeVx) >= escape && __swipeVx * dX > 0f
+    }
+
+    private fun resetSwipe() {
+        __swipeAt = 0L
+        __swipeVx = 0f
+        __flung = false
+    }
 
     override fun interpolateOutOfBoundsScroll(
         recyclerView: RecyclerView,
@@ -158,6 +189,7 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
         // the FrameLayout within the item.
         if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE) {
             holder.delete.isInvisible = dX == 0f
+            if (isCurrentlyActive) trackSwipe(recyclerView.context, dX)
         }
 
         // Update other translations. We do not call the default implementation, so we must do
@@ -175,6 +207,7 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
         // When an elevated item is cleared, we reset the elevation using another animation.
         val holder = viewHolder as ViewHolder
         (recyclerView.adapter as? FlexibleListAdapter<*, *>)?.holdFollow(false)
+        resetSwipe()
 
         // This function can be called multiple times, so only start the animation when the view's
         // translationZ is already non-zero.
@@ -223,5 +256,8 @@ abstract class MaterialDragCallback : ItemTouchHelper.Callback() {
     companion object {
         const val MINIMUM_INITIAL_DRAG_VELOCITY = 10
         const val MAXIMUM_INITIAL_DRAG_VELOCITY = 25
+        private const val FLING_THRESHOLD = 0.1f
+        private const val FLING_SPEED_DP = 120f
+        private const val FLING_STALE_MS = 100L
     }
 }

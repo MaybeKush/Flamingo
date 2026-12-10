@@ -37,7 +37,7 @@ import org.oxycblt.musikr.Song
 class QueueGroupDrag(
     private val recycler: RecyclerView,
     private val adapter: QueueAdapter,
-    private val holder: RecyclerView.ViewHolder,
+    val holder: RecyclerView.ViewHolder,
     val positions: Set<Int>,
     private val queue: List<Song>,
     private val index: Int,

@@ -21,7 +21,10 @@ package org.oxycblt.auxio.ui.retro
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewPropertyAnimator
@@ -29,6 +32,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AnimationUtils
 import android.view.animation.Interpolator
 import android.view.animation.PathInterpolator
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
 import androidx.transition.Visibility
@@ -55,6 +59,78 @@ object PixelBeat {
     }
 }
 
+/** The setting that keeps touch at 20 fps too: fingers move things in steps, swipes included. */
+object TouchFps {
+    var on = false
+        private set
+
+    private var __prefs: SharedPreferences? = null
+    private val __listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == KEY) on = prefs.getBoolean(KEY, true)
+    }
+
+    private const val KEY = "flamingo_touch_fps"
+
+    /** [context] must carry the theme. */
+    fun setup(context: Context) {
+        __prefs?.unregisterOnSharedPreferenceChangeListener(__listener)
+        __prefs = null
+        on = false
+        if (!context.isRetro) return
+        val prefs: SharedPreferences =
+            PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+        on = prefs.getBoolean(KEY, true)
+        prefs.registerOnSharedPreferenceChangeListener(__listener)
+        __prefs = prefs
+    }
+}
+
+/**
+ * Lets one finger move per beat reach the app, so whatever follows the finger steps at 20 fps. The
+ * last one that was held back still goes through at the end of the beat and before a lift.
+ */
+class TouchStepper {
+    private val __handler = Handler(Looper.getMainLooper())
+    private var __lastBeat = -1L
+    private var __held: MotionEvent? = null
+    private var __send: ((MotionEvent) -> Boolean)? = null
+    private val __flush = Runnable { sendHeld() }
+
+    fun dispatch(event: MotionEvent, send: (MotionEvent) -> Boolean): Boolean {
+        if (!TouchFps.on) return send(event)
+        __send = send
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) {
+            sendHeld()
+            __lastBeat = -1L
+            return send(event)
+        }
+        val now: Long = SystemClock.uptimeMillis()
+        val beat: Long = PixelBeat.start(now)
+        if (beat != __lastBeat) {
+            __lastBeat = beat
+            drop()
+            return send(event)
+        }
+        __held?.recycle()
+        __held = MotionEvent.obtain(event)
+        __handler.removeCallbacks(__flush)
+        __handler.postDelayed(__flush, (beat + FRAME_MS - now).toLong().coerceAtLeast(1L))
+        return true
+    }
+
+    private fun sendHeld() {
+        val held: MotionEvent = __held ?: return
+        drop()
+        __send?.invoke(held)
+        held.recycle()
+    }
+
+    private fun drop() {
+        __handler.removeCallbacks(__flush)
+        __held = null
+    }
+}
+
 /** Knows if a finger swipe is what set things off, those stay smooth. */
 object SwipeWatch {
     private const val AFTER_LIFT_MS = 250L
@@ -67,7 +143,7 @@ object SwipeWatch {
     private var __until = 0L
 
     val active: Boolean
-        get() = __swiped && SystemClock.uptimeMillis() < __until
+        get() = !TouchFps.on && __swiped && SystemClock.uptimeMillis() < __until
 
     fun watch(event: MotionEvent, slop: Int) {
         when (event.actionMasked) {

@@ -19,8 +19,18 @@
 package org.oxycblt.auxio.search
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.CharacterStyle
+import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.text.buildSpannedString
+import androidx.core.text.inSpans
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.BasicHeader
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.PlainDivider
@@ -35,6 +45,7 @@ import org.oxycblt.auxio.list.recycler.GenreViewHolder
 import org.oxycblt.auxio.list.recycler.ListZoom
 import org.oxycblt.auxio.list.recycler.PlaylistViewHolder
 import org.oxycblt.auxio.list.recycler.SongViewHolder
+import org.oxycblt.auxio.util.getColorCompat
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -55,6 +66,13 @@ class SearchAdapter(private val listener: SelectableListListener<Music>) :
             field = value
             // Same holders keep their rows, a full reset reshuffles them and every cover reloads
             notifyItemRangeChanged(0, itemCount)
+        }
+
+    var matches: Map<Music, SearchEngine.Match> = emptyMap()
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount, PAYLOAD_MATCH)
         }
 
     // Plays and stars only show from the stats zoom up
@@ -97,9 +115,60 @@ class SearchAdapter(private val listener: SelectableListListener<Music>) :
                 (holder as PlaylistViewHolder).bind(item, listener, zoom, showMenu = false)
             is BasicHeader -> (holder as BasicHeaderViewHolder).bind(item)
         }
+        showMatch(holder, position)
+    }
+
+    override fun onBindViewHolder(
+        holder: RecyclerView.ViewHolder,
+        position: Int,
+        payloads: List<Any>,
+    ) {
+        super.onBindViewHolder(holder, position, payloads)
+        if (PAYLOAD_MATCH in payloads) showMatch(holder, position)
+    }
+
+    private fun showMatch(holder: RecyclerView.ViewHolder, position: Int) {
+        val item: Item = getItem(position)
+        if (item !is Music) return
+        val row: View = holder.itemView
+        val isSong: Boolean = item is Song
+        val name: TextView = row.findViewById(if (isSong) R.id.song_name else R.id.parent_name)
+        val info: TextView = row.findViewById(if (isSong) R.id.song_info else R.id.parent_info)
+        name.removeMatch()
+        info.removeMatch()
+        val match: SearchEngine.Match = matches[item] ?: return
+        val inLyrics: Boolean = match.where == SearchEngine.Where.LYRICS
+        val label: String =
+            row.context.getString(
+                if (inLyrics) R.string.fmt_match_lyrics else R.string.fmt_match,
+                match.percent,
+            )
+        val colors: ColorStateList = row.context.getColorCompat(R.color.sel_row_rating)
+        // The smallest rows only have the name
+        val line: TextView = if (info.isVisible) info else name
+        line.text = buildSpannedString {
+            inSpans(MatchSpan(colors)) { append("$label  ") }
+            append(line.text)
+        }
+    }
+
+    private fun TextView.removeMatch() {
+        val shown: Spanned = text as? Spanned ?: return
+        val span: MatchSpan =
+            shown.getSpans(0, shown.length, MatchSpan::class.java).firstOrNull() ?: return
+        text = shown.subSequence(shown.getSpanEnd(span), shown.length).toString()
+    }
+
+    // Follows the row's state, the playing row is filled with the same pink
+    private class MatchSpan(private val colors: ColorStateList) : CharacterStyle() {
+        override fun updateDrawState(paint: TextPaint) {
+            paint.color = colors.getColorForState(paint.drawableState, colors.defaultColor)
+        }
     }
 
     private companion object {
+        val PAYLOAD_MATCH = Any()
+
         /** A comparator that can be used with DiffUtil. */
         val DIFF_CALLBACK =
             object : SimpleDiffCallback<Item>() {

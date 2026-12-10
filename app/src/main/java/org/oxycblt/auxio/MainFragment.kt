@@ -142,6 +142,8 @@ import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.glass.popIn
+import org.oxycblt.auxio.ui.orShuffled
+import org.oxycblt.auxio.ui.parkInShuffleZone
 import org.oxycblt.auxio.ui.retro.NavSfx
 import org.oxycblt.auxio.ui.retro.PixelKey
 import org.oxycblt.auxio.ui.retro.RetroSfx
@@ -149,12 +151,12 @@ import org.oxycblt.auxio.ui.retro.Sfx
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pinkWhenOn
+import org.oxycblt.auxio.ui.retro.pixelFab
 import org.oxycblt.auxio.ui.retro.pixelFadeThrough
 import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.retro.pixelStrip
 import org.oxycblt.auxio.ui.retro.syncPixelStrip
-import org.oxycblt.auxio.ui.shuffleOnSwipeUp
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.confirmRemove
@@ -223,9 +225,11 @@ class MainFragment :
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
     private var __hideDistance = 0f
-    private val scrollHook = ScrollHook { dy ->
+    private val scrollHook = ScrollHook { dy, upRoom, onScreen ->
         __hideOffset =
             (__hideOffset + dy.coerceIn(-MAX_SCROLL_STEP, MAX_SCROLL_STEP)).coerceAtLeast(0f)
+        // Never more to scroll up than there's list left above, or they could stay down
+        if (onScreen) __hideOffset = min(__hideOffset, upRoom.toFloat())
     }
     private val swipePages =
         object : EatInsetsFrameLayout.Pages {
@@ -694,6 +698,7 @@ class MainFragment :
             setPadding(pad, 0, pad, 0)
         }
         binding.selClose.pixelKey()
+        binding.homeShuffleFab.pixelFab()
     }
 
     private fun setupGlass(binding: FragmentMainBinding) {
@@ -1472,27 +1477,18 @@ class MainFragment :
     }
 
     private fun setupSelectionRow(binding: FragmentMainBinding) {
-        binding.selPlayNext.setOnClickListener {
-            playbackModel.playNext(listModel.takeSelection())
+        binding.selPlayNext.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+            playbackModel.playNext(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_play_next)
         }
-        binding.selQueueAdd.setOnClickListener {
-            playbackModel.addToQueue(listModel.takeSelection())
+        binding.selQueueAdd.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+            playbackModel.addToQueue(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_queue_added)
         }
-        binding.selPlayNext.shuffleOnSwipeUp {
-            playbackModel.playNext(listModel.takeSelection().shuffled())
-            requireContext().showToast(R.string.lng_play_next)
-        }
-        binding.selQueueAdd.shuffleOnSwipeUp {
-            playbackModel.addToQueue(listModel.takeSelection().shuffled())
-            requireContext().showToast(R.string.lng_queue_added)
-        }
-        binding.selQueuePick.setOnClickListener {
-            pickQueue(slots, listModel.peekSelection()) { listModel.dropSelection() }
-        }
-        binding.selQueuePick.shuffleOnSwipeUp {
-            pickQueue(slots, listModel.peekSelection().shuffled()) { listModel.dropSelection() }
+        binding.selQueuePick.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+            pickQueue(slots, listModel.peekSelection().orShuffled(shuffled)) {
+                listModel.dropSelection()
+            }
         }
         binding.selMix.setOnClickListener {
             playbackModel.mixIntoQueue(listModel.takeSelection())

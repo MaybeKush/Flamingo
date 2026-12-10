@@ -24,6 +24,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
+import org.oxycblt.auxio.list.adapter.then
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
@@ -132,17 +133,8 @@ constructor(
         this.index.value = index
     }
 
-    // Edits can pile up before the list catches up, then neither one describes the change
     private fun instruct(next: UpdateInstructions) {
-        val waiting: UpdateInstructions? = _queueInstructions.flow.value
-        _queueInstructions.put(
-            when {
-                waiting == null -> next
-                waiting is UpdateInstructions.Replace || next is UpdateInstructions.Replace ->
-                    UpdateInstructions.Replace(0)
-                else -> UpdateInstructions.Diff
-            },
-        )
+        _queueInstructions.put(_queueInstructions.flow.value.then(next))
     }
 
     override fun onCleared() {

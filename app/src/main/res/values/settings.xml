@@ -72,6 +72,7 @@
     <string name="set_key_acrylic_follow" translatable="false">flamingo_acrylic_follow</string>
     <string name="set_key_retro_header" translatable="false">flamingo_retro_header</string>
     <string name="set_key_sfx_strength" translatable="false">flamingo_sfx_strength</string>
+    <string name="set_key_touch_fps" translatable="false">flamingo_touch_fps</string>
     <string name="set_key_style" translatable="false">flamingo_style</string>
     <string name="set_key_normalize" translatable="false">flamingo_normalize</string>
     <string name="set_key_normalize_multiplier" translatable="false">flamingo_normalize_multiplier</string>

@@ -50,7 +50,8 @@ import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
-import org.oxycblt.auxio.ui.shuffleOnSwipeUp
+import org.oxycblt.auxio.ui.orShuffled
+import org.oxycblt.auxio.ui.parkInShuffleZone
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -78,6 +79,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private var touchHelper: ItemTouchHelper? = null
     private var overlay: QueueOverlay? = null
     private val __hideUndo = Runnable { binding?.queueUndoBar?.isVisible = false }
+    private val __refresh = Runnable { if (binding != null) updateQueue() }
     private val homeModel: HomeViewModel by activityViewModels()
     private val queueZoom by lazy {
         ZoomController(
@@ -164,12 +166,12 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 )
         }
         binding.queueSelectionRemove.setOnClickListener { removeSelected() }
-        binding.queueSelectionNext.setOnClickListener {
-            playbackModel.playNext(selectedSongs())
+        binding.queueSelectionAdd.parkInShuffleZone(binding.queueSelectionZone) { shuffled ->
+            playbackModel.addToQueue(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }
-        binding.queueSelectionNext.shuffleOnSwipeUp {
-            playbackModel.playNext(selectedSongs().shuffled())
+        binding.queueSelectionNext.parkInShuffleZone(binding.queueSelectionZone) { shuffled ->
+            playbackModel.playNext(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }
         binding.queueSelectionShuffle.setOnClickListener {
@@ -185,8 +187,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
 
         // --- VIEWMODEL SETUP ----
+        updateQueue()
         collectImmediately(queueModel.queue, queueModel.index, playbackModel.isPlaying) { _, _, _ ->
-            updateQueue()
+            // This runs in the middle of an edit, with only half of it set
+            binding.queueRecycler.removeCallbacks(__refresh)
+            binding.queueRecycler.post(__refresh)
         }
         collectImmediately(queueModel.added, queueAdapter::setAdded)
         collectImmediately(homeModel.stats) { queueAdapter.refreshStats() }
@@ -202,11 +207,12 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             mapOf(
                 "playlist" to binding.queueSelectionPlaylist,
                 "queue" to binding.queueSelectionQueue,
+                "add" to binding.queueSelectionAdd,
                 "next" to binding.queueSelectionNext,
                 "remove" to binding.queueSelectionRemove,
                 "shuffle" to binding.queueSelectionShuffle,
             ),
-            binding.queueSelectionBar,
+            binding.queueSelectionRow,
         )
     }
 
@@ -241,6 +247,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         __group?.cancel()
         __group = null
         binding.queueUndoBar.removeCallbacks(__hideUndo)
+        binding.queueRecycler.removeCallbacks(__refresh)
         super.onDestroyBinding(binding)
         touchHelper = null
         overlay = null
@@ -259,7 +266,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     override fun onPickUp(viewHolder: RecyclerView.ViewHolder) {
-        if (__group?.started != true) __group = groupFor(viewHolder)
+        showEdits()
+        // The last drop may still be settling
+        __group?.let { dropGroup(it.holder) }
+        if (queueAdapter.itemCount != queueModel.queue.value.size) return
+        __group = groupFor(viewHolder)
         requireNotNull(touchHelper) { "ItemTouchHelper was not available" }.startDrag(viewHolder)
     }
 
@@ -281,8 +292,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
     }
 
-    private fun dropGroup() {
+    private fun dropGroup(holder: RecyclerView.ViewHolder) {
+        showEdits()
         val group: QueueGroupDrag = __group ?: return
+        // An older row settling shouldn't end the drag of a newer one
+        if (group.holder !== holder) return
         __group = null
         if (!group.started || binding == null) return
         val landed: Int = group.finish()
@@ -363,6 +377,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
 
     private fun remove(positions: Set<Int>) {
         val removal = queueModel.removeItems(positions) ?: return
+        showEdits()
         val binding = requireBinding()
         val bar = binding.queueUndoBar
         binding.queueUndoText.text =
@@ -412,6 +427,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueDivider.isInvisible =
             (binding.queueRecycler.layoutManager as LinearLayoutManager)
                 .findFirstCompletelyVisibleItemPosition() < 1
+    }
+
+    // Row positions are off until a waiting edit is shown
+    private fun showEdits() {
+        if (binding != null && queueModel.queueInstructions.flow.value != null) updateQueue()
     }
 
     private fun updateQueue() {

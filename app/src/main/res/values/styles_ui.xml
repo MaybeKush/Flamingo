@@ -502,6 +502,14 @@
         <item name="android:checkable">true</item>
         <item name="materialThemeOverlay">@style/ThemeOverlay.Auxio.Button.PrimaryTonal</item>
     </style>
+    <!-- The small icon button's size, 1.3x. The touch insets stay the same -->
+    <style name="SizeOverlay.Flamingo.MiniPlayPause" parent="SizeOverlay.Material3Expressive.Button.IconButton.Small">
+        <item name="containerPaddingStart">10.4dp</item>
+        <item name="containerPaddingEnd">10.4dp</item>
+        <item name="containerPaddingTop">10.4dp</item>
+        <item name="containerPaddingBottom">10.4dp</item>
+        <item name="containerIconSize">31.2dp</item>
+    </style>
     <style name="ThemeOverlay.Auxio.Button.PrimaryTonal" parent="">
         <item name="colorContainer">?attr/colorPrimaryContainer</item>
         <item name="colorContainerChecked">?attr/colorPrimary</item>

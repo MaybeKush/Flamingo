@@ -64,6 +64,8 @@ import org.oxycblt.auxio.ui.retro.PixelResources
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.ui.retro.SwipeWatch
+import org.oxycblt.auxio.ui.retro.TouchFps
+import org.oxycblt.auxio.ui.retro.TouchStepper
 import org.oxycblt.auxio.ui.retro.isRetroPicked
 import org.oxycblt.auxio.util.openAllFilesAccess
 import org.oxycblt.auxio.util.showToast
@@ -102,6 +104,7 @@ class MainActivity : AppCompatActivity() {
             musicModel.refresh()
         }
     private var __swallowingTouch = false
+    private val __touchStepper = TouchStepper()
     private var __firstFrameDrawn = false
     private var __waitingForFrame = false
     private var __retro: Boolean? = null
@@ -122,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setupTheme()
         RetroSfx.setup(this)
+        TouchFps.setup(this)
         watchForSfx()
         // Inflate the views after setting up the theme so that the theme attributes are applied.
         val binding = ActivityMainBinding.inflate(layoutInflater)
@@ -277,7 +281,9 @@ class MainActivity : AppCompatActivity() {
         SwipeWatch.watch(event, ViewConfiguration.get(this).scaledTouchSlop)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) __swallowingTouch = inDeadSpace(event)
         if (!__swallowingTouch)
-            return RetroSfx.touch(window, event) { super.dispatchTouchEvent(event) }
+            return __touchStepper.dispatch(event) { stepped ->
+                RetroSfx.touch(window, stepped) { super.dispatchTouchEvent(stepped) }
+            }
         // The whole gesture is dropped, so back swipes can't click anything near the edges
         if (
             event.actionMasked == MotionEvent.ACTION_UP ||

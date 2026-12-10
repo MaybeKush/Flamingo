@@ -36,6 +36,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.ShapeAppearanceModel
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -137,13 +138,22 @@ class KeyShading(private val unit: Float) {
 
 /** Raised key look on a button: shine on top, dark ledge below, pushed in while pressed or on. */
 class PixelBevel(private val button: MaterialButton) : Drawable() {
-    private val __unit: Float = button.resources.displayMetrics.density * 2f
-    private val __shading = KeyShading(__unit)
+    private var __unit: Float = button.resources.displayMetrics.density * 2f
+    private var __shading = KeyShading(__unit)
     private val __box = RectF()
     private val __outline = Path()
     private val __insets = Rect()
     private var __pressed = false
     private var __on = false
+
+    /** How thick the shine and ledge are, 1 is the usual key. */
+    var scale = 1f
+        set(value) {
+            field = value
+            __unit = button.resources.displayMetrics.density * 2f * value
+            __shading = KeyShading(__unit)
+            invalidateSelf()
+        }
 
     /** Off for checkable buttons whose checked state isn't a switch, like play/pause. */
     var toggles = true
@@ -195,6 +205,72 @@ class PixelBevel(private val button: MaterialButton) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) {}
 
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Outline, shine and ledge over a round-cornered or cut FAB, which has no stroke of its own. */
+class FabBevel(private val fab: FloatingActionButton) : Drawable() {
+    private val __dp: Float = fab.resources.displayMetrics.density
+    private val __shading = KeyShading((__dp * 2f).roundToInt().toFloat())
+    private val __paint = Paint().apply { color = fab.context.getColor(R.color.retro_outline) }
+    private val __outer = Path()
+    private val __inner = Path()
+    private val __ring = Path()
+    private val __box = RectF()
+    private var __cut = 0f
+    private var __stroke = 0f
+    private var __sunk = false
+
+    override fun onBoundsChange(bounds: Rect) {
+        __stroke = 2 * __dp
+        __cut =
+            fab.shapeAppearanceModel.topLeftCornerSize
+                .getCornerSize(RectF(bounds))
+                .coerceAtMost(
+                    bounds.width() / 2f,
+                )
+        __box.set(bounds)
+        __outer.rewind()
+        __outer.addCutRect(__box, __cut, __cut, __cut, __cut)
+        __box.inset(__stroke, __stroke)
+        val inner: Float = max(__cut - __stroke / 2, 0f)
+        __inner.rewind()
+        __inner.addCutRect(__box, inner, inner, inner, inner)
+        __ring.set(__outer)
+        __ring.op(__inner, Path.Op.DIFFERENCE)
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (__box.width() < __dp * 8 || __box.height() < __dp * 8) return
+        canvas.drawPath(__ring, __paint)
+        val cut: Float = max(__cut - __stroke, 0f)
+        __shading.draw(canvas, __inner, __box, cut, cut, __sunk)
+    }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val sunk: Boolean = android.R.attr.state_pressed in state
+        if (sunk == __sunk) return false
+        __sunk = sunk
+        invalidateSelf()
+        return true
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** A raised key like the buttons, without the drop shadow and ripple. */
+fun FloatingActionButton.pixelFab() {
+    if (foreground is FabBevel) return
+    compatElevation = 0f
+    compatPressedTranslationZ = 0f
+    compatHoveredFocusedTranslationZ = 0f
+    setRippleColor(Color.TRANSPARENT)
+    foreground = FabBevel(this)
 }
 
 fun MaterialButton.pixelBevel() {
@@ -658,14 +734,14 @@ class PixelFrame(context: Context) : Drawable() {
     private val __band = Path()
     private val __rim = Path()
     private val __shadow = Path()
-    // The frame leaves room at its left and bottom, so the shadow never leaves the bounds
+    // The frame leaves room at its right and bottom, so the shadow never leaves the bounds
     private val __body = RectF()
 
     override fun onBoundsChange(bounds: Rect) {
         __body.set(
-            bounds.left + __unit,
+            bounds.left.toFloat(),
             bounds.top.toFloat(),
-            bounds.right.toFloat(),
+            bounds.right - __unit,
             bounds.bottom - __unit,
         )
         val rings: List<Path> =
@@ -684,9 +760,9 @@ class PixelFrame(context: Context) : Drawable() {
         __edge.op(outer, rings[0], Path.Op.DIFFERENCE)
         __band.op(rings[0], rings[2], Path.Op.DIFFERENCE)
         __rim.op(rings[2], rings[3], Path.Op.DIFFERENCE)
-        // Falls to the left and bottom, only what sticks out past the frame
+        // Falls to the right and bottom, only what sticks out past the frame
         val shifted = Path(outer)
-        shifted.offset(-__unit, __unit)
+        shifted.offset(__unit, __unit)
         __shadow.op(shifted, outer, Path.Op.DIFFERENCE)
     }
 

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
+import org.oxycblt.auxio.list.adapter.then
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
@@ -149,7 +150,7 @@ constructor(
         positionDs.value = playbackManager.progression.calculateElapsedPositionMs().msToDs()
         song.value = playbackManager.currentSong
 
-        pagerCommand.put(PagerCommand(update = null, scroll = index))
+        instructPager(null, index)
         _pagerQueue.value = _pagerQueue.value.copy(index = index)
     }
 
@@ -160,11 +161,9 @@ constructor(
             song.value = playbackManager.currentSong
         }
 
-        pagerCommand.put(
-            PagerCommand(
-                update = change.instructions,
-                scroll = index.takeIf { change.type != QueueChange.Type.MAPPING },
-            ),
+        instructPager(
+            change.instructions,
+            index.takeIf { change.type != QueueChange.Type.MAPPING },
         )
         _pagerQueue.value = PagerQueue(queue = queue, index = index)
     }
@@ -173,7 +172,7 @@ constructor(
         L.d("Queue completely changed, updating current song")
         this.isShuffled.value = isShuffled
 
-        pagerCommand.put(PagerCommand(update = UpdateInstructions.Replace(0), scroll = index))
+        instructPager(UpdateInstructions.Replace(0), index)
         _pagerQueue.value = PagerQueue(queue = queue, index = index)
     }
 
@@ -188,8 +187,19 @@ constructor(
         _parent.value = parent
         this.isShuffled.value = isShuffled
 
-        pagerCommand.put(PagerCommand(update = UpdateInstructions.Replace(0), scroll = index))
+        instructPager(UpdateInstructions.Replace(0), index)
         _pagerQueue.value = PagerQueue(queue = queue, index = index)
+    }
+
+    // The pager takes a few frames to get to these, more can come in by then
+    private fun instructPager(update: UpdateInstructions?, scroll: Int?) {
+        val waiting: PagerCommand? = pagerCommand.flow.value
+        pagerCommand.put(
+            PagerCommand(
+                update = if (update == null) waiting?.update else waiting?.update.then(update),
+                scroll = scroll ?: waiting?.scroll,
+            ),
+        )
     }
 
     override fun onProgressionChanged(progression: Progression) {

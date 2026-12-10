@@ -19,7 +19,6 @@
 package org.oxycblt.auxio.ui
 
 import android.animation.ValueAnimator
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -27,18 +26,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
-import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
-import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
@@ -46,12 +39,9 @@ import androidx.core.graphics.withSave
 import com.google.android.material.color.MaterialColors
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
-import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.PixelKey
-import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelSteps
 
@@ -311,111 +301,3 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
         const val BLOB_ALPHA = 85
     }
 }
-
-/** Tapping works as usual, sliding up onto the "Shuffled" bubble calls [onShuffled] instead. */
-@SuppressLint("ClickableViewAccessibility")
-fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
-    holdsTouch = true
-    val dp: Float = resources.displayMetrics.density
-    val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
-    var accent = 0
-    var bubble: TextView? = null
-    var downY = 0f
-    var armed = false
-
-    fun close() {
-        val closing: TextView = bubble ?: return
-        bubble = null
-        closing.animate().alpha(0f).setDuration(120).pixelSteps(closing.context).withEndAction {
-            (closing.parent as? ViewGroup)?.removeView(closing)
-        }
-    }
-
-    setOnTouchListener { view, event ->
-        if (!view.isEnabled) return@setOnTouchListener false
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                view.parent?.requestDisallowInterceptTouchEvent(true)
-                downY = event.rawY
-                armed = false
-                accent =
-                    MaterialColors.getColor(
-                        view,
-                        androidx.appcompat.R.attr.colorPrimary,
-                        0xFFFC1B63.toInt(),
-                    )
-                bubble = openBubble(view, accent)
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val up: Boolean = downY - event.rawY >= 32 * dp
-                if (up != armed) {
-                    armed = up
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    (bubble?.background as? GradientDrawable)?.setColor(
-                        if (up) accent else BUBBLE_COLOR,
-                    )
-                    val size: Float = if (up) 1.15f else 1f
-                    bubble
-                        ?.animate()
-                        ?.scaleX(size)
-                        ?.scaleY(size)
-                        ?.setDuration(100)
-                        ?.pixelSteps(view.context)
-                }
-            }
-            MotionEvent.ACTION_UP -> {
-                close()
-                // Letting go off to the side or below does nothing
-                val inside: Boolean =
-                    event.x >= -slop &&
-                        event.x <= view.width + slop &&
-                        event.y >= -slop &&
-                        event.y <= view.height + slop
-                if (armed || inside) RetroSfx.tapped(view)
-                if (armed) onShuffled() else if (inside) view.performClick()
-            }
-            MotionEvent.ACTION_CANCEL -> close()
-        }
-        true
-    }
-}
-
-private fun openBubble(anchor: View, accent: Int): TextView {
-    val dp: Float = anchor.resources.displayMetrics.density
-    val content: ViewGroup = anchor.rootView.findViewById(android.R.id.content)
-    val bubble =
-        TextView(anchor.context).apply {
-            setText(R.string.lbl_sel_shuffled)
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 12f
-            setPadding((14 * dp).toInt(), (9 * dp).toInt(), (14 * dp).toInt(), (9 * dp).toInt())
-            background =
-                GradientDrawable().apply {
-                    cornerRadius = 100 * dp
-                    setColor(BUBBLE_COLOR)
-                    setStroke((1.5f * dp).toInt(), accent)
-                }
-            elevation = 8 * dp
-        }
-    bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-    val at = IntArray(2)
-    val origin = IntArray(2)
-    anchor.getLocationOnScreen(at)
-    content.getLocationOnScreen(origin)
-    val params =
-        FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.LEFT,
-        )
-    val left: Int = at[0] - origin[0] + (anchor.width - bubble.measuredWidth) / 2
-    params.leftMargin = left.coerceIn(0, max(0, content.width - bubble.measuredWidth))
-    params.topMargin = at[1] - origin[1] - bubble.measuredHeight - (8 * dp).toInt()
-    content.addView(bubble, params)
-    bubble.alpha = 0f
-    bubble.translationY = 10 * dp
-    bubble.animate().alpha(1f).translationY(0f).setDuration(140).pixelSteps(bubble.context)
-    return bubble
-}
-
-private const val BUBBLE_COLOR = 0xF2101012.toInt()

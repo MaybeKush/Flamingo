@@ -129,6 +129,11 @@
                     app:iconSize="24dp"
                     app:icon="@drawable/ic_close_24" />
             </LinearLayout>
+            <org.oxycblt.auxio.ui.ShuffleZone
+                android:id="@+id/sel_shuffle_zone"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="2dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -101,6 +101,7 @@ enum class LayoutArea(
         listOf(
             Choice("playlist", R.string.lbl_playlist_add),
             Choice("queue", R.string.lbl_queue_short),
+            Choice("add", R.string.lbl_queue_add),
             Choice("next", R.string.lbl_play_next),
             Choice("remove", R.string.lbl_remove),
             Choice("shuffle", R.string.lbl_shuffle_selected),

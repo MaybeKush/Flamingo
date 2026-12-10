@@ -53,6 +53,7 @@ import kotlinx.parcelize.Parcelize
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.FrameGate
 import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelFab
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getAttrResourceId
 import org.oxycblt.auxio.util.getDimen
@@ -108,6 +109,7 @@ class ThemedSpeedDialView : SpeedDialView {
                 setMargins(context.getDimenPixels(R.dimen.spacing_medium))
             }
             useCompatPadding = false
+            if (context.isRetro) pixelFab()
         }
         val context = context
         mainFabClosedBackgroundColor =

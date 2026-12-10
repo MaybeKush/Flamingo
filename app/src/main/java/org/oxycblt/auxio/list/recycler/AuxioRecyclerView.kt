@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.list.recycler
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.Parcelable
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -80,9 +81,20 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         if (abs(dy).toFloat() / elapsed > FAST_DP_PER_MS * resources.displayMetrics.density)
             ScrollGate.hurry()
         // MainFragment listens here to hide the nav bar and player while scrolling down
-        // Only the finger brings them back, not the app moving a list itself
-        if (dy < 0 && scrollState == SCROLL_STATE_IDLE) return
-        (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(dy)
+        // Only the finger brings them back, not the app moving a list itself, but that still
+        // tells how much scroll is left upward
+        val byApp: Boolean = dy < 0 && scrollState == SCROLL_STATE_IDLE
+        (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(
+            if (byApp) 0 else dy,
+            computeVerticalScrollOffset(),
+            onScreen(),
+        )
+    }
+
+    // Pages waiting beside the shown one scroll too when the room around the lists changes
+    private fun onScreen(): Boolean {
+        val shown = Rect()
+        return getGlobalVisibleRect(shown) && shown.width() > width / 2
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -110,9 +122,12 @@ fun interface EdgeDeadSpace {
     fun widthPx(): Int
 }
 
-/** Gets the vertical scroll amount of any [AuxioRecyclerView] in the window. */
+/**
+ * Gets the vertical scroll amount of any [AuxioRecyclerView] in the window, with how much is left
+ * to scroll upward and if that list is the one on screen.
+ */
 fun interface ScrollHook {
-    fun onScroll(dy: Int)
+    fun onScroll(dy: Int, upRoom: Int, onScreen: Boolean)
 }
 
 private const val ITEM_CACHE_SIZE = 20

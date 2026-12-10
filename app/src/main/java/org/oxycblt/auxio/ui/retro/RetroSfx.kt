@@ -323,8 +323,12 @@ object RetroSfx {
         private val window: Window,
         private val inner: Window.Callback,
     ) : Window.Callback by inner {
+        private val __stepper = TouchStepper()
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-            touch(window, event) { inner.dispatchTouchEvent(event) }
+            __stepper.dispatch(event) { stepped ->
+                touch(window, stepped) { inner.dispatchTouchEvent(stepped) }
+            }
 
         override fun onAttachedToWindow() {
             play(Sfx.TRANSITION)

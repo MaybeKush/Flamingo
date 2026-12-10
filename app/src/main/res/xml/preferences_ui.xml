@@ -50,6 +50,12 @@
             app:key="@string/set_key_sfx_strength"
             app:title="@string/set_sfx_strength" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_touch_fps"
+            app:summary="@string/set_touch_fps_desc"
+            app:title="@string/set_touch_fps" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

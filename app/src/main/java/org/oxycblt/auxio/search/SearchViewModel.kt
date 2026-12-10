@@ -43,6 +43,7 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.lyrics.LyricsIndex
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.musikr.Library
+import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
@@ -66,8 +67,8 @@ constructor(
     private var currentSearchJob: Job? = null
 
     /** The results of the last [search] call, if any. */
-    val searchResults: StateFlow<List<Item>>
-        field = MutableStateFlow(listOf<Item>())
+    val searchResults: StateFlow<SearchResults>
+        field = MutableStateFlow(SearchResults())
 
     /** The [PlaySong] instructions to use when playing a [Song]. */
     val playWith
@@ -102,7 +103,7 @@ constructor(
         val library = musicRepository.library
         if (query.isNullOrEmpty() || library == null) {
             L.d("Cannot search for the current query, aborting")
-            searchResults.value = listOf()
+            searchResults.value = SearchResults()
             return
         }
 
@@ -116,7 +117,7 @@ constructor(
             }
     }
 
-    private suspend fun searchImpl(library: Library, query: String): List<Item> {
+    private suspend fun searchImpl(library: Library, query: String): SearchResults {
         // Hidden types and options are turned off entirely
         val enabled: Set<MusicType> =
             LayoutArea.SEARCH_TYPES.shown(context).mapTo(mutableSetOf()) {
@@ -138,18 +139,27 @@ constructor(
         if (lyrics) lyricsIndex.start(library.songs)
         val fuzzy: Boolean = searchSettings.fuzzy && "fuzzy" in options
         val results = searchEngine.search(items, query, fuzzy, lyrics)
+        val matches: Map<Music, SearchEngine.Match> = results.matches
 
-        return buildList {
+        val shown: List<Item> = buildList {
             for (key in LayoutArea.SEARCH_RESULTS.shown(context)) {
                 val section: Pair<Int, List<Item>?> =
                     when (key) {
                         "artists" ->
-                            R.string.lbl_artists to results.artists?.let { SORT.artists(it) }
-                        "albums" -> R.string.lbl_albums to results.albums?.let { SORT.albums(it) }
+                            R.string.lbl_artists to
+                                results.artists?.let { SORT.artists(it).closestFirst(matches) }
+                        "albums" ->
+                            R.string.lbl_albums to
+                                results.albums?.let { SORT.albums(it).closestFirst(matches) }
                         "playlists" ->
-                            R.string.lbl_playlists to results.playlists?.let { SORT.playlists(it) }
-                        "genres" -> R.string.lbl_genres to results.genres?.let { SORT.genres(it) }
-                        else -> R.string.lbl_songs to results.songs?.let { SORT.songs(it) }
+                            R.string.lbl_playlists to
+                                results.playlists?.let { SORT.playlists(it).closestFirst(matches) }
+                        "genres" ->
+                            R.string.lbl_genres to
+                                results.genres?.let { SORT.genres(it).closestFirst(matches) }
+                        else ->
+                            R.string.lbl_songs to
+                                results.songs?.let { SORT.songs(it).closestFirst(matches) }
                     }
                 val found: List<Item> = section.second ?: continue
                 val header = BasicHeader(section.first)
@@ -158,6 +168,11 @@ constructor(
                 addAll(found)
             }
         }
+        // Without fuzzy search only the lyrics can be a partial match
+        return SearchResults(
+            shown,
+            if (fuzzy) matches else matches.filterValues { it.where == SearchEngine.Where.LYRICS },
+        )
     }
 
     /** Whether search tolerates typos. */
@@ -196,5 +211,11 @@ constructor(
         val SORT = Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING)
     }
 }
+
+/** The list to show, and how close the items in it are. */
+data class SearchResults(
+    val items: List<Item> = listOf(),
+    val matches: Map<Music, SearchEngine.Match> = emptyMap(),
+)
 
 private const val SEARCH_DEBOUNCE_MS = 100L

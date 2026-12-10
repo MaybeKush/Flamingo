@@ -50,6 +50,8 @@
     <string name="lbl_queue_selection">Selection</string>
     <string name="lbl_fuzzy_search">Fuzzy search</string>
     <string name="lbl_lyrics_search">Lyrics</string>
+    <string name="fmt_match" translatable="false">%d%%</string>
+    <string name="fmt_match_lyrics">Lyrics %d%%</string>
     <string name="lbl_stop_marker">Stop marker</string>
     <string name="lbl_new_queue">Create a queue</string>
     <string name="lbl_next_short">Next</string>
@@ -305,6 +307,8 @@
     <string name="set_pixel_covers_desc">Draws every cover on a grid this many pixels across. Smaller is chunkier</string>
     <string name="fmt_pixel_covers">%1$d × %1$d</string>
     <string name="set_sfx_strength">UI sound strength</string>
+    <string name="set_touch_fps">20 fps for touch too</string>
+    <string name="set_touch_fps_desc">Swipes and drags step at 20 fps like the rest. Off keeps them at your screen\'s refresh rate</string>
     <string name="set_acrylic_follow">Follow the playing song</string>
     <string name="set_acrylic_follow_desc">The whole app takes the playing song\'s colors, not just the player</string>
     <string name="set_sfx_strength_desc">How loud the UI sounds are. 0 mutes them</string>

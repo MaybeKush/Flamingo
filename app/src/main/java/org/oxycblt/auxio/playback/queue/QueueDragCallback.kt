@@ -33,7 +33,7 @@ import org.oxycblt.auxio.list.recycler.MaterialDragCallback
  */
 class QueueDragCallback(
     private val group: () -> QueueGroupDrag?,
-    private val onReleased: () -> Unit,
+    private val onReleased: (RecyclerView.ViewHolder) -> Unit,
     private val onRemove: (Int) -> Unit,
 ) : MaterialDragCallback() {
     override fun onMove(
@@ -71,7 +71,7 @@ class QueueDragCallback(
 
     override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         super.clearView(recyclerView, viewHolder)
-        recyclerView.post { onReleased() }
+        recyclerView.post { onReleased(viewHolder) }
     }
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {

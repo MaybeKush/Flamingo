@@ -94,13 +94,18 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     var onScrub: ((Float) -> Unit)? = null
     var onScrubEnd: ((Float) -> Unit)? = null
 
+    // Draws past the view's own bounds (parents don't clip), the layout stays as it was
+    private fun reachTop(): Float = -(height * (GROW - 1f) / 2f + height * GROW * (GROW - 1f))
+
+    private fun reachBottom(): Float = height * (1f + (GROW - 1f) / 2f)
+
     override fun onDraw(canvas: Canvas) {
         drawBars(canvas, __restPaint)
         // Fill is a clip over the same bars so it grows smoothly instead of bar by bar
         val progressX: Float = progress * width
         if (progressX <= 0f) return
         canvas.save()
-        canvas.clipRect(0f, 0f, progressX, height.toFloat())
+        canvas.clipRect(0f, reachTop(), progressX, reachBottom())
         drawBars(canvas, __playedPaint)
         canvas.restore()
     }
@@ -108,8 +113,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private fun drawBars(canvas: Canvas, paint: Paint) {
         val data = peaks ?: emptyPeaks
         val count = ((width + gap) / (barWidth + gap)).toInt().coerceAtLeast(1)
-        val mid = height / 2f
-        val usable = (mid - verticalInset).coerceAtLeast(barWidth / 2f)
+        val top: Float = reachTop()
+        val bottom: Float = reachBottom()
+        val mid = (top + bottom) / 2f
+        val usable = ((bottom - top) / 2f - verticalInset).coerceAtLeast(barWidth / 2f)
         // Spread the leftover width evenly so the bars sit centred
         val startX = ((width - (count * (barWidth + gap) - gap)) / 2f).coerceAtLeast(0f)
         for (i in 0 until count) {
@@ -148,6 +155,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         canvas.drawRect(l + u, t, r, t + u, __shinePaint)
         canvas.drawRect(r - u, t + u, r, b, __shadePaint)
         canvas.drawRect(l, b - u, r - u, b, __shadePaint)
+    }
+
+    private companion object {
+        // 1.15x both ways, then 1.15x more upwards
+        const val GROW = 1.15f
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

@@ -159,6 +159,15 @@ sealed interface UpdateInstructions {
     data class Remove(val at: Int, val size: Int) : UpdateInstructions
 }
 
+/** Both as one. Neither describes the change anymore if they pile up before the list catches up. */
+fun UpdateInstructions?.then(next: UpdateInstructions): UpdateInstructions =
+    when {
+        this == null -> next
+        this is UpdateInstructions.Replace || next is UpdateInstructions.Replace ->
+            UpdateInstructions.Replace(0)
+        else -> UpdateInstructions.Diff
+    }
+
 /**
  * Vendor of AsyncListDiffer with more flexible update functionality.
  *
