@@ -258,6 +258,7 @@
     <string name="layout_artist_page">Artist page</string>
     <string name="lbl_sel_shuffle">Shuffle</string>
     <string name="lbl_shuffle_selected">Shuffle selected</string>
+    <string name="lbl_sel_shuffled">Shuffled</string>
     <string name="lbl_mix_queue">Mix into queue</string>
     <string name="set_bulk">All songs</string>
     <string name="set_bulk_lyrics">Find lyrics for all songs</string>

@@ -51,7 +51,7 @@ import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.orShuffled
-import org.oxycblt.auxio.ui.parkInShuffleZone
+import org.oxycblt.auxio.ui.setShuffleListener
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -166,11 +166,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 )
         }
         binding.queueSelectionRemove.setOnClickListener { removeSelected() }
-        binding.queueSelectionAdd.parkInShuffleZone { shuffled ->
+        binding.queueSelectionAdd.setShuffleListener { shuffled ->
             playbackModel.addToQueue(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }
-        binding.queueSelectionNext.parkInShuffleZone { shuffled ->
+        binding.queueSelectionNext.setShuffleListener { shuffled ->
             playbackModel.playNext(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }

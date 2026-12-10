@@ -554,6 +554,26 @@ class PlaybackPanelFragment :
                 topMargin = (2 * dp).toInt()
             }
         }
+        // Transforms, so the layout under them stays the same
+        binding.playbackPager.translationY = -25 * dp
+        for (row in listOf(binding.playbackCoverStart, binding.playbackCoverEnd)) {
+            row.translationY = -33 * dp
+            row.scaleX = 0.8f
+            row.scaleY = 0.8f
+            row.pivotY = 0f
+        }
+        // Shrink toward the outer edges
+        binding.playbackCoverStart.pivotX = 0f
+        binding.playbackCoverEnd.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            view.pivotX = view.width.toFloat()
+        }
+        binding.playbackSeekBar?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            height = (height * 0.92f).toInt()
+        }
+        // Keeps the transport on the bars' centre, it's 0.1725 of the bar height
+        binding.playbackTransport.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            bottomMargin = (bottomMargin * 0.92f).toInt()
+        }
     }
 
     private fun setupGlass(binding: FragmentPlaybackPanelBinding) {

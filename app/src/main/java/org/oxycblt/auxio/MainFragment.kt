@@ -143,7 +143,6 @@ import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.glass.popIn
 import org.oxycblt.auxio.ui.orShuffled
-import org.oxycblt.auxio.ui.parkInShuffleZone
 import org.oxycblt.auxio.ui.retro.NavSfx
 import org.oxycblt.auxio.ui.retro.PixelKey
 import org.oxycblt.auxio.ui.retro.RetroSfx
@@ -157,6 +156,7 @@ import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.retro.pixelStrip
 import org.oxycblt.auxio.ui.retro.syncPixelStrip
+import org.oxycblt.auxio.ui.setShuffleListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.confirmRemove
@@ -1477,15 +1477,15 @@ class MainFragment :
     }
 
     private fun setupSelectionRow(binding: FragmentMainBinding) {
-        binding.selPlayNext.parkInShuffleZone { shuffled ->
+        binding.selPlayNext.setShuffleListener { shuffled ->
             playbackModel.playNext(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_play_next)
         }
-        binding.selQueueAdd.parkInShuffleZone { shuffled ->
+        binding.selQueueAdd.setShuffleListener { shuffled ->
             playbackModel.addToQueue(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_queue_added)
         }
-        binding.selQueuePick.parkInShuffleZone { shuffled ->
+        binding.selQueuePick.setShuffleListener { shuffled ->
             pickQueue(slots, listModel.peekSelection().orShuffled(shuffled)) {
                 listModel.dropSelection()
             }

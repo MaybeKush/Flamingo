@@ -21,9 +21,6 @@ package org.oxycblt.auxio.ui
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -41,17 +38,17 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.PixelField
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelSteps
 
 /**
- * The spot right above one key that songs get shuffled by. It is only there while the key is held
- * or parked in it, the size of that key, and drawn by the key itself so it takes no room in the
- * panel. A parked key adds its songs shuffled, anywhere else it adds them in order.
+ * Pixel art only. The spot right above one key that songs get shuffled by. It is only there while
+ * the key is held or parked in it, the size of that key, and drawn by the key itself so it takes no
+ * room in the panel. A parked key adds its songs shuffled, anywhere else it adds them in order.
  */
 class ShuffleSpot(private val button: FeatherButton) {
     private val __dp: Float = button.resources.displayMetrics.density
     private val __gap: Float = 4 * __dp
-    private val __well: Drawable =
-        if (button.context.isRetro) PixelField(button.context) else softWell()
+    private val __well = PixelField(button.context)
     private val __label: String = button.context.getString(R.string.lbl_sel_shuffle)
     private val __paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -85,7 +82,10 @@ class ShuffleSpot(private val button: FeatherButton) {
         )
         // Rotation or a font change moves the spot, a parked key follows it
         button.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (parked && !__held) button.translationY = travel()
+            if (parked && !__held) {
+                button.translationY = travel()
+                redraw()
+            }
         }
     }
 
@@ -121,7 +121,7 @@ class ShuffleSpot(private val button: FeatherButton) {
             __well.setState(if (__hot) intArrayOf(android.R.attr.state_focused) else intArrayOf())
             __well.draw(canvas)
             // A parked key covers the text
-            if (parked) return@withSave
+            if (parked && !__held) return@withSave
             __paint.color =
                 if (__hot) MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary)
                 else
@@ -136,8 +136,8 @@ class ShuffleSpot(private val button: FeatherButton) {
         }
     }
 
-    // It is drawn outside the key's own bounds, so that area needs a redraw too
-    private fun redraw() {
+    // Call on every move, or the old drawing slides along with the key
+    fun redraw() {
         button.invalidate()
         (button.rootView as? ViewGroup)?.invalidate()
     }
@@ -174,22 +174,6 @@ class ShuffleSpot(private val button: FeatherButton) {
         catcher.visibility = if (button.isShown) View.VISIBLE else View.GONE
     }
 
-    private fun softWell(): StateListDrawable {
-        val onSurface: Int =
-            MaterialColors.getColor(button, com.google.android.material.R.attr.colorOnSurface)
-        val accent: Int = MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary)
-        fun well(stroke: Int) =
-            GradientDrawable().apply {
-                cornerRadius = 12 * __dp
-                setColor(ColorUtils.setAlphaComponent(onSurface, 0x14))
-                setStroke((1.5f * __dp).toInt(), stroke, 6 * __dp, 4 * __dp)
-            }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), well(accent))
-            addState(intArrayOf(), well(ColorUtils.setAlphaComponent(onSurface, 0x55)))
-        }
-    }
-
     private class Catcher(private val button: View) : View(button.context) {
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -204,12 +188,20 @@ class ShuffleSpot(private val button: FeatherButton) {
     }
 }
 
+/** Tap or shuffle. Pixel art parks the key in its spot, the rest slide up onto the bubble. */
+fun FeatherButton.setShuffleListener(onPressed: (shuffled: Boolean) -> Unit) {
+    if (context.isRetro) return parkInShuffleSpot(onPressed)
+    setOnClickListener { onPressed(false) }
+    shuffleOnSwipeUp { onPressed(true) }
+}
+
 /**
- * Tapping works as usual. Dragging slides the key up into its shuffle spot or back down, letting go
- * past halfway parks it there. [onPressed] says if it was parked, so the songs should be shuffled.
+ * Tapping works as usual. Dragging slides the key between its place and the shuffle spot: the spot
+ * grabs it from halfway up, below that it follows the finger and goes back when let go. [onPressed]
+ * says if it was parked, so the songs should be shuffled.
  */
 @SuppressLint("ClickableViewAccessibility")
-fun FeatherButton.parkInShuffleZone(onPressed: (shuffled: Boolean) -> Unit) {
+private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Unit) {
     holdsTouch = true
     val spot = ShuffleSpot(this)
     shuffleSpot = spot
@@ -217,21 +209,28 @@ fun FeatherButton.parkInShuffleZone(onPressed: (shuffled: Boolean) -> Unit) {
     val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
     var downY = 0f
     var startShift = 0f
-    var dragging = false
-    var armed = false
+    var slid = false
+    var near = false
 
-    fun settle(view: View) {
-        val travel: Float = spot.travel()
-        val park: Boolean = view.translationY / travel >= 0.5f
-        val changed: Boolean = park != spot.parked
-        spot.setParked(park)
-        spot.setHot(false)
-        if (changed) RetroSfx.tapped(view)
-        view
-            .animate()
-            .translationY(if (park) travel else 0f)
+    fun inside(event: MotionEvent): Boolean =
+        event.x >= -slop && event.x <= width + slop && event.y >= -slop && event.y <= height + slop
+
+    fun slideTo(y: Float) {
+        animate()
+            .translationY(y)
             .setDuration(160)
             .setInterpolator(DecelerateInterpolator())
+            .setUpdateListener { spot.redraw() }
+            .pixelSteps(context)
+    }
+
+    fun settle(park: Boolean) {
+        isPressed = false
+        if (park != spot.parked) RetroSfx.tapped(this)
+        spot.setParked(park)
+        spot.setHot(false)
+        spot.setHeld(false)
+        slideTo(if (park) spot.travel() else 0f)
     }
 
     setOnTouchListener { view, event ->
@@ -244,45 +243,43 @@ fun FeatherButton.parkInShuffleZone(onPressed: (shuffled: Boolean) -> Unit) {
                 view.isPressed = true
                 downY = event.rawY
                 startShift = view.translationY
-                dragging = false
-                armed = false
+                slid = false
+                near = spot.parked
+                spot.setHot(near)
                 spot.setHeld(true)
             }
             MotionEvent.ACTION_MOVE -> {
                 val shift: Float = event.rawY - downY
-                if (!dragging && abs(shift) < slop) return@setOnTouchListener true
-                dragging = true
+                view.isPressed = slid || inside(event)
+                if (!slid && abs(shift) < slop) return@setOnTouchListener true
                 val travel: Float = spot.travel()
-                view.translationY = (startShift + shift).coerceIn(travel, 0f)
-                val past: Boolean = view.translationY / travel >= 0.5f
-                if (past != armed) {
-                    armed = past
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    spot.setHot(past)
+                val y: Float = (startShift + shift).coerceIn(travel, 0f)
+                val wasNear: Boolean = near
+                near = y / travel >= 0.5f
+                if (near != spot.parked || (!near && y < 0f)) {
+                    slid = true
+                    view.isPressed = true
                 }
+                if (near != wasNear) {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    spot.setHot(near)
+                    if (near) slideTo(travel)
+                }
+                if (near) return@setOnTouchListener true
+                view.animate().cancel()
+                view.translationY = y
+                spot.redraw()
             }
             MotionEvent.ACTION_UP -> {
-                view.isPressed = false
-                if (dragging) settle(view)
-                else {
-                    // Letting go off to the side does nothing
-                    val inside: Boolean =
-                        event.x >= -slop &&
-                            event.x <= view.width + slop &&
-                            event.y >= -slop &&
-                            event.y <= view.height + slop
-                    if (inside) {
-                        RetroSfx.tapped(view)
-                        view.performClick()
-                    }
+                // Letting go off to the side or below does nothing, neither does a drag
+                val tapped: Boolean = !slid && inside(event)
+                settle(if (slid) near else spot.parked)
+                if (tapped) {
+                    RetroSfx.tapped(view)
+                    view.performClick()
                 }
-                spot.setHeld(false)
             }
-            MotionEvent.ACTION_CANCEL -> {
-                view.isPressed = false
-                if (dragging) settle(view)
-                spot.setHeld(false)
-            }
+            MotionEvent.ACTION_CANCEL -> settle(spot.parked)
         }
         true
     }
