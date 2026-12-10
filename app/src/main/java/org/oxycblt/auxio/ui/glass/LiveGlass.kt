@@ -20,10 +20,14 @@ package org.oxycblt.auxio.ui.glass
 
 import android.content.res.Resources
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RecordingCanvas
 import android.graphics.RectF
 import android.graphics.RenderEffect
@@ -63,6 +67,7 @@ private const val BEND_DP = 26f
  * @param corner Radius for lenses that aren't buttons
  * @param bar For bars at the bottom of the screen, only their top edge curves
  * @param shown How much of the [sources] is left in the glass, 0 to 1
+ * @param melt How far the glass has faded out, 0 to 1. The bottom edge goes first
  */
 @RequiresApi(Build.VERSION_CODES.S)
 private class LiveGlass(
@@ -73,6 +78,7 @@ private class LiveGlass(
     private val corner: () -> Float,
     private val bar: Boolean,
     private val shown: () -> Float,
+    private val melt: () -> Float,
 ) : Drawable(), ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
     private class Lens {
         val rect = RectF()
@@ -93,6 +99,7 @@ private class LiveGlass(
             strokeWidth = density
             color = GlassTint.RIM
         }
+    private val meltPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val path = Path()
     private val at = IntArray(2)
     private val hostAt = IntArray(2)
@@ -119,7 +126,7 @@ private class LiveGlass(
     override fun onPreDraw(): Boolean {
         if (!host.isShown) return true
         measure()
-        var state = __count * 31 + shown().hashCode()
+        var state = (__count * 31 + shown().hashCode()) * 31 + melt().hashCode()
         for (i in 0 until __count) {
             val lens: Lens = lenses[i]
             state = state * 31 + lens.rect.hashCode()
@@ -195,6 +202,8 @@ private class LiveGlass(
     }
 
     override fun draw(canvas: Canvas) {
+        val gone: Float = melt()
+        if (gone >= 1f) return
         if (!canvas.isHardwareAccelerated) return drawFlat(canvas)
         measure()
         if (__count == 0) return
@@ -206,6 +215,7 @@ private class LiveGlass(
         if (region.width() <= 2 * pad || region.height() <= 2 * pad) return
         record(region)
 
+        val layer: Int = if (gone > 0f) canvas.saveLayer(RectF(bounds), null) else -1
         for (i in 0 until __count) {
             val lens: Lens = lenses[i]
             val rect: RectF = lens.rect
@@ -242,6 +252,21 @@ private class LiveGlass(
             }
             canvas.restore()
         }
+        if (layer < 0) return
+        val top: Int = Color.argb(1f - gone, 1f, 1f, 1f)
+        val bottom: Int = Color.argb(max(0f, 1f - gone * 5), 1f, 1f, 1f)
+        meltPaint.shader =
+            LinearGradient(
+                0f,
+                bounds.top.toFloat(),
+                0f,
+                bounds.bottom.toFloat(),
+                top,
+                bottom,
+                Shader.TileMode.CLAMP,
+            )
+        canvas.drawRect(bounds, meltPaint)
+        canvas.restoreToCount(layer)
     }
 
     // Copies of the screen can't blur, tint and rim keep the glass from popping in after
@@ -378,11 +403,12 @@ fun View.liveGlass(
     corner: () -> Float = { 0f },
     bar: Boolean = false,
     shown: () -> Float = { 1f },
+    melt: () -> Float = { 0f },
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     // Glass inside what it's looking through would draw itself forever
     val parents: List<ViewParent> = generateSequence<ViewParent>(parent) { it.parent }.toList()
     val behind: List<View> =
         sources.filterNotNull().filterNot { source -> parents.any { it === source } }
-    background = LiveGlass(this, behind, targets, tint, corner, bar, shown)
+    background = LiveGlass(this, behind, targets, tint, corner, bar, shown, melt)
 }

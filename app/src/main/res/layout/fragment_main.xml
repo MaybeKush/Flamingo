@@ -123,11 +123,15 @@
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sel_close"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="48dp"
-                    android:layout_height="40dp"
+                    style="@style/Widget.Auxio.Button.Icon.Base"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="48dp"
+                    android:minHeight="40dp"
                     android:contentDescription="@string/lbl_cancel"
                     android:tooltipText="@string/lbl_cancel"
+                    app:iconGravity="textStart"
+                    app:iconSize="24dp"
                     app:icon="@drawable/ic_close_24" />
             </LinearLayout>
             <LinearLayout
@@ -167,12 +171,6 @@
                     android:contentDescription="@string/lbl_mix_queue"
                     android:text="@string/lbl_sel_mix"
                     app:drawableTopCompat="@drawable/ic_sel_mix_24" />
-                <org.oxycblt.auxio.ui.FeatherButton
-                    android:id="@+id/sel_delete"
-                    style="@style/Widget.Flamingo.SelectionButton"
-                    android:contentDescription="@string/lbl_delete"
-                    android:text="@string/lbl_sel_delete"
-                    app:drawableTopCompat="@drawable/ic_delete_24" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"
@@ -199,6 +197,12 @@
                     android:contentDescription="@string/lbl_rate_selection"
                     android:text="@string/lbl_sel_rate"
                     app:drawableTopCompat="@drawable/ic_star_24" />
+                <org.oxycblt.auxio.ui.FeatherButton
+                    android:id="@+id/sel_delete"
+                    style="@style/Widget.Flamingo.SelectionButton"
+                    android:contentDescription="@string/lbl_delete"
+                    android:text="@string/lbl_sel_delete"
+                    app:drawableTopCompat="@drawable/ic_delete_24" />
                 <org.oxycblt.auxio.ui.FeatherButton
                     android:id="@+id/sel_more"
                     style="@style/Widget.Flamingo.SelectionButton"
@@ -288,22 +292,43 @@
                 android:layout_height="@dimen/size_queue_bar"
                 android:contentDescription="@string/desc_queue_bar">
 
-                <TextView
-                    android:id="@+id/queue_title"
-                    style="@style/Widget.Flamingo.Pill"
+                <LinearLayout
+                    android:id="@+id/queue_pill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
+                    android:layout_gravity="center"
                     android:layout_marginHorizontal="@dimen/spacing_large"
-                    android:layout_marginTop="@dimen/spacing_tiny"
-                    android:drawablePadding="6dp"
-                    android:drawableStart="@drawable/ic_next_marker_16"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="5dp"
-                    android:text="@string/lbl_queue"
-                    android:textAllCaps="true"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:paddingVertical="4dp">
+
+                    <TextView
+                        android:id="@+id/queue_title"
+                        style="@style/Widget.Flamingo.Pill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@null"
+                        android:drawablePadding="6dp"
+                        android:drawableStart="@drawable/ic_next_marker_16"
+                        android:includeFontPadding="false"
+                        android:text="@string/lbl_queue"
+                        android:textAllCaps="true"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/queue_artist"
+                        style="@style/Widget.Flamingo.Pill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@null"
+                        android:includeFontPadding="false"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+
+                </LinearLayout>
 
             </FrameLayout>
 

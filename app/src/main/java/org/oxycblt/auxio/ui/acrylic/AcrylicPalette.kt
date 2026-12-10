@@ -25,6 +25,7 @@ import android.graphics.Color
 import android.util.TypedValue
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
+import kotlin.math.sqrt
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.accent.Accent
 
@@ -96,15 +97,53 @@ data class Swatch(val glow: Int, val fill: Int, val content: Int) {
                 color(saturation.coerceIn(0.55f, 0.95f), 0.8f),
             )
         }
+
+        /** Like [of], but a bright cover ([light] 0 to 1) gets brighter shades. */
+        fun lit(hue: Float, saturation: Float, light: Float): Swatch {
+            val wrapped: Float = (hue + 360f) % 360f
+            val grey: Boolean = saturation < GREY
+            val glow: Float = if (grey) saturation else saturation.coerceIn(0.4f, 0.85f)
+            val content: Float = if (grey) saturation else saturation.coerceIn(0.55f, 0.95f)
+            return Swatch(
+                // White text sits on the glow, much brighter and it stops being readable
+                shade(wrapped, glow, between(0.36f, 0.5f, light)),
+                ColorUtils.setAlphaComponent(
+                    shade(wrapped, saturation * 0.75f, between(0.08f, 0.19f, light)),
+                    0xE6,
+                ),
+                ColorUtils.HSLToColor(floatArrayOf(wrapped, content, if (grey) 0.88f else 0.8f)),
+            )
+        }
     }
+}
+
+private const val GREY = 0.15f
+
+private fun between(from: Float, to: Float, ratio: Float): Float = from + (to - from) * ratio
+
+/** How bright [color] looks, 0 to 1. HSL calls yellow and blue equally light, eyes don't. */
+private fun brightness(color: Int): Float =
+    (0.2126f * Color.red(color) + 0.7152f * Color.green(color) + 0.0722f * Color.blue(color)) / 255f
+
+/** The shade of a hue that looks as bright as [target]. */
+private fun shade(hue: Float, saturation: Float, target: Float): Int {
+    var low = 0f
+    var high = 1f
+    repeat(10) {
+        val middle: Float = (low + high) / 2f
+        val color: Int = ColorUtils.HSLToColor(floatArrayOf(hue, saturation, middle))
+        if (brightness(color) < target) low = middle else high = middle
+    }
+    return ColorUtils.HSLToColor(floatArrayOf(hue, saturation, (low + high) / 2f))
 }
 
 /**
  * Colors taken from a cover.
  *
  * @param edge What the bottom of the cover fades into, close to the cover even when it's bright
- * @param floor The dark bottom of pages, also the mini player, queue and nav bar
- * @param base The darkest background color
+ * @param floor The bottom of pages, also the mini player, queue and nav bar
+ * @param base What's behind the blobs, black unless the cover is bright
+ * @param light How bright the cover is, 0 to 1
  * @param colors The cover's colors, most used first. Always [SET_SIZE] long
  * @param grid The cover shrunk to [GRID] x [GRID], for what sits behind buttons on top of it
  */
@@ -112,6 +151,7 @@ data class AcrylicPalette(
     val edge: Int,
     val floor: Int,
     val base: Int,
+    val light: Float,
     val colors: List<Swatch>,
     val grid: IntArray,
 ) {
@@ -129,6 +169,7 @@ data class AcrylicPalette(
             ColorUtils.blendARGB(edge, other.edge, ratio),
             ColorUtils.blendARGB(floor, other.floor, ratio),
             ColorUtils.blendARGB(base, other.base, ratio),
+            between(light, other.light, ratio),
             colors.indices.map { colors[it].blend(other.colors[it], ratio) },
             IntArray(grid.size) { ColorUtils.blendARGB(grid[it], other.grid[it], ratio) },
         )
@@ -156,7 +197,8 @@ data class AcrylicPalette(
         for (i in colors.indices) {
             ColorUtils.colorToHSL(colors[i].glow, hsl)
             hues[i] = hsl[0]
-            val closeness: Float = 1f - hueDistance(hsl[0], opposite) / 180f
+            val closeness: Float =
+                if (hsl[1] < GREY) 0.5f else 1f - hueDistance(hsl[0], opposite) / 180f
             scores[i] = chroma * closeness + (1f - chroma) * RANK[i]
         }
         val best: Int = scores.indices.maxBy { scores[it] }
@@ -204,7 +246,8 @@ data class AcrylicPalette(
             return AcrylicPalette(
                 edge,
                 ColorUtils.blendARGB(edge, base, 0.7f),
-                base,
+                Color.BLACK,
+                0f,
                 listOf(
                     Swatch.of(hue(), 0.85f),
                     Swatch.of(hue(-35f), 0.65f),
@@ -227,7 +270,11 @@ data class AcrylicPalette(
             val weights = FloatArray(BINS)
             val hues = FloatArray(BINS)
             val saturations = FloatArray(BINS)
+            val lights = FloatArray(BINS)
             val hsl = FloatArray(3)
+            var total = 0f
+            var colored = 0
+            var pale = 0
             var red = 0L
             var green = 0L
             var blue = 0L
@@ -240,49 +287,75 @@ data class AcrylicPalette(
                     blue += pixel and 0xFF
                 }
                 ColorUtils.colorToHSL(pixel, hsl)
+                val bright: Float = brightness(pixel)
+                total += bright
                 // Near black and near white have no usable hue
-                val weight: Float = hsl[1] * (1f - abs(hsl[2] - 0.5f) * 2f)
-                if (weight < 0.08f) continue
+                val chroma: Float = hsl[1] * (1f - abs(hsl[2] - 0.5f) * 2f)
+                if (chroma < 0.08f) {
+                    if (bright > 0.6f) pale++
+                    continue
+                }
+                colored++
+                // Or a few dark or strong spots beat a whole pastel cover
+                val weight: Float = sqrt(chroma) * (0.25f + bright)
                 val bin: Int = (hsl[0] / 360f * BINS).toInt().coerceIn(0, BINS - 1)
                 weights[bin] += weight
                 hues[bin] += hsl[0] * weight
                 saturations[bin] += hsl[1] * weight
+                lights[bin] += bright * weight
             }
-            if (weights.sum() < pixels.size * 0.02f) return DEFAULT
+            val light: Float = ((total / pixels.size - 0.12f) / 0.63f).coerceIn(0f, 1f)
+            val share: Float = colored.toFloat() / pixels.size
+            val grey: Boolean = share < 0.025f
+            // Dark with no color in it, the accent does more there than grey would
+            if (grey && light < 0.3f) return DEFAULT
 
+            val count: Long = (pixels.size - edgeStart).coerceAtLeast(1).toLong()
+            val edge: Int =
+                Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
             val picked = mutableListOf<Int>()
             for (bin in weights.indices.sortedByDescending { weights[it] }) {
                 if (picked.size == SET_SIZE || weights[bin] <= 0f) break
                 // Neighbouring bins would just be the same color again
                 if (picked.all { binDistance(it, bin) > 2 }) picked.add(bin)
             }
-            val swatches: MutableList<Swatch> =
-                picked
-                    .map { Swatch.of(hues[it] / weights[it], saturations[it] / weights[it]) }
-                    .toMutableList()
-            val hue: Float = hues[picked[0]] / weights[picked[0]]
-            val saturation: Float = saturations[picked[0]] / weights[picked[0]]
-            if (swatches.size < 2) swatches.add(Swatch.of(hue + 30f, saturation))
-            if (swatches.size < 3) swatches.add(Swatch.of(hue - 30f, saturation))
+            ColorUtils.colorToHSL(edge, hsl)
+            val hue: Float = if (grey) hsl[0] else hues[picked[0]] / weights[picked[0]]
+            val saturation: Float = if (grey) 0.06f else saturations[picked[0]] / weights[picked[0]]
+            val swatches = mutableListOf<Swatch>()
+            if (grey) swatches.add(Swatch.lit(hue, saturation, light))
+            else
+                picked.mapTo(swatches) {
+                    Swatch.lit(
+                        hues[it] / weights[it],
+                        saturations[it] / weights[it],
+                        (light + lights[it] / weights[it]) / 2f,
+                    )
+                }
+            // Mostly white covers bring their white along
+            if (!grey && pale > pixels.size * 0.35f) swatches.add(1, Swatch.lit(hue, 0.1f, light))
+            if (swatches.size > SET_SIZE) swatches.removeAt(SET_SIZE)
+            val turn: Float = if (grey) 0f else 30f
+            if (swatches.size < 2) swatches.add(Swatch.lit(hue + turn, saturation, light))
+            if (swatches.size < 3) swatches.add(Swatch.lit(hue - turn, saturation, light))
             // Repeats change nothing when picking, they just keep the size fixed for blending
             while (swatches.size < SET_SIZE) swatches.add(swatches[swatches.size - 3])
 
-            val count: Long = (pixels.size - edgeStart).coerceAtLeast(1).toLong()
-            val edge: Int =
-                Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
-            ColorUtils.colorToHSL(edge, hsl)
-            val lightness: Float = hsl[2]
             // A little darker than the cover, bright covers stay bright
-            hsl[2] = (lightness * 0.88f).coerceIn(0.1f, 0.72f)
+            val tint: Float = hsl[1] * (1f - abs(hsl[2] - 0.5f) * 2f)
+            hsl[2] = (hsl[2] * 0.88f).coerceIn(0.1f, 0.72f)
+            // Off white counts as fully saturated, darkening it as is turns it orange
+            hsl[1] = minOf(hsl[1], 2f * tint / (1f - abs(hsl[2] - 0.5f) * 2f))
             val top: Int = ColorUtils.HSLToColor(hsl)
+            // Less colorful the less of the cover has color
+            val wash: Float = saturation * between(0.3f, 0.75f, (share / 0.6f).coerceAtMost(1f))
             // Dark enough for text to stay readable over it
-            hsl[2] = lightness.coerceIn(0.1f, 0.36f)
-            val deep: Int = ColorUtils.HSLToColor(hsl)
-            val base: Int = ColorUtils.HSLToColor(floatArrayOf(hue, saturation * 0.3f, 0.05f))
+            val deep: Int = shade(hsl[0], hsl[1].coerceAtMost(0.6f), between(0.09f, 0.27f, light))
             return AcrylicPalette(
                 top,
-                ColorUtils.blendARGB(deep, base, 0.7f),
-                base,
+                ColorUtils.blendARGB(deep, shade(hue, wash, between(0.07f, 0.25f, light)), 0.5f),
+                shade(hue, wash, between(0.02f, 0.21f, light)),
+                light,
                 swatches,
                 gridOf(pixels, width, height),
             )

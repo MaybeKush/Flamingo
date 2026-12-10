@@ -41,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,8 +124,14 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
         __autoScope.launch { __autoLock.withLock { analyze(song) } }
     }
 
-    fun clearMeasured() {
+    /** Drops whatever [measureSoon] still has going. */
+    fun stopMeasuring() {
+        __autoScope.coroutineContext.cancelChildren()
         synchronized(__asked) { __asked.clear() }
+    }
+
+    fun clearMeasured() {
+        stopMeasuring()
         __forced.edit { clear() }
         __gains.edit { clear() }
         _changes.update { it + 1 }
@@ -133,6 +140,8 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
     /** False if the file can't be decoded. */
     suspend fun analyze(song: Song, force: Boolean = false): Boolean {
         val gain: Float = measure(song) ?: return false
+        // Paused or reset right as it finished
+        currentCoroutineContext().ensureActive()
         __gains.edit { putFloat(keyOf(song), gain) }
         if (force) {
             __forced.edit { putBoolean(keyOf(song), true) }

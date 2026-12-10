@@ -312,7 +312,7 @@
     <string name="set_normalize">Normalize</string>
     <string name="set_normalize_desc">Make all songs play at the same loudness</string>
     <string name="lbl_normalize_all">Normalize all songs</string>
-    <string name="lng_normalize_all">Measures every song and evens out its volume while playing. Songs you play are measured on their own too, a few seconds after they start, so this is only needed to do the whole library at once. Each song is measured against the same fixed loudness, no other song is needed. Your files aren\'t changed. Pause any time, it carries on from where it stopped.</string>
+    <string name="lng_normalize_all">Measures every song and evens out its volume while playing. Each song is measured against the same fixed loudness, no other song is needed. Your files aren\'t changed. Pause any time, it carries on from where it stopped.</string>
     <string name="lbl_normalize_write">Write volumes to song files</string>
     <string name="lng_normalize_write">Saves each measured volume into its file as a ReplayGain tag, so it no longer depends on this app\'s data. Other players that read ReplayGain follow it too. Those songs lose the normalized icon.</string>
     <string name="lbl_normalize_start">Start</string>
@@ -329,6 +329,9 @@
     <string name="lng_normalize_off">ReplayGain is off in Audio settings, turn it on to hear this</string>
     <string name="lbl_normalize_multiplier">Volume multiplier</string>
     <string name="lng_normalize_multiplier">How loud normalized songs play, from 0.25 to 4. 1 is the ReplayGain standard level. High values can distort quiet songs.</string>
+    <string name="lbl_normalize_on_play">Normalize songs as you play them</string>
+    <string name="lng_normalize_on_play">Measures the song you play and the next one in the background. When this is off, only the button below and Force normalize measure songs.</string>
+    <string name="lbl_normalize_on_play_switch">Automatic</string>
     <string name="lbl_normalize_reset">Reset measured volumes</string>
     <string name="lng_normalize_reset">Forgets every volume this app measured, so they can be measured again. Volumes already written to song files stay.</string>
     <string name="lbl_normalize_reset_start">Reset</string>

@@ -148,6 +148,16 @@
         <item name="android:popupExitTransition">@null</item>
     </style>
 
+    <style name="Animation.Flamingo.Retro.Sheet" parent="">
+        <item name="android:windowEnterAnimation">@anim/px_sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/px_sheet_out</item>
+    </style>
+
+    <style name="Animation.Flamingo.Retro.Dialog" parent="">
+        <item name="android:windowEnterAnimation">@anim/px_dialog_in</item>
+        <item name="android:windowExitAnimation">@anim/px_dialog_out</item>
+    </style>
+
     <style name="Animation.Flamingo.Retro.Instant" parent="">
         <item name="android:windowEnterAnimation">@null</item>
         <item name="android:windowExitAnimation">@null</item>

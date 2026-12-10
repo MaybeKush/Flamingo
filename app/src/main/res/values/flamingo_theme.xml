@@ -54,6 +54,12 @@
     <style name="Theme.Flamingo.Acrylic">
         <item name="flamingoAcrylic">true</item>
         <item name="flamingoRowBackground">@android:color/transparent</item>
+        <item name="colorOnSurfaceVariant">#DEDEDE</item>
+    </style>
+
+    <!-- On top of the accent while a song with a bright cover plays -->
+    <style name="ThemeOverlay.Flamingo.AcrylicBright" parent="">
+        <item name="flamingoPlayingText">?attr/colorPrimaryFixedDim</item>
     </style>
 
     <!-- Centered 48dp round icon buttons for the bottom action row -->

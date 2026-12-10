@@ -77,6 +77,14 @@ class GlassDrawable(
     private var __frame = 0
     private var __artAlpha = 255
 
+    var shade: Int = tint
+        set(value) {
+            if (field == value) return
+            field = value
+            paint.colorFilter = PorterDuffColorFilter(value, PorterDuff.Mode.SRC_ATOP)
+            invalidateSelf()
+        }
+
     /** Art of its own, instead of the shared wall. */
     var art: Bitmap? = null
         set(value) {

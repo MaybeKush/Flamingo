@@ -114,7 +114,22 @@ constructor(
         val seconds: Int = (song.durationMs / 1000).toInt()
         val match: LyricsCandidate? =
             online.bestOrThrow(searchTitle(song), searchArtist(song), seconds)
-        return save(song, match?.raw ?: return false)
+        val raw: String? = match?.raw
+        if (raw == null) {
+            markMissed(song)
+            return false
+        }
+        if (save(song, raw)) return true
+        markMissed(song)
+        return false
+    }
+
+    /** Online had nothing for this song lately, so the bulk search leaves it alone for a while. */
+    fun recentlyMissed(song: Song): Boolean =
+        System.currentTimeMillis() - prefs.getLong("miss_${song.uid}", 0) < MISS_MEMORY_MS
+
+    private fun markMissed(song: Song) {
+        prefs.edit().putLong("miss_${song.uid}", System.currentTimeMillis()).apply()
     }
 
     /** Has lyrics from anywhere, or was emptied on purpose. */
@@ -132,6 +147,7 @@ constructor(
             if (Lyrics.parse(raw) == null) return@withContext false
             overrideFile(song).writeText(raw)
             failedOnline.remove(song.uri.toString())
+            prefs.edit().remove("miss_${song.uid}").apply()
             cachedKey = null
             true
         }
@@ -172,5 +188,9 @@ constructor(
         val raw =
             runCatching { LyricsReader.read(context, song.uri, name) }.getOrNull() ?: return null
         return Lyrics.parse(raw)
+    }
+
+    private companion object {
+        const val MISS_MEMORY_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

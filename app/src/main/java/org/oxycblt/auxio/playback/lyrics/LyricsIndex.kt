@@ -55,6 +55,12 @@ constructor(
 
     fun textOf(song: Song): String? = texts[key(song)]
 
+    /** The saved index already knows this song has lyrics, so no file needs opening. */
+    fun hasText(song: Song): Boolean {
+        loadFromDisk()
+        return !texts[key(song)].isNullOrEmpty()
+    }
+
     /** Starts (or continues) indexing [songs]. Safe to call whenever. */
     fun start(songs: Collection<Song>) {
         if (__job?.isActive == true) return

@@ -55,6 +55,11 @@ import org.oxycblt.auxio.R
 fun Dialog.pixelDress(sheet: Boolean = false) {
     val window: Window = window ?: return
     val dp: Float = context.resources.displayMetrics.density
+    // Opening and closing by tap steps at 20 fps, dragging a sheet isn't a window animation
+    window.setWindowAnimations(
+        if (sheet) R.style.Animation_Flamingo_Retro_Sheet
+        else R.style.Animation_Flamingo_Retro_Dialog,
+    )
     if (!sheet) {
         // Same insets Material gives its own dialog background
         val side: Int = (24 * dp).toInt()

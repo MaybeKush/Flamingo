@@ -36,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.postDelayed
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
@@ -224,14 +225,9 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             // The typing area is its own box so it doesn't read as part of the list
             val dp: Float = resources.displayMetrics.density
             binding.searchEditText.apply {
-                background =
-                    InsetDrawable(
-                        PixelField(context),
-                        0,
-                        (6 * dp).toInt(),
-                        (8 * dp).toInt(),
-                        (6 * dp).toInt(),
-                    )
+                // Match parent only wraps the text line here, the box needs its own height
+                updateLayoutParams { height = (44 * dp).toInt() }
+                background = InsetDrawable(PixelField(context), 0, 0, (8 * dp).toInt(), 0)
                 setPaddingRelative((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
             }
         }
@@ -383,7 +379,7 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
         }
     }
 
-    // Search is only a page now, the keyboard comes up when the user taps search again
+    // Search is only a page now, the keyboard comes up whenever the search tab is tapped
     private fun handleFocusRequest(request: Unit?) {
         if (request == null) return
         homeModel.searchFocusRequest.consume()

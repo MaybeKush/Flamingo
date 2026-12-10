@@ -23,11 +23,13 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -119,12 +121,22 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
 
     private fun glassPane() =
         GlassDrawable(
-            GlassTint.PANE,
+            glassTint(0f),
             corner =
                 sheetBackgroundDrawable.shapeAppearanceModel.topLeftCornerSize.getCornerSize(
                     RectF(),
                 ),
         )
+
+    /** As dark as the mini player at rest, as light as the player before that fades in. */
+    fun glassTint(ratio: Float): Int {
+        // No live glass on the mini player before Android 12
+        val rest: Int =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlassTint.BAR_PANE
+            else GlassTint.PANE
+        val at: Float = (ratio / 0.6f).coerceIn(0f, 1f)
+        return ColorUtils.blendARGB(rest, GlassTint.PLAYER, at * at * (3f - 2f * at))
+    }
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {
         super.applyWindowInsets(child, insets)

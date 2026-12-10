@@ -71,18 +71,23 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
             shader = BitmapShader(acrylicGrain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         }
     private val tick = Runnable { invalidateSelf() }
+    private var __baseFrom = Color.BLACK
+    private var __baseTo = Color.BLACK
+    private var __base = Color.BLACK
     private var __fadeStart = 0L
     private var __fading = false
 
     init {
         colorBlobs(AcrylicTheme.palette)
         for (blob in blobs) blob.color = blob.to
+        __base = __baseTo
         if (AcrylicTheme.following) AcrylicTheme.add(this)
     }
 
     /** The blobs take the playing song's colors, sliding over from the old ones. */
     override fun follow(palette: AcrylicPalette) {
         for (blob in blobs) blob.from = blob.color
+        __baseFrom = __base
         colorBlobs(palette)
         __fadeStart = SystemClock.uptimeMillis()
         __fading = true
@@ -94,7 +99,7 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         val width: Float = bounds.width().toFloat()
         val height: Float = bounds.height().toFloat()
         if (width <= 0f || height <= 0f) return Color.BLACK
-        var color: Int = Color.BLACK
+        var color: Int = __baseTo
         for (blob in blobs) {
             color =
                 blobOver(color, x, y, blob.x * width, blob.y * height, blob.radius * width, blob.to)
@@ -112,11 +117,12 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
                 blob.color = ColorUtils.blendARGB(blob.from, blob.to, ratio)
                 blob.shader = null
             }
+            __base = ColorUtils.blendARGB(__baseFrom, __baseTo, ratio)
             __fading = ratio < 1f
         }
         val width: Float = bounds.width().toFloat()
         val height: Float = bounds.height().toFloat()
-        canvas.drawColor(Color.BLACK)
+        canvas.drawColor(__base)
         for (blob in blobs) {
             val radius: Float = blob.radius * width
             val shader: RadialGradient =
@@ -147,7 +153,7 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
         val colors: List<Int> = blobs.map { it.color }
         val canvas = Canvas(bitmap)
         canvas.translate(-left.toFloat(), -top.toFloat())
-        canvas.drawColor(Color.BLACK)
+        canvas.drawColor(__base)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
         for ((i, blob) in blobs.withIndex()) {
             val radius: Float = blob.radius * width
@@ -173,9 +179,11 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
     @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.OPAQUE
 
     private fun colorBlobs(palette: AcrylicPalette?) {
+        __baseTo = palette?.base ?: Color.BLACK
+        val boost: Float = 1f + 0.4f * (palette?.light ?: 0f)
         for ((i, blob) in blobs.withIndex()) {
             val glow: Int = palette?.colors?.get(i)?.glow ?: Swatch.of(blob.hue, 0.75f).glow
-            blob.to = ColorUtils.setAlphaComponent(glow, blob.alpha)
+            blob.to = ColorUtils.setAlphaComponent(glow, (blob.alpha * boost).toInt())
         }
     }
 

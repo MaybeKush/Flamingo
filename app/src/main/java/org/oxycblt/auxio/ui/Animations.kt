@@ -68,7 +68,7 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
-            // 12 fps in retro
+            // 20 fps in retro
             val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
             addUpdateListener { _, value, _ ->
                 if (gate?.pass() == false) return@addUpdateListener
@@ -88,7 +88,7 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            // 12 fps in retro
+            // 20 fps in retro
             val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
             addUpdateListener { _, value, _ ->
                 if (gate?.pass() == false) return@addUpdateListener
@@ -108,7 +108,7 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            // 12 fps in retro
+            // 20 fps in retro
             val gate: FrameGate? = if (view.context.isRetro) FrameGate() else null
             addUpdateListener { _, value, _ ->
                 if (gate?.pass() == false) return@addUpdateListener
@@ -133,7 +133,7 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            // 12 fps in retro
+            // 20 fps in retro
             val gate: FrameGate? = if (context.isRetro) FrameGate() else null
             addUpdateListener { _, value, _ ->
                 if (gate?.pass() == false) return@addUpdateListener
@@ -158,7 +158,7 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
             spring = springForce
             setStartValue(from)
             setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
-            // 12 fps in retro
+            // 20 fps in retro
             val gate: FrameGate? = if (context.isRetro) FrameGate() else null
             addUpdateListener { _, value, _ ->
                 if (gate?.pass() == false) return@addUpdateListener

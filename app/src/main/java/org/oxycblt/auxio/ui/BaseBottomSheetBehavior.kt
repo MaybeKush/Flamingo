@@ -29,7 +29,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import org.oxycblt.auxio.R
-import org.oxycblt.auxio.ui.retro.PIXEL_FRAME_MS
+import org.oxycblt.auxio.ui.retro.FrameGate
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getDimen
 import org.oxycblt.auxio.util.getDimenPixels
@@ -48,6 +48,8 @@ abstract class BaseBottomSheetBehavior<V : View>(context: Context, attributeSet:
     BackportBottomSheetBehavior<V>(context, attributeSet) {
     private var initalized = false
     private val idealBottomGestureInsets = context.getDimenPixels(R.dimen.spacing_medium)
+    private val __retro: Boolean = context.isRetro
+    private var __settleGate: FrameGate? = null
 
     // I can't manually inject this, MainFragment must be the one to do it.
     // TODO: Just use another library. Tired of Hilt.
@@ -57,8 +59,6 @@ abstract class BaseBottomSheetBehavior<V : View>(context: Context, attributeSet:
         // Disable isFitToContents to make the bottom sheet expand to the top of the screen and
         // not just how much the content takes up.
         isFitToContents = false
-        // Pixel art moves sheets at 12 fps
-        if (context.isRetro) settleStepMs = PIXEL_FRAME_MS
     }
 
     /**
@@ -94,6 +94,13 @@ abstract class BaseBottomSheetBehavior<V : View>(context: Context, attributeSet:
             }
         return insets
     }
+
+    // Pixel art moves sheets at 20 fps, unless a swipe let go of them
+    override fun onSettleStart() {
+        __settleGate = if (__retro) FrameGate() else null
+    }
+
+    override fun isSettleFrame(): Boolean = __settleGate?.pass() != false
 
     // Enable experimental settings that allow us to skip the half-expanded state.
     override fun shouldSkipHalfExpandedStateWhenDragging() = true

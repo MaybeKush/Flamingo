@@ -75,6 +75,7 @@
     <string name="set_key_style" translatable="false">flamingo_style</string>
     <string name="set_key_normalize" translatable="false">flamingo_normalize</string>
     <string name="set_key_normalize_multiplier" translatable="false">flamingo_normalize_multiplier</string>
+    <string name="set_key_normalize_on_play" translatable="false">flamingo_normalize_on_play</string>
     <string name="set_key_edge_dead_space" translatable="false">flamingo_edge_dead_space</string>
     <string name="set_key_bar_action" translatable="false">auxio_bar_action</string>
 

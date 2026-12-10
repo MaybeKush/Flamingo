@@ -27,6 +27,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -62,6 +63,7 @@ import org.oxycblt.auxio.ui.retro.NavSfx
 import org.oxycblt.auxio.ui.retro.PixelResources
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.retro.SwipeWatch
 import org.oxycblt.auxio.ui.retro.isRetroPicked
 import org.oxycblt.auxio.util.openAllFilesAccess
 import org.oxycblt.auxio.util.showToast
@@ -272,6 +274,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        SwipeWatch.watch(event, ViewConfiguration.get(this).scaledTouchSlop)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) __swallowingTouch = inDeadSpace(event)
         if (!__swallowingTouch)
             return RetroSfx.touch(window, event) { super.dispatchTouchEvent(event) }
@@ -344,6 +347,9 @@ class MainActivity : AppCompatActivity() {
     private fun retheme(palette: AcrylicPalette) {
         val base: Resources.Theme = __baseTheme ?: return
         theme.setTo(base)
+        // The normal accent gets lost on bright colors
+        if (palette.light > 0.25f)
+            theme.applyStyle(R.style.ThemeOverlay_Flamingo_AcrylicBright, true)
         val hue: Int = AcrylicTheme.hueOf(palette) ?: return
         val hues = resources.obtainTypedArray(R.array.acrylic_hues)
         val style: Int = hues.getResourceId(hue, 0)

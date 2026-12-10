@@ -198,7 +198,7 @@ fun ViewPager2.smoothScrollByPageTo(item: Int, durationMs: Int = 300) {
     // Note: Assumption is horizonal ViewPager, less logic to manage.
     // TODO: Fix ViewPager2 RTL Support
     val direction = if (isRtl) -1 else 1
-    // Pixel art steps it at 12 fps
+    // Pixel art steps it at 20 fps
     val steps: Interpolator? =
         if (context.isRetro) StepInterpolator(DecelerateInterpolator(2f), durationMs.toLong())
         else null

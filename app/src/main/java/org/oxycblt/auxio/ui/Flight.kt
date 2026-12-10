@@ -32,6 +32,9 @@ import androidx.core.animation.doOnEnd
 import coil3.transition.CrossfadeDrawable
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
+import org.oxycblt.auxio.ui.retro.PIXEL_PAGE_MS
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelPageCurve
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.musikr.Music
 
@@ -151,8 +154,9 @@ fun ViewGroup.fly(ghosts: List<Ghost>, hidden: List<View>) {
         it.alpha = 0f
     }
     val animator: ValueAnimator = ValueAnimator.ofFloat(0f, 1f)
-    animator.duration = MORPH_MS
-    animator.interpolator = morphInterpolator()
+    val retro: Boolean = context.isRetro
+    animator.duration = if (retro) PIXEL_PAGE_MS else MORPH_MS
+    animator.interpolator = if (retro) pixelPageCurve() else morphInterpolator()
     animator.pixelSteps(context)
     animator.addUpdateListener { running ->
         ghosts.forEach { it.place(running.animatedValue as Float) }

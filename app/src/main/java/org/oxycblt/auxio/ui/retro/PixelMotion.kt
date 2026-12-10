@@ -21,6 +21,9 @@ package org.oxycblt.auxio.ui.retro
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.ViewPropertyAnimator
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AnimationUtils
@@ -31,20 +34,97 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.transition.Visibility
 import com.google.android.material.transition.MaterialFadeThrough
 import com.google.android.material.transition.MaterialSharedAxis
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.roundToInt
+import kotlin.math.hypot
 
-// 12 fps
-const val PIXEL_FRAME_MS = 83L
+// 20 fps
+private const val FRAME_MS = 1000.0 / 20
 
-/** Holds each step for a 12th of a second, like a sprite animation. */
-class StepInterpolator(private val base: TimeInterpolator, durationMs: Long) : Interpolator {
-    private val __frames: Int = max(1, (durationMs / PIXEL_FRAME_MS.toFloat()).roundToInt())
+/** One beat for everything that steps, so things moving together change on the same frame. */
+object PixelBeat {
+    private var __origin = 0L
+    private var __lastAsked = 0L
 
-    override fun getInterpolation(input: Float): Float =
-        if (input >= 1f) base.getInterpolation(1f)
-        else base.getInterpolation(floor(input * __frames) / __frames)
+    /** When the current 20th of a second started. */
+    fun start(now: Long): Long {
+        // Nothing was moving, so the beat starts over right here
+        if (now - __lastAsked > FRAME_MS * 2) __origin = now
+        __lastAsked = now
+        // Screen frames can land a hair early
+        val beats: Long = ((now - __origin + 2) / FRAME_MS).toLong()
+        return __origin + (beats * FRAME_MS).toLong()
+    }
+}
+
+/** Knows if a finger swipe is what set things off, those stay smooth. */
+object SwipeWatch {
+    private const val AFTER_LIFT_MS = 250L
+    private const val AFTER_TAKEN_MS = 2000L
+
+    private var __downX = 0f
+    private var __downY = 0f
+    private var __pinching = false
+    private var __swiped = false
+    private var __until = 0L
+
+    val active: Boolean
+        get() = __swiped && SystemClock.uptimeMillis() < __until
+
+    fun watch(event: MotionEvent, slop: Int) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                __downX = event.x
+                __downY = event.y
+                __pinching = false
+                __swiped = false
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                __pinching = true
+                __swiped = false
+            }
+            MotionEvent.ACTION_MOVE -> checkMoved(event, slop)
+            MotionEvent.ACTION_UP -> {
+                checkMoved(event, slop)
+                __until = SystemClock.uptimeMillis() + AFTER_LIFT_MS
+            }
+            // The system's back swipe takes the touch away, back only comes once the finger lifts
+            MotionEvent.ACTION_CANCEL -> {
+                __swiped = !__pinching
+                __until = SystemClock.uptimeMillis() + AFTER_TAKEN_MS
+            }
+        }
+    }
+
+    private fun checkMoved(event: MotionEvent, slop: Int) {
+        if (__pinching || __swiped) return
+        if (hypot(event.x - __downX, event.y - __downY) <= slop) return
+        __swiped = true
+        __until = Long.MAX_VALUE
+    }
+}
+
+/** Moves once per beat, like a sprite animation. Smooth when a swipe started it. */
+class StepInterpolator(private val base: TimeInterpolator, private val durationMs: Long) :
+    Interpolator {
+    private var __smooth: Boolean = SwipeWatch.active
+
+    override fun getInterpolation(input: Float): Float {
+        // Page transitions keep theirs around, so every run checks again
+        if (input <= 0f) __smooth = SwipeWatch.active
+        if (__smooth) return base.getInterpolation(input)
+        val total: Double = durationMs.toDouble() * speedScale()
+        if (input >= 1f || total < FRAME_MS * 1.5) return base.getInterpolation(1f)
+        val now: Long = AnimationUtils.currentAnimationTimeMillis()
+        val atBeat: Double = input * total - (now - PixelBeat.start(now))
+        // Started between two beats, waits for the next one
+        if (atBeat < -3) return base.getInterpolation(0f)
+        // Already shows where it'll be by the end of the beat, so it moves right away
+        val ahead: Float = ((atBeat + FRAME_MS) / total).toFloat()
+        return base.getInterpolation(if (ahead > 0.99f) 1f else ahead.coerceAtLeast(0f))
+    }
+
+    private fun speedScale(): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ValueAnimator.getDurationScale()
+        else 1f
 }
 
 /** Call after the duration and interpolator are set. */
@@ -62,19 +142,21 @@ fun ViewPropertyAnimator.pixelSteps(context: Context): ViewPropertyAnimator {
     )
 }
 
-/** Lets a spring's updates through once per 12th of a second. */
+/** Lets a spring's updates through once per beat, or all of them when a swipe started it. */
 class FrameGate {
+    private val __smooth: Boolean = SwipeWatch.active
     private var __last = -1L
 
     fun pass(): Boolean {
-        val now: Long = AnimationUtils.currentAnimationTimeMillis()
-        if (__last >= 0 && now - __last < PIXEL_FRAME_MS) return false
-        __last = now
+        if (__smooth) return true
+        val beat: Long = PixelBeat.start(AnimationUtils.currentAnimationTimeMillis())
+        if (beat == __last) return false
+        __last = beat
         return true
     }
 }
 
-/** List changes at 12 fps: rows pop in and out instead of fading, moves step. */
+/** List changes at 20 fps: rows pop in and out instead of fading, moves step. */
 class PixelItemAnimator : DefaultItemAnimator() {
     override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean =
         super.animateRemove(holder).also { step(holder, removeDuration) }
@@ -99,14 +181,18 @@ class PixelItemAnimator : DefaultItemAnimator() {
     }
 }
 
-private const val PAGE_MS = 300L
+// 8 steps at 20 fps. The flying cover and title use the same, or they drift apart from the page
+const val PIXEL_PAGE_MS = 417L
 
-/** Page transitions in pixel art: moves and scales only, no fade, 12 fps. */
+// Even steps, the usual curve does nearly all of its moving in the first one
+fun pixelPageCurve() = PathInterpolator(0.4f, 0f, 0.6f, 1f)
+
+/** Page transitions in pixel art: moves and scales only, no fade, 20 fps. */
 fun MaterialSharedAxis.pixelSteps(context: Context): MaterialSharedAxis {
     if (!context.isRetro) return this
     setSecondaryAnimatorProvider(null)
-    setDuration(PAGE_MS)
-    setInterpolator(StepInterpolator(PathInterpolator(0.4f, 0f, 0.2f, 1f), PAGE_MS))
+    setDuration(PIXEL_PAGE_MS)
+    setInterpolator(StepInterpolator(pixelPageCurve(), PIXEL_PAGE_MS))
     return this
 }
 

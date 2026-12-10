@@ -696,6 +696,9 @@ constructor(
      */
     fun openQueue() = openImpl(OpenPanel.QUEUE)
 
+    /** Like [openQueue], but a queue that is already open closes. For the buttons only. */
+    fun toggleQueue() = openImpl(OpenPanel.QUEUE_TOGGLE)
+
     private fun openImpl(panel: OpenPanel) {
         val existing = openPanel.flow.value
         if (existing != null) {
@@ -727,6 +730,8 @@ enum class OpenPanel {
      * the playback panel already being expanded. Do nothing if these conditions are not met.
      */
     QUEUE,
+    /** [QUEUE], but an expanded queue panel collapses instead. */
+    QUEUE_TOGGLE,
 }
 
 /**

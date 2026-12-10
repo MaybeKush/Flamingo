@@ -306,7 +306,6 @@ class PlaybackPanelFragment :
             .translationX(0f)
             .alpha(1f)
             .setDuration(180)
-            .pixelSteps(view.context)
             .start()
     }
 
@@ -441,7 +440,7 @@ class PlaybackPanelFragment :
         setupRating(binding)
         arrangeButtons(binding)
         binding.playbackLyrics.setOnClickListener { toggleLyrics() }
-        binding.playbackSlotQueue.setOnClickListener { playbackModel.openQueue() }
+        binding.playbackSlotQueue.setOnClickListener { playbackModel.toggleQueue() }
         binding.playbackSlotEq.setOnClickListener {
             EqualizerDialog().show(childFragmentManager, "equalizer")
         }
@@ -749,7 +748,8 @@ class PlaybackPanelFragment :
 
     private fun applyBottomPad(lyricsProgress: Float) {
         val root: View = binding?.root ?: return
-        val bottom: Int = __barsBottom + (__queuePad * (1f - 2f * lyricsProgress)).toInt()
+        // The queue bar's room is already in there, lyrics take it back
+        val bottom: Int = __barsBottom - (__queuePad * lyricsProgress).toInt()
         if (root.paddingBottom != bottom) root.updatePadding(bottom = bottom)
     }
 

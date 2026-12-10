@@ -46,6 +46,7 @@ import org.oxycblt.auxio.list.recycler.ZoomController
 import org.oxycblt.auxio.list.recycler.dragSelect
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
@@ -147,7 +148,12 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             QueuesDialog().show(childFragmentManager, "queues")
         }
         binding.queueEndButton.setOnClickListener {
+            val ends: List<QueueEnd> = QueueEnd.entries
+            queueModel.setQueueEnd(ends[(queueModel.queueEnd.value.ordinal + 1) % ends.size])
+        }
+        binding.queueEndButton.setOnLongClickListener {
             binding.context.showQueueEnds(queueModel.queueEnd.value, queueModel::setQueueEnd)
+            true
         }
         binding.queueStopToggle.setOnClickListener {
             if (queueModel.stopMarker.value >= 0) queueModel.setStopMarker(-1)

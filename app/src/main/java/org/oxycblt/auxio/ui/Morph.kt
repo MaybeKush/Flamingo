@@ -28,6 +28,8 @@ import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
+import android.text.Layout
+import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
@@ -37,6 +39,7 @@ import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.max
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
 import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
@@ -48,10 +51,27 @@ const val MORPH_MS = 320L
 fun morphInterpolator() = PathInterpolator(0.2f, 0f, 0f, 1f)
 
 // Text is tracked by where its first line starts, gravity moves that around inside the view.
-// One line text is laid out far wider than the view, scrollX is what brings centered text back
-fun anchorX(view: View): Float =
-    if (view is TextView) view.totalPaddingLeft + (view.layout?.getLineLeft(0) ?: 0f) - view.scrollX
-    else 0f
+// One line text is laid out far wider than the view, so gravity says where it starts
+fun anchorX(view: View): Float {
+    if (view !is TextView) return 0f
+    val layout: Layout = view.layout ?: return view.totalPaddingLeft.toFloat()
+    // scrollX only catches up once the text was drawn, a player that was never open still has 0
+    if (layout.width > view.width) {
+        val room: Float =
+            view.width - view.totalPaddingLeft - view.totalPaddingRight - layout.getLineWidth(0)
+        val shift: Float =
+            when (
+                Gravity.getAbsoluteGravity(view.gravity, view.layoutDirection) and
+                    Gravity.HORIZONTAL_GRAVITY_MASK
+            ) {
+                Gravity.CENTER_HORIZONTAL -> room / 2
+                Gravity.RIGHT -> room
+                else -> 0f
+            }
+        return view.totalPaddingLeft + max(shift, 0f)
+    }
+    return view.totalPaddingLeft + layout.getLineLeft(0) - view.scrollX
+}
 
 fun anchorY(view: View): Float = if (view is TextView) view.totalPaddingTop.toFloat() else 0f
 

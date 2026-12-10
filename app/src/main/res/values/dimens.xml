@@ -16,6 +16,9 @@
     <dimen name="size_touchable_large">64dp</dimen>
     <dimen name="size_touchable_huge">80dp</dimen>
     <dimen name="size_queue_bar">48dp</dimen>
+    <!-- Height of the selection panel: 2 + 40 + (2 + 52) x 2 + 6. Keep in step with fragment_main -->
+    <dimen name="size_select_panel">154dp</dimen>
+    <dimen name="spacing_select_gap">6dp</dimen>
     <dimen name="size_fast_scroll_popup">96dp</dimen>
 
     <dimen name="size_hero_small">128dp</dimen>

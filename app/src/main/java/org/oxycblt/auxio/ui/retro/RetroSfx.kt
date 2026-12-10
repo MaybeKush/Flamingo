@@ -86,6 +86,8 @@ object RetroSfx {
     // Under music the sounds back off, the queue sound is quieter either way
     private const val MUSIC_DUCK = 0.5f
     private const val QUEUE_DUCK = 0.5f
+    // Everything but the buttons and toggles
+    private const val OTHER_QUIET = 0.4f
     private const val GATHER_MS = 50L
     private const val BIG_DP = 56
     private const val TAB_QUIET_MS = 600L
@@ -265,6 +267,7 @@ object RetroSfx {
         val sound: Sound = __sounds[sfx] ?: return
         var volume: Float = requested
         if (sfx == Sfx.QUEUE) volume *= QUEUE_DUCK
+        if (!sfx.isButton) volume *= OTHER_QUIET
         if (musicPlaying && !exempt) volume *= MUSIC_DUCK
         val track: AudioTrack = sound.track
         val pitch: Float = 0.9f + Random.nextFloat() * 0.2f

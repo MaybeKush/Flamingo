@@ -60,6 +60,8 @@ object GlassTint {
     // Over real glass, thin enough to see through
     const val LENS: Int = 0x14FFFFFF
     const val BAR: Int = 0x73181222
+    // PAGE with BAR over it, what the mini player's live glass ends up as
+    const val BAR_PANE: Int = 0xC7140F1D.toInt()
 }
 
 fun Context.glassAccent(alpha: Int): Int =

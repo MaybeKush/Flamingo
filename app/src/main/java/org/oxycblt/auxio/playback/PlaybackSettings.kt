@@ -54,6 +54,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     var replayGainPreAmp: ReplayGainPreAmp
     /** Amplitude multiplier on top of whatever ReplayGain resolves to. */
     var normalizerMultiplier: Float
+    /** Whether songs get measured on their own when they're played. */
+    var normalizeOnPlay: Boolean
     /** How to play a song from a general list of songs, specified by [PlaySong] */
     val playInListWith: PlaySong
     /**
@@ -163,6 +165,14 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         set(value) {
             sharedPreferences.edit {
                 putFloat(getString(R.string.set_key_normalize_multiplier), value)
+            }
+        }
+
+    override var normalizeOnPlay: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_normalize_on_play), false)
+        set(value) {
+            sharedPreferences.edit {
+                putBoolean(getString(R.string.set_key_normalize_on_play), value)
             }
         }
 

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 8 held steps, 50 ms each -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:pathData="M 0,0 L 0.0010,0.23 L 0.1240,0.23 L 0.1260,0.44 L 0.2490,0.44 L 0.2510,0.61 L 0.3740,0.61 L 0.3760,0.75 L 0.4990,0.75 L 0.5010,0.86 L 0.6240,0.86 L 0.6260,0.94 L 0.7490,0.94 L 0.7510,0.98 L 0.8740,0.98 L 0.8760,1.00 L 1.0000,1.00" />

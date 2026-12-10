@@ -279,11 +279,6 @@ public class BackportBottomSheetBehavior<V extends View> extends CoordinatorLayo
 
   private final StateSettlingTracker stateSettlingTracker = new StateSettlingTracker();
 
-  /** When above 0 a settle only moves the sheet once per this many milliseconds. */
-  public long settleStepMs = 0;
-
-  private long lastSettleStep = 0;
-
   @Nullable private ValueAnimator interpolatorAnimator;
 
   private static final int DEF_STYLE_RES = R.style.Widget_Design_BottomSheet_Modal;
@@ -1854,6 +1849,13 @@ public class BackportBottomSheetBehavior<V extends View> extends CoordinatorLayo
     return velocityTracker.getYVelocity(activePointerId);
   }
 
+  // MODIFICATION: lets a settle hold the sheet still on some frames
+  protected void onSettleStart() {}
+
+  protected boolean isSettleFrame() {
+    return true;
+  }
+
   private void startSettling(View child, @StableState int state, boolean isReleasingView) {
     int top = getTopOffsetForState(state);
     boolean settling =
@@ -1862,7 +1864,7 @@ public class BackportBottomSheetBehavior<V extends View> extends CoordinatorLayo
                 ? viewDragHelper.settleCapturedViewAt(child.getLeft(), top)
                 : viewDragHelper.smoothSlideViewTo(child, child.getLeft(), top));
     if (settling) {
-      lastSettleStep = 0;
+      onSettleStart();
       setStateInternal(STATE_SETTLING);
       // STATE_SETTLING won't animate the material shape, so do that here with the target state.
       updateDrawableForTargetState(state, /* animate= */ true);
@@ -2171,14 +2173,10 @@ public class BackportBottomSheetBehavior<V extends View> extends CoordinatorLayo
           @Override
           public void run() {
             isContinueSettlingRunnablePosted = false;
-            if (settleStepMs > 0 && viewDragHelper != null && state == STATE_SETTLING) {
-              long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
-              if (now - lastSettleStep < settleStepMs) {
-                // Not a new frame yet, the scroller works from the clock so nothing is lost
-                continueSettlingToState(targetState);
-                return;
-              }
-              lastSettleStep = now;
+            if (viewDragHelper != null && state == STATE_SETTLING && !isSettleFrame()) {
+              // Not a new frame yet, the scroller works from the clock so nothing is lost
+              continueSettlingToState(targetState);
+              return;
             }
             if (viewDragHelper != null && viewDragHelper.continueSettling(true)) {
               continueSettlingToState(targetState);

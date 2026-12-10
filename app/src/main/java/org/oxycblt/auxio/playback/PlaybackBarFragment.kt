@@ -48,7 +48,6 @@ import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
 import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
 import org.oxycblt.auxio.ui.acrylic.Swatch
 import org.oxycblt.auxio.ui.acrylic.isAcrylic
-import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Song
@@ -128,15 +127,18 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                 cancelled: Boolean,
             ) {
                 val root: View = binding?.root ?: return
-                val committed: Boolean =
-                    !cancelled && (abs(dx) > root.width * 0.3f || abs(vx) > 900f)
+                val far: Boolean = abs(dx) > root.width * 0.3f
+                val fast: Boolean = abs(vx) > 900f
+                // Finger coming back as it lets go is a cancel, a small drag the other way is a
+                // fling
+                val turnedBack: Boolean = far && fast && (dx < 0) != (vx < 0)
+                val committed: Boolean = !cancelled && !turnedBack && (far || fast)
                 if (!committed) {
                     for (view in swipedViews()) view
                         .animate()
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(180)
-                        .pixelSteps(view.context)
                         .start()
                     hidePeek(animated = true)
                     return
@@ -148,10 +150,11 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(110)
-                        .pixelSteps(view.context)
                         .start()
                 // Slide out the way it was going, the new song slides in from the other side
-                val sign: Float = if (dx < 0) -1f else 1f
+                // The side it ended on decides, the one it started toward can differ after a wobble
+                val goingLeft: Boolean = if (far) dx < 0 else vx < 0
+                val sign: Float = if (goingLeft) -1f else 1f
                 for (view in swipedViews()) view
                     .animate()
                     .translationX(sign * root.width * 0.5f)
@@ -159,11 +162,10 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     .setDuration(
                         110,
                     )
-                    .pixelSteps(view.context)
                     .start()
                 __enterFrom = -sign
                 root.postDelayed({ if (__enterFrom != 0f) resetSwiped() }, 700)
-                if (direction == SwipeDirection.LEFT) playbackModel.next() else playbackModel.prev()
+                if (goingLeft) playbackModel.next() else playbackModel.prev()
             }
         }
     private var __enterFrom = 0f
@@ -218,7 +220,6 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     .animate()
                     .alpha(0f)
                     .setDuration(150)
-                    .pixelSteps(view.context)
                     .withEndAction {
                         view.translationX = 0f
                         view.visibility = View.INVISIBLE
@@ -240,7 +241,6 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
             .translationX(0f)
             .alpha(1f)
             .setDuration(180)
-            .pixelSteps(view.context)
             .start()
     }
 
@@ -360,13 +360,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                 view.animate().cancel()
                 view.translationX = from
                 view.alpha = 0f
-                view
-                    .animate()
-                    .translationX(0f)
-                    .alpha(1f)
-                    .setDuration(200)
-                    .pixelSteps(view.context)
-                    .start()
+                view.animate().translationX(0f).alpha(1f).setDuration(200).start()
             }
         }
     }

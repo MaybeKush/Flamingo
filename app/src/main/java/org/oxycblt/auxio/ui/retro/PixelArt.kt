@@ -657,32 +657,46 @@ class PixelFrame(context: Context) : Drawable() {
     private val __edge = Path()
     private val __band = Path()
     private val __rim = Path()
+    private val __shadow = Path()
+    // The frame leaves room at its left and bottom, so the shadow never leaves the bounds
+    private val __body = RectF()
 
     override fun onBoundsChange(bounds: Rect) {
+        __body.set(
+            bounds.left + __unit,
+            bounds.top.toFloat(),
+            bounds.right.toFloat(),
+            bounds.bottom - __unit,
+        )
         val rings: List<Path> =
             List(4) { i ->
                 val inset: Float = __unit * (i + 1)
                 Path().apply {
                     addSteppedRect(
-                        RectF(bounds).apply { inset(inset, inset) },
+                        RectF(__body).apply { inset(inset, inset) },
                         __unit,
                         max(RADIUS - i - 1, 1),
                     )
                 }
             }
         outer.reset()
-        outer.addSteppedRect(RectF(bounds), __unit, RADIUS)
+        outer.addSteppedRect(RectF(__body), __unit, RADIUS)
         __edge.op(outer, rings[0], Path.Op.DIFFERENCE)
         __band.op(rings[0], rings[2], Path.Op.DIFFERENCE)
         __rim.op(rings[2], rings[3], Path.Op.DIFFERENCE)
+        // Falls to the left and bottom, only what sticks out past the frame
+        val shifted = Path(outer)
+        shifted.offset(-__unit, __unit)
+        __shadow.op(shifted, outer, Path.Op.DIFFERENCE)
     }
 
     override fun draw(canvas: Canvas) {
         val u: Float = __unit
-        val l: Float = bounds.left.toFloat()
-        val t: Float = bounds.top.toFloat()
-        val r: Float = bounds.right.toFloat()
-        val b: Float = bounds.bottom.toFloat()
+        val l: Float = __body.left
+        val t: Float = __body.top
+        val r: Float = __body.right
+        val b: Float = __body.bottom
+        fill(canvas, __shadow, SHADOW_COLOR)
         fill(canvas, __edge, __outline)
         fill(canvas, __band, __pink)
         // Shine along the top of the pink, shade along the bottom
@@ -712,5 +726,6 @@ class PixelFrame(context: Context) : Drawable() {
 
     private companion object {
         const val RADIUS = 5
+        val SHADOW_COLOR: Int = Color.argb(140, 0, 0, 0)
     }
 }

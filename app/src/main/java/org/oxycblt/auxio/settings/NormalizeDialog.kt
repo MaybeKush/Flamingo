@@ -33,6 +33,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
@@ -67,6 +68,7 @@ class NormalizeDialog : DialogFragment() {
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(pad, pad / 3, pad, 0)
         addMultiplier(content)
+        addOnPlay(content)
         __measure =
             addSection(content, R.string.lbl_normalize_all, R.string.lng_normalize_all) {
                 toggleMeasure()
@@ -107,6 +109,18 @@ class NormalizeDialog : DialogFragment() {
                 playbackSettings.normalizerMultiplier = value
         }
         content.addView(input)
+    }
+
+    private fun addOnPlay(content: LinearLayout) {
+        addHeading(content, R.string.lbl_normalize_on_play, R.string.lng_normalize_on_play)
+        val toggle = MaterialSwitch(requireContext())
+        toggle.setText(R.string.lbl_normalize_on_play_switch)
+        toggle.isChecked = playbackSettings.normalizeOnPlay
+        toggle.setOnCheckedChangeListener { _, checked ->
+            playbackSettings.normalizeOnPlay = checked
+            if (!checked) loudnessRepository.stopMeasuring()
+        }
+        content.addView(toggle)
     }
 
     private fun addHeading(

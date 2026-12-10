@@ -637,6 +637,7 @@ class ExoPlaybackStateHolder(
 
     // The next one too, so its volume is known before it starts
     private fun measureNearby() {
+        if (!playbackSettings.normalizeOnPlay) return
         if (playbackSettings.replayGainMode == ReplayGainMode.OFF) return
         player.currentMediaItem?.song?.let(loudnessRepository::measureSoon)
         if (player.hasNextMediaItem())

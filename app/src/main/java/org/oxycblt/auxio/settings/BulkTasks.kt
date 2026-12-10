@@ -101,7 +101,15 @@ constructor(
                     ensureActive()
                     val song: Song = songs[index]
                     var asked = false
-                    if (!lyricsRepository.hasLyrics(song)) {
+                    // The cheap checks go first, opening the file for every song is the slow part
+                    var known: Boolean =
+                        lyricsIndex.hasText(song) || lyricsRepository.recentlyMissed(song)
+                    if (!known) {
+                        // One read, kept in the index so the next run won't open the file again
+                        lyricsIndex.reread(song)
+                        known = lyricsIndex.hasText(song) || lyricsRepository.isCleared(song)
+                    }
+                    if (!known) {
                         asked = true
                         try {
                             if (lyricsRepository.fetchQuietly(song)) {

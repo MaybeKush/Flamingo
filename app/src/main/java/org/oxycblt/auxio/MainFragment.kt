@@ -30,6 +30,7 @@ import android.graphics.RectF
 import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -49,6 +50,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnDetach
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -215,6 +218,8 @@ class MainFragment :
     private var __selectFadeAnim: ValueAnimator? = null
     private var __popAnim: ValueAnimator? = null
     private var __selectPopAnim: ValueAnimator? = null
+    // A swipe between tabs brings the buttons in already shown
+    private var __swipedAt = 0L
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
     private var __hideDistance = 0f
@@ -480,7 +485,7 @@ class MainFragment :
             // In portrait mode, set up click listeners on the stacked sheets.
             L.d("Configuring stacked bottom sheets")
             unlikelyToBeNull(binding.queueHandleWrapper).setOnClickListener {
-                playbackModel.openQueue()
+                playbackModel.toggleQueue()
             }
         } else {
             // Dual-pane mode, manually style the static queue sheet.
@@ -702,7 +707,8 @@ class MainFragment :
         }
         binding.mainSheetScrim.background = GlassDrawable(GlassTint.PAGE)
         binding.queueFragment.background = GlassDrawable(GlassTint.PLAYER)
-        binding.queueTitle?.background = null
+        binding.queuePill?.background = null
+        binding.queueHandleWrapper?.let { handle -> darkenQueueHandle(binding, handle) }
         collectImmediately(playbackModel.song, acrylicModel::setWall)
 
         val list: View = binding.exploreNavHost
@@ -727,6 +733,8 @@ class MainFragment :
                     .getCornerSize(RectF())
             },
             bar = true,
+            // Its hard bottom edge would show on the player coming up under it
+            melt = { (behavior.calculateSlideOffset() / 0.35f).coerceIn(0f, 1f) },
         )
         binding.mainActionRow.liveGlass(
             list,
@@ -734,6 +742,26 @@ class MainFragment :
             targets = binding.mainActionRow.children.toList(),
         )
         binding.mainSelectScroller.liveGlass(list, peek, tint = GlassTint.BAR, bar = true)
+    }
+
+    // The player's dark glass stops where the handle starts, so the handle gets the same piece of
+    // it
+    private fun darkenQueueHandle(binding: FragmentMainBinding, handle: View) {
+        val pane = GlassDrawable(GlassTint.PLAYER)
+        handle.background = pane
+        val here = IntArray(2)
+        val there = IntArray(2)
+        val align = ViewTreeObserver.OnPreDrawListener {
+            val content: View? = binding.playbackPanelFragment.findViewById(R.id.playback_content)
+            if (content != null && content.height > 0) {
+                handle.getLocationInWindow(here)
+                content.getLocationInWindow(there)
+                pane.place(here[1] - there[1], content.height)
+            }
+            true
+        }
+        handle.doOnAttach { handle.viewTreeObserver.addOnPreDrawListener(align) }
+        handle.doOnDetach { handle.viewTreeObserver.removeOnPreDrawListener(align) }
     }
 
     private fun setupAcrylic(binding: FragmentMainBinding) {
@@ -789,7 +817,9 @@ class MainFragment :
         // Only the side by side layout has a solid queue sheet
         if (binding.queueHandleWrapper == null)
             (binding.queueSheet.background as? MaterialShapeDrawable)?.fillColor = floor
+        binding.queuePill?.backgroundTintList = palette.tertiary.fillList
         binding.queueTitle?.tintPill(palette.tertiary)
+        binding.queueArtist?.setTextColor(palette.tertiary.content)
 
         val content: Int = palette.primary.content
         binding.mainNavBar.backgroundTintList =
@@ -832,6 +862,7 @@ class MainFragment :
         (under as? GlassDrawable)?.place(binding.playbackSheet.y.toInt(), binding.root.height)
 
         val playbackRatio = max(playbackSheetBehavior.calculateSlideOffset(), 0f)
+        (under as? GlassDrawable)?.shade = playbackSheetBehavior.glassTint(playbackRatio)
         // Stupid hack to prevent you from sliding the sheet up without closing the speed
         // dial. Filtering out ACTION_MOVE events will cause back gestures to close the
         // speed dial, which is super finicky behavior.
@@ -876,9 +907,12 @@ class MainFragment :
         binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
             actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
-        // Lists get more scroll room so the last songs come out from under the selection panel.
-        // Half its height, the bars hiding on scroll make up the rest
-        val covered: Int = if (!listModel.isSelecting) 0 else binding.mainSelectScroller.height / 2
+        // Lists get more scroll room so the last songs come out from under the selection panel
+        val covered: Int =
+            if (!listModel.isSelecting) 0
+            else
+                resources.getDimensionPixelSize(R.dimen.size_select_panel) +
+                    resources.getDimensionPixelSize(R.dimen.spacing_select_gap)
         if (binding.mainExploreContainer.paddingBottom != covered) {
             binding.mainExploreContainer.updatePadding(bottom = covered)
         }
@@ -1163,7 +1197,11 @@ class MainFragment :
         requireBinding().mainExploreContainer.dropCover()
         when (itemId) {
             R.id.nav_home -> openPage(R.id.home_fragment, false)
-            R.id.nav_search -> openPage(R.id.search_fragment, false)
+            R.id.nav_search -> {
+                openPage(R.id.search_fragment, false)
+                // Keyboard comes up on the first tap too
+                homeModel.requestSearchFocus()
+            }
             R.id.nav_playlists -> openPage(R.id.playlists_fragment, false)
             R.id.nav_settings -> openPage(R.id.settings_page, false)
         }
@@ -1217,6 +1255,7 @@ class MainFragment :
 
     // The swipe already was the animation, a page transition on top of it flashes black
     private fun swipeTo(page: Int) {
+        __swipedAt = SystemClock.uptimeMillis()
         val binding = requireBinding()
         val host: FragmentManager =
             binding.exploreNavHost.getFragment<NavHostFragment>().childFragmentManager
@@ -1329,6 +1368,8 @@ class MainFragment :
         updateFabVisibility(binding, songs, isFastScrolling, homeModel.currentTabType.value)
     }
 
+    private fun swipedLately(): Boolean = SystemClock.uptimeMillis() - __swipedAt < SWIPE_QUIET_MS
+
     // No point in any of these buttons with an empty library
     private fun updateActionRow() {
         val binding = binding ?: return
@@ -1343,7 +1384,7 @@ class MainFragment :
         val target: Float = if (selecting) 1f else 0f
         // Cross-fades already ease in, only a row that just shows up gets the pop
         if (target == __selectFadeTarget && !rowWasShown && binding.mainActionRow.isVisible)
-            if (requireContext().isGlass) {
+            if (requireContext().isGlass && !swipedLately()) {
                 __popAnim?.cancel()
                 __popAnim = popIn(binding.mainActionRow.children.toList())
             }
@@ -1691,9 +1732,10 @@ class MainFragment :
     private fun updateUpNext(pager: PagerQueue) {
         val next: Song? = pager.queue.getOrNull(pager.index + 1)
         val context: Context = requireContext()
-        requireBinding().queueTitle?.text =
-            if (next == null) getString(R.string.lbl_queue)
-            else "${next.name.resolve(context)} - ${next.artists.resolveNames(context)}"
+        val binding = requireBinding()
+        binding.queueTitle?.text = next?.name?.resolve(context) ?: getString(R.string.lbl_queue)
+        binding.queueArtist?.isVisible = next != null
+        binding.queueArtist?.text = next?.artists?.resolveNames(context)
     }
 
     private fun updateSong(song: Song?) {
@@ -1745,6 +1787,7 @@ class MainFragment :
             OpenPanel.MAIN -> tryClosePlaybackPanel()
             OpenPanel.PLAYBACK -> tryOpenPlaybackPanel()
             OpenPanel.QUEUE -> tryOpenQueuePanel()
+            OpenPanel.QUEUE_TOGGLE -> tryToggleQueuePanel()
         }
         playbackModel.openPanel.consume()
     }
@@ -1801,6 +1844,14 @@ class MainFragment :
             // Playback sheet is expanded and queue sheet is collapsed, we can expand it.
             queueSheetBehavior.state = BackportBottomSheetBehavior.STATE_EXPANDED
         }
+    }
+
+    private fun tryToggleQueuePanel() {
+        val queueSheetBehavior =
+            binding?.queueSheet?.coordinatorLayoutBehavior as QueueBottomSheetBehavior? ?: return
+        if (queueSheetBehavior.targetState == BackportBottomSheetBehavior.STATE_EXPANDED)
+            queueSheetBehavior.state = BackportBottomSheetBehavior.STATE_COLLAPSED
+        else tryOpenQueuePanel()
     }
 
     private fun openQueueFromNav() {
@@ -1973,6 +2024,7 @@ class MainFragment :
         val PAGE_IDS: Set<Int> = PAGES.values.toSet()
         const val ACTION_ROW_GAP = 8
         const val RESTORE_GIVE_UP_MS = 15000L
+        const val SWIPE_QUIET_MS = 800L
         const val MAX_SCROLL_STEP = 150
 
         val FAB_HIDE_FROM_USER_FIELD: Method by
