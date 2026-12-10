@@ -24,6 +24,7 @@ import android.os.Parcelable
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.WindowInsets
+import android.view.animation.AnimationUtils
 import androidx.annotation.AttrRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
@@ -31,7 +32,9 @@ import androidx.recyclerview.widget.SimpleItemAnimator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.coil.ScrollGate
+import org.oxycblt.auxio.ui.retro.PixelBeat
 import org.oxycblt.auxio.ui.retro.PixelItemAnimator
+import org.oxycblt.auxio.ui.retro.TouchFps
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
@@ -61,6 +64,18 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // Change animations cross-fade the whole row on every rebind, which only costs frames
         if (context.isRetro) itemAnimator = PixelItemAnimator()
         (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+    }
+
+    // The fling after letting go reposts itself every frame, so it waits for the next beat instead
+    override fun postOnAnimation(action: Runnable) {
+        if (!TouchFps.on || scrollState != SCROLL_STATE_SETTLING) {
+            super.postOnAnimation(action)
+            return
+        }
+        postOnAnimationDelayed(
+            action,
+            PixelBeat.untilNext(AnimationUtils.currentAnimationTimeMillis()),
+        )
     }
 
     final override fun setHasFixedSize(hasFixedSize: Boolean) {

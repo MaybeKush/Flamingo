@@ -40,6 +40,9 @@ interface SearchSettings : Settings<Nothing> {
 
     /** Whether songs also match on their lyrics. */
     var lyrics: Boolean
+
+    /** What was searched for lately, newest first. */
+    var recents: List<String>
 }
 
 class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Context) :
@@ -73,6 +76,19 @@ class SearchSettingsImpl @Inject constructor(@ApplicationContext context: Contex
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_search_lyrics), false)
         set(value) {
             sharedPreferences.edit { putBoolean(getString(R.string.set_key_search_lyrics), value) }
+        }
+
+    override var recents: List<String>
+        get() =
+            sharedPreferences
+                .getString(getString(R.string.set_key_search_recents), "")
+                .orEmpty()
+                .split('\n')
+                .filter { it.isNotEmpty() }
+        set(value) {
+            sharedPreferences.edit {
+                putString(getString(R.string.set_key_search_recents), value.joinToString("\n"))
+            }
         }
 
     override fun migrate() {

@@ -57,6 +57,9 @@ object PixelBeat {
         val beats: Long = ((now - __origin + 2) / FRAME_MS).toLong()
         return __origin + (beats * FRAME_MS).toLong()
     }
+
+    /** How long until the next beat starts. */
+    fun untilNext(now: Long): Long = (start(now) + FRAME_MS - now).toLong().coerceAtLeast(1L)
 }
 
 /** The setting that keeps touch at 20 fps too: fingers move things in steps, swipes included. */

@@ -166,11 +166,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                 )
         }
         binding.queueSelectionRemove.setOnClickListener { removeSelected() }
-        binding.queueSelectionAdd.parkInShuffleZone(binding.queueSelectionZone) { shuffled ->
+        binding.queueSelectionAdd.parkInShuffleZone { shuffled ->
             playbackModel.addToQueue(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }
-        binding.queueSelectionNext.parkInShuffleZone(binding.queueSelectionZone) { shuffled ->
+        binding.queueSelectionNext.parkInShuffleZone { shuffled ->
             playbackModel.playNext(selectedSongs().orShuffled(shuffled))
             setSelection(setOf())
         }

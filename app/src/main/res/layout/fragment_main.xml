@@ -12,6 +12,7 @@
         android:id="@+id/main_explore_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
         app:layout_behavior="org.oxycblt.auxio.ui.BottomSheetContentBehavior">
 
         <androidx.fragment.app.FragmentContainerView
@@ -93,6 +94,7 @@
             android:id="@+id/main_select_scroller"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:layout_gravity="bottom"
             android:background="?attr/flamingoSelectPanel"
             android:elevation="2dp"
@@ -134,11 +136,6 @@
                     app:iconSize="24dp"
                     app:icon="@drawable/ic_close_24" />
             </LinearLayout>
-            <org.oxycblt.auxio.ui.ShuffleZone
-                android:id="@+id/sel_shuffle_zone"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="2dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -295,13 +292,14 @@
                 android:id="@+id/queue_handle_wrapper"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/size_queue_bar"
+                android:clipChildren="false"
                 android:contentDescription="@string/desc_queue_bar">
 
                 <LinearLayout
                     android:id="@+id/queue_pill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
+                    android:layout_gravity="bottom|center_horizontal"
                     android:layout_marginHorizontal="@dimen/spacing_large"
                     android:background="@drawable/bg_pill"
                     android:gravity="center_horizontal"

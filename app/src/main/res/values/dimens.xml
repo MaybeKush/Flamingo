@@ -15,7 +15,8 @@
     <dimen name="size_touchable_medium">56dp</dimen>
     <dimen name="size_touchable_large">64dp</dimen>
     <dimen name="size_touchable_huge">80dp</dimen>
-    <dimen name="size_queue_bar">48dp</dimen>
+    <!-- Just the two line next song pill (4 + 15.6 + 13.2 + 4), no gap under it. Grow it if the pill grows -->
+    <dimen name="size_queue_bar">37dp</dimen>
     <!-- Height of the selection panel: 2 + 40 + (2 + 52) x 2 + 6. Keep in step with fragment_main -->
     <dimen name="size_select_panel">154dp</dimen>
     <dimen name="spacing_select_gap">6dp</dimen>
@@ -47,6 +48,8 @@
     <dimen name="slider_track_height">4dp</dimen>
     <dimen name="slider_thumb_height">24dp</dimen>
 <!--    <dimen name="progress_stable_height">10.5dp</dimen>-->
+    <!-- Waveform bars sit 14.66dp above the seek bar centre (see GROW in WaveformView, 170dp bar), margin is double since the transport centres in what is left -->
+    <dimen name="waveform_center_shift_x2">29.325dp</dimen>
     <dimen name="progress_amplitude">3dp</dimen>
     <dimen name="progress_wavelength">40dp</dimen>
     <dimen name="progress_wave_speed">20dp</dimen>

@@ -77,6 +77,9 @@
     <string name="lbl_next">Next</string>
     <string name="lng_cover_none">No cover found online</string>
     <string name="lbl_recently_added">Recently added</string>
+    <string name="lbl_recent_searches">Recent searches</string>
+    <string name="lbl_clear_all">Clear all</string>
+    <string name="desc_remove_recent">Remove from recent searches</string>
     <string name="lbl_most_played">Most played</string>
     <string name="lbl_filter_songs">Filter songs</string>
     <string name="lbl_filter_any">Any</string>
@@ -255,7 +258,6 @@
     <string name="layout_artist_page">Artist page</string>
     <string name="lbl_sel_shuffle">Shuffle</string>
     <string name="lbl_shuffle_selected">Shuffle selected</string>
-    <string name="lbl_sel_shuffled">Shuffled</string>
     <string name="lbl_mix_queue">Mix into queue</string>
     <string name="set_bulk">All songs</string>
     <string name="set_bulk_lyrics">Find lyrics for all songs</string>
@@ -323,8 +325,7 @@
     <string name="lbl_normalize_pause">Pause</string>
     <string name="lbl_normalize_continue">Continue</string>
     <string name="lbl_normalize_write_start">Write</string>
-    <string name="fmt_normalize_status">%1$d of %2$d songs normalized</string>
-    <string name="fmt_normalize_running">Measuring %1$d of %2$d</string>
+    <string name="fmt_normalize_status">Normalized %1$d songs out of %2$d</string>
     <string name="fmt_normalize_failed">%d couldn\'t be read</string>
     <string name="fmt_normalize_waiting">Songs waiting to be written: %d</string>
     <string name="fmt_normalize_writing">Writing %1$d of %2$d</string>

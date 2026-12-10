@@ -28,7 +28,6 @@
         <item name="flamingoButtonDim">#4D140F1E</item>
         <item name="flamingoPill">#73140F1E</item>
         <item name="flamingoPillRadius">16dp</item>
-        <item name="flamingoToolRadius">14dp</item>
         <item name="flamingoSelectPanel">#F2221C2E</item>
         <item name="flamingoGradientStart">#17121F</item>
         <item name="flamingoGradientCenter">#17121F</item>

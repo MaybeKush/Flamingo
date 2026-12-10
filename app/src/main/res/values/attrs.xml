@@ -27,7 +27,6 @@
     <attr name="flamingoButtonDim" format="color|reference" />
     <attr name="flamingoPill" format="color|reference" />
     <attr name="flamingoPillRadius" format="dimension" />
-    <attr name="flamingoToolRadius" format="dimension" />
     <attr name="flamingoSelectPanel" format="color|reference" />
     <attr name="flamingoGradientStart" format="color|reference" />
     <attr name="flamingoGradientCenter" format="color|reference" />
@@ -75,5 +74,11 @@
         <attr name="entryValues" format="reference" />
         <attr name="entryIcons" format="reference" />
         <attr name="offValue" format="reference" />
+    </declare-styleable>
+
+    <declare-styleable name="SquircleDrawable">
+        <attr name="android:color" />
+        <attr name="strokeWidth" />
+        <attr name="strokeColor" />
     </declare-styleable>
 </resources>

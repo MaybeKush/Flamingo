@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.squircle
 import org.oxycblt.musikr.Song
 
 /** The dialogs behind the lyrics buttons: find (pick from online results), edit and offset. */
@@ -153,6 +154,7 @@ class LyricsActions(
         val list = ListView(context)
         list.adapter = adapter
         val searchButton = MaterialButton(context)
+        searchButton.squircle()
         searchButton.setText(R.string.lbl_lyrics_find)
         val column = LinearLayout(context)
         column.orientation = LinearLayout.VERTICAL

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Not SquircleDrawable, views inflated through a TintContextWrapper cant load our class -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#B3000000"
+        android:pathData="M0,50 C0,4.05 4.05,0 50,0 C95.95,0 100,4.05 100,50 C100,95.95 95.95,100 50,100 C4.05,100 0,95.95 0,50 Z" />
+</vector>

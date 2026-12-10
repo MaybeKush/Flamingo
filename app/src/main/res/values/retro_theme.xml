@@ -52,7 +52,6 @@
         <item name="flamingoButtonDim">#E6626168</item>
         <item name="flamingoPill">#F2404046</item>
         <item name="flamingoPillRadius">3dp</item>
-        <item name="flamingoToolRadius">3dp</item>
         <item name="flamingoSelectPanel">@color/retro_panel</item>
         <item name="flamingoGradientStart">@color/retro_page</item>
         <item name="flamingoGradientCenter">@color/retro_page</item>

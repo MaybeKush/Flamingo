@@ -43,6 +43,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.squircle
 
 /** The equalizer: curve, presets, tone knobs and what each output remembers. */
 @AndroidEntryPoint
@@ -279,6 +280,7 @@ class EqualizerDialog : DialogFragment() {
     private fun button(parent: LinearLayout, label: String, click: () -> Unit): MaterialButton {
         val view =
             MaterialButton(parent.context).apply {
+                squircle()
                 text = label
                 textSize = 18f
                 setOnClickListener { click() }

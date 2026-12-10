@@ -17,6 +17,7 @@
     <!-- Base theme -->
     <style name="Theme.Auxio.Base" parent="Theme.Auxio.V31">
 
+        <item name="viewInflaterClass">org.oxycblt.auxio.ui.SquircleViewInflater</item>
         <item name="flamingoAcrylic">false</item>
         <item name="flamingoGlass">false</item>
         <item name="flamingoRowRadius">0dp</item>
@@ -30,7 +31,6 @@
         <item name="flamingoButtonDim">@color/flamingo_button_dim</item>
         <item name="flamingoPill">@color/flamingo_pill</item>
         <item name="flamingoPillRadius">10dp</item>
-        <item name="flamingoToolRadius">12dp</item>
         <item name="flamingoSelectPanel">@color/flamingo_select_panel</item>
         <item name="flamingoGradientStart">#18181C</item>
         <item name="flamingoGradientCenter">#0B0B0D</item>

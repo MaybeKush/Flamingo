@@ -20,9 +20,6 @@ package org.oxycblt.auxio.ui.retro
 
 import android.content.Context
 import android.util.TypedValue
-import com.google.android.material.shape.CornerFamily
-import com.google.android.material.shape.RelativeCornerSize
-import com.google.android.material.shape.ShapeAppearanceModel
 import org.oxycblt.auxio.R
 
 /** Whether the Retro Pixel theme is the one applied. */
@@ -31,10 +28,3 @@ val Context.isRetro: Boolean
         val value = TypedValue()
         return theme.resolveAttribute(R.attr.flamingoRetro, value, true) && value.data != 0
     }
-
-// Chunky cut corners, a fraction of the view's size
-fun cutShape(fraction: Float): ShapeAppearanceModel =
-    ShapeAppearanceModel.builder()
-        .setAllCorners(CornerFamily.CUT, 0f)
-        .setAllCornerSizes(RelativeCornerSize(fraction))
-        .build()

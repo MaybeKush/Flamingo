@@ -46,7 +46,7 @@ constructor(
 ) {
     private val texts = ConcurrentHashMap<String, String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val file = File(context.cacheDir, "lyrics_index.tsv")
+    private val file = File(context.noBackupFilesDir, "lyrics_index.tsv")
     private var __job: Job? = null
     private var __loaded = false
 
@@ -105,6 +105,9 @@ constructor(
         if (__loaded) return
         __loaded = true
         runCatching {
+            // It used to be in the cache, which android can empty
+            val old = File(context.cacheDir, "lyrics_index.tsv")
+            if (old.isFile && !file.exists()) old.renameTo(file)
             if (!file.isFile) return
             file.forEachLine {
                 val tab: Int = it.indexOf('\t')
@@ -116,7 +119,9 @@ constructor(
     @Synchronized
     private fun save() {
         runCatching {
-            file.bufferedWriter().use { out ->
+            // Written aside first, so the app dying halfway can't cut the index short
+            val temp = File(file.path + ".tmp")
+            temp.bufferedWriter().use { out ->
                 for ((k, v) in texts) {
                     out.write(k)
                     out.write("\t")
@@ -124,6 +129,7 @@ constructor(
                     out.newLine()
                 }
             }
+            temp.renameTo(file)
         }
     }
 

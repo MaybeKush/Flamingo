@@ -9,6 +9,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
         android:orientation="vertical">
 
         <LinearLayout
@@ -72,10 +73,6 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
             android:visibility="gone">
-            <org.oxycblt.auxio.ui.ShuffleZone
-                android:id="@+id/queue_selection_zone"
-                android:layout_width="match_parent"
-                android:layout_height="56dp" />
             <LinearLayout
                 android:id="@+id/queue_selection_row"
                 android:layout_width="match_parent"

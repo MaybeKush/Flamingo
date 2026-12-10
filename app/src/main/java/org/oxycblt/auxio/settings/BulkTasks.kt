@@ -18,6 +18,10 @@
  
 package org.oxycblt.auxio.settings
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,6 +53,7 @@ import timber.log.Timber as L
 class BulkTasks
 @Inject
 constructor(
+    @ApplicationContext private val context: Context,
     private val musicRepository: MusicRepository,
     private val lyricsRepository: LyricsRepository,
     private val lyricsIndex: LyricsIndex,
@@ -74,18 +79,28 @@ constructor(
     private var __writeJob: Job? = null
     // The waveform and loudness jobs take turns, both decode whole songs
     private val __decoding = Mutex()
+    // Progress is kept here so an update doesn't lose it
+    private val __prefs: SharedPreferences =
+        context.getSharedPreferences("flamingo_bulk_tasks", Context.MODE_PRIVATE)
 
-    private val _lyrics = MutableStateFlow<Progress?>(null)
+    private val _lyrics = MutableStateFlow(restored(LYRICS))
     val lyrics: StateFlow<Progress?> = _lyrics
 
-    private val _waveforms = MutableStateFlow<Progress?>(null)
+    private val _waveforms = MutableStateFlow(restored(WAVEFORMS))
     val waveforms: StateFlow<Progress?> = _waveforms
 
-    private val _loudness = MutableStateFlow<Progress?>(null)
+    private val _loudness = MutableStateFlow(restored(LOUDNESS))
     val loudness: StateFlow<Progress?> = _loudness
 
-    private val _writing = MutableStateFlow<Progress?>(null)
+    private val _writing = MutableStateFlow(restored(WRITING))
     val writing: StateFlow<Progress?> = _writing
+
+    init {
+        keep(LYRICS, _lyrics)
+        keep(WAVEFORMS, _waveforms)
+        keep(LOUDNESS, _loudness)
+        keep(WRITING, _writing)
+    }
 
     /** Looks online for every song without lyrics. False if the library isn't loaded yet. */
     fun findLyrics(): Boolean {
@@ -181,7 +196,8 @@ constructor(
         val library: List<Song> = musicRepository.library?.songs?.toList() ?: return false
         _loudness.value = Progress(State.RUNNING, 0, 0, 0)
         __loudnessJob = __scope.launch {
-            val songs: List<Song> = library.filter(loudnessRepository::needsAnalysis)
+            // Shuffled, the ones that can't be measured would all pile up at the front otherwise
+            val songs: List<Song> = library.filter(loudnessRepository::needsAnalysis).shuffled()
             _loudness.update {
                 if (it?.state == State.RUNNING) it.copy(total = songs.size) else it
             }
@@ -266,7 +282,39 @@ constructor(
         }
     }
 
+    // Saves every change, quick ones fold into the latest
+    private fun keep(key: String, progress: StateFlow<Progress?>) {
+        __scope.launch {
+            progress.collect { value: Progress? ->
+                __prefs.edit {
+                    if (value == null) remove(key)
+                    else
+                        putString(
+                            key,
+                            "${value.state.name} ${value.done} ${value.total} ${value.made}",
+                        )
+                }
+                delay(KEEP_GAP_MS)
+            }
+        }
+    }
+
+    private fun restored(key: String): Progress? {
+        val parts: List<String> = __prefs.getString(key, null)?.split(' ') ?: return null
+        if (parts.size != 4) return null
+        val state: State = runCatching { State.valueOf(parts[0]) }.getOrNull() ?: return null
+        val numbers: List<Int> = parts.drop(1).map { it.toIntOrNull() ?: return null }
+        // Cut off by the app dying or updating, it can be picked up where it was
+        val shown: State = if (state == State.RUNNING) State.CANCELLED else state
+        return Progress(shown, numbers[0], numbers[1], numbers[2])
+    }
+
     private companion object {
+        const val LYRICS = "lyrics"
+        const val WAVEFORMS = "waveforms"
+        const val LOUDNESS = "loudness"
+        const val WRITING = "writing"
+        const val KEEP_GAP_MS = 1000L
         const val LYRICS_GAP_MS = 1000L
         const val WAVEFORM_GAP_MS = 300L
         const val INTERRUPTED_MS = 3000L

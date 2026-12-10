@@ -1477,15 +1477,15 @@ class MainFragment :
     }
 
     private fun setupSelectionRow(binding: FragmentMainBinding) {
-        binding.selPlayNext.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+        binding.selPlayNext.parkInShuffleZone { shuffled ->
             playbackModel.playNext(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_play_next)
         }
-        binding.selQueueAdd.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+        binding.selQueueAdd.parkInShuffleZone { shuffled ->
             playbackModel.addToQueue(listModel.takeSelection().orShuffled(shuffled))
             requireContext().showToast(R.string.lng_queue_added)
         }
-        binding.selQueuePick.parkInShuffleZone(binding.selShuffleZone) { shuffled ->
+        binding.selQueuePick.parkInShuffleZone { shuffled ->
             pickQueue(slots, listModel.peekSelection().orShuffled(shuffled)) {
                 listModel.dropSelection()
             }

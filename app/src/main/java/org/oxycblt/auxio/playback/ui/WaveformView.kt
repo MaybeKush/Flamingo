@@ -159,6 +159,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private companion object {
         // 1.15x both ways, then 1.15x more upwards
+        // Bars end up 0.08625 of the height above centre, the transport margin in dimens follows it
         const val GROW = 1.15f
     }
 

@@ -54,6 +54,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.FrameGate
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelFab
+import org.oxycblt.auxio.ui.squircle
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getAttrResourceId
 import org.oxycblt.auxio.util.getDimen
@@ -109,7 +110,7 @@ class ThemedSpeedDialView : SpeedDialView {
                 setMargins(context.getDimenPixels(R.dimen.spacing_medium))
             }
             useCompatPadding = false
-            if (context.isRetro) pixelFab()
+            if (context.isRetro) pixelFab() else squircle()
         }
         val context = context
         mainFabClosedBackgroundColor =
@@ -270,6 +271,7 @@ class ThemedSpeedDialView : SpeedDialView {
                 .create()
         return super.addActionItem(actionItem, position, animate)?.apply {
             fab.apply {
+                squircle()
                 updateLayoutParams<MarginLayoutParams> {
                     val rightMargin = context.getDimenPixels(R.dimen.spacing_tiny)
                     if (position == actionItems.lastIndex) {

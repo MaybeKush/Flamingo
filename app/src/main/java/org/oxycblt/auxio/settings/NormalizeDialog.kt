@@ -44,6 +44,7 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.replaygain.ReplayGainMode
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.squircle
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Song
 
@@ -156,6 +157,7 @@ class NormalizeDialog : DialogFragment() {
         status.textSize = 13f
         status.setPadding(0, gap, 0, 0)
         val button = MaterialButton(context)
+        button.squircle()
         button.setOnClickListener { onClick() }
         content.addView(status)
         content.addView(button)
@@ -173,9 +175,8 @@ class NormalizeDialog : DialogFragment() {
         val progress: BulkTasks.Progress? = bulkTasks.loudness.value
         val running: Boolean = progress?.state == BulkTasks.State.RUNNING
         val left: Int = songs.count(loudnessRepository::needsAnalysis)
-        var status: String =
-            if (running) getString(R.string.fmt_normalize_running, progress!!.done, progress.total)
-            else getString(R.string.fmt_normalize_status, songs.size - left, songs.size)
+        // Same line while running, the count just climbs
+        var status: String = getString(R.string.fmt_normalize_status, songs.size - left, songs.size)
         if (progress?.state == BulkTasks.State.DONE && progress.total > progress.made) {
             val failed: Int = progress.total - progress.made
             status += "\n" + getString(R.string.fmt_normalize_failed, failed)

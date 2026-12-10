@@ -12,6 +12,7 @@
         android:id="@+id/main_explore_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
         app:layout_behavior="org.oxycblt.auxio.ui.BottomSheetContentBehavior">
 
         <androidx.fragment.app.FragmentContainerView
@@ -88,6 +89,7 @@
             android:id="@+id/main_select_scroller"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:layout_gravity="bottom"
             android:background="?attr/flamingoSelectPanel"
             android:elevation="2dp"
@@ -129,11 +131,6 @@
                     app:iconSize="24dp"
                     app:icon="@drawable/ic_close_24" />
             </LinearLayout>
-            <org.oxycblt.auxio.ui.ShuffleZone
-                android:id="@+id/sel_shuffle_zone"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="2dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -65,7 +65,10 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
         // split-screen resize, where layout happens before insets are re-applied.
         val effectiveBarHeight = if (barHeight > 0) barHeight else getIdealBarHeight(child.context)
         expandedOffset = effectiveBarHeight + barSpacing + __statusTop
-        return super.onLayoutChild(parent, child, layoutDirection)
+        val layout = super.onLayoutChild(parent, child, layoutDirection)
+        child.elevation = 0f
+        child.translationZ = 0f
+        return layout
     }
 
     override fun layoutDependsOn(parent: CoordinatorLayout, child: V, dependency: View) =
@@ -91,8 +94,9 @@ class QueueBottomSheetBehavior<V : View>(context: Context, attributeSet: Attribu
 
     override fun createBackground(context: Context, uiSettings: UISettings) =
         MaterialShapeDrawable.createWithElevationOverlay(context).apply {
-            // Transparent so the collapsed sheet is only the pill, the list has its own background
-            fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
+            // The elevation shadow clipped the panel edge below the pill, so a flat dark panel
+            // starts right at the pill instead. The list has its own background
+            fillColor = ColorStateList.valueOf(Color.argb(40, 0, 0, 0))
             if (uiSettings.roundMode) {
                 shapeAppearanceModel =
                     ShapeAppearanceModel.builder(

@@ -115,11 +115,12 @@ import org.oxycblt.auxio.ui.glass.GlassTint
 import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
-import org.oxycblt.auxio.ui.retro.PixelBevel
+import org.oxycblt.auxio.ui.retro.PixelKey
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.Sfx
-import org.oxycblt.auxio.ui.retro.cutShape
+import org.oxycblt.auxio.ui.retro.accentColor
 import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelDisc
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
@@ -524,24 +525,17 @@ class PlaybackPanelFragment :
     //    }
 
     // The player takes its colors from whatever cover is playing
-    // Pink play button and chunky corners on the transport
+    // Round pixel keys on the transport, play is pink
     // Title and artist are plain shadowed text under the framed cover, no pills
     private fun setupRetro(binding: FragmentPlaybackPanelBinding) {
         val context = requireContext()
-        binding.playbackPlayPause.backgroundTintList =
-            context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
+        binding.playbackPlayPause.pixelDisc(context.accentColor)
         binding.playbackPlayPause.iconTint = context.getAttrColorCompat(MR.attr.colorOnPrimary)
-        (binding.playbackPlayPause.foreground as? PixelBevel)?.apply {
-            toggles = false
-            scale = 2.5f
-        }
-        for (skip in listOf(binding.playbackSkipPrev, binding.playbackSkipNext)) (skip.foreground
-                as? PixelBevel)
-            ?.scale = 1.5f
-        for (button in
-            listOf(binding.playbackSkipPrev, binding.playbackPlayPause, binding.playbackSkipNext)) {
-            button.shapeAppearanceModel = cutShape(0.3f)
-        }
+        for (skip in listOf(binding.playbackSkipPrev, binding.playbackSkipNext)) skip.pixelDisc(
+            context.getColor(R.color.retro_button),
+        )
+        // Same raised key as the rest, not a smooth black box
+        binding.playbackNormalized.background = PixelKey(context)
         val dp: Float = resources.displayMetrics.density
         val shadow: Int = context.getColor(R.color.retro_outline)
         for (text in listOf(binding.playbackSong, binding.playbackArtist)) {
@@ -764,7 +758,12 @@ class PlaybackPanelFragment :
     private fun applyBottomPad(lyricsProgress: Float) {
         val root: View = binding?.root ?: return
         // The queue bar's room is already in there, lyrics take it back
-        val bottom: Int = __barsBottom - (__queuePad * lyricsProgress).toInt()
+        // Lifts everything above the queue panel by this much, so the panel and pill line up
+        val lift: Int =
+            if (__queuePad > 0)
+                (6.5f * resources.displayMetrics.density * (1f - lyricsProgress)).toInt()
+            else 0
+        val bottom: Int = __barsBottom - (__queuePad * lyricsProgress).toInt() + lift
         if (root.paddingBottom != bottom) root.updatePadding(bottom = bottom)
     }
 

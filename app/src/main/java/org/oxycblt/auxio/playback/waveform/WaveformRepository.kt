@@ -56,7 +56,7 @@ import org.oxycblt.musikr.Song
 
 @Singleton
 class WaveformRepository @Inject constructor(@ApplicationContext private val context: Context) {
-    private val cacheDir = File(context.cacheDir, "waveforms3")
+    private val storeDir = File(context.noBackupFilesDir, "waveforms3")
     private val __scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // One decoder at a time, so a prefetch never fights the visible song or playback for CPU
     private val __decodeLock = Mutex()
@@ -70,7 +70,14 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
 
     init {
         __scope.launch {
-            cacheDir.mkdirs()
+            storeDir.mkdirs()
+            // They used to be in the cache, which android can empty
+            val old = File(context.cacheDir, "waveforms3")
+            old.listFiles()?.forEach {
+                val target = File(storeDir, it.name)
+                if (!target.exists()) it.renameTo(target)
+            }
+            old.deleteRecursively()
             // Old ones skipped frames and were squashed through a dB scale
             File(context.cacheDir, "waveforms").deleteRecursively()
             File(context.cacheDir, "waveforms2").deleteRecursively()
@@ -138,7 +145,7 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
                 // One with holes is still shown, it just gets another try next time
                 if (decoded.complete)
                     runCatching {
-                        cacheDir.mkdirs()
+                        storeDir.mkdirs()
                         cacheFile.writeBytes(
                             ByteArray(BUCKETS) { (decoded.levels[it] * 255f).toInt().toByte() },
                         )
@@ -148,7 +155,7 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
         }
 
     private fun cacheFileOf(song: Song) =
-        File(cacheDir, song.uid.toString().replace(UNSAFE_CHARS, "_"))
+        File(storeDir, song.uid.toString().replace(UNSAFE_CHARS, "_"))
 
     private fun readCache(cacheFile: File): FloatArray? {
         if (!cacheFile.exists() || cacheFile.length() != BUCKETS.toLong()) return null

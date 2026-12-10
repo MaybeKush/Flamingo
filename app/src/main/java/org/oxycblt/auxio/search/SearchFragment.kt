@@ -28,6 +28,7 @@ import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +38,7 @@ import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.postDelayed
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
@@ -48,6 +50,7 @@ import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentSearchBinding
+import org.oxycblt.auxio.databinding.ItemRecentSearchBinding
 import org.oxycblt.auxio.detail.DetailViewModel
 import org.oxycblt.auxio.detail.Show
 import org.oxycblt.auxio.home.HomeViewModel
@@ -87,6 +90,7 @@ import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
 import org.oxycblt.auxio.util.setFullWidthLookup
 import org.oxycblt.auxio.util.showToast
+import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -179,6 +183,13 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             addTextChangedListener { text ->
                 // Run the search with the updated text as the query
                 searchModel.search(text?.toString()?.trim())
+                updateRecents()
+            }
+
+            // Hitting search keeps it, the keyboard goes the way it always did
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_SEARCH) searchModel.addRecent(text?.toString())
+                false
             }
 
             // A tap that brings the keyboard up selects everything, taps while typing don't
@@ -258,6 +269,8 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             searchModel.updateLyrics(checked)
         }
 
+        setupRecents(binding)
+
         searchAdapter.zoom = searchZoom.level
         binding.searchRecycler.apply {
             adapter = searchAdapter
@@ -298,6 +311,8 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
     }
 
     override fun onRealClick(item: Music) {
+        // Opening a result is what makes the search worth keeping
+        searchModel.addRecent(requireBinding().searchEditText.text?.toString())
         when (item) {
             is Song -> playbackModel.play(item, searchModel.playWith)
             is Album -> detailModel.showAlbum(item)
@@ -318,6 +333,50 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             is Genre -> listModel.openMenu(R.menu.parent, item)
             is Playlist -> listModel.openMenu(R.menu.playlist, item)
         }
+    }
+
+    private fun setupRecents(binding: FragmentSearchBinding) {
+        // Same bottom room as the results list
+        binding.searchRecents.setOnApplyWindowInsetsListener { view, insets ->
+            view.updatePadding(bottom = insets.systemBarInsetsCompat.bottom)
+            insets
+        }
+        binding.searchRecentsClear.setOnClickListener { searchModel.clearRecents() }
+        if (requireContext().isRetro) binding.searchRecentsClear.pixelateTree()
+        collectImmediately(searchModel.recents) { updateRecents() }
+    }
+
+    // Only while nothing is typed, the rows are plain text with an X, tapping one searches it
+    private fun updateRecents() {
+        val binding = binding ?: return
+        val recents: List<String> = searchModel.recents.value
+        // Invisible, not gone, the content frame fades things that come and go
+        binding.searchRecents.isInvisible =
+            recents.isEmpty() || !binding.searchEditText.text.isNullOrBlank()
+        val list = binding.searchRecentsList
+        list.removeAllViews()
+        val retro: Boolean = requireContext().isRetro
+        for (recent in recents) {
+            val row = ItemRecentSearchBinding.inflate(layoutInflater, list, false)
+            row.recentText.text = recent
+            row.recentText.setOnClickListener {
+                binding.searchEditText.setText(recent)
+                binding.searchEditText.setSelection(recent.length)
+                searchModel.addRecent(recent)
+            }
+            row.recentRemove.setOnClickListener { searchModel.removeRecent(recent) }
+            if (retro) row.recentRemove.pixelateTree()
+            else row.recentText.setBackgroundResource(selectableBackground())
+            list.addView(row.root)
+        }
+    }
+
+    private fun selectableBackground(): Int {
+        val value = android.util.TypedValue()
+        requireContext()
+            .theme
+            .resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+        return value.resourceId
     }
 
     private fun setupGlass(binding: FragmentSearchBinding) {

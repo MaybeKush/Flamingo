@@ -54,6 +54,9 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
     /** Keeps the blob up and bursts even when the finger lifts somewhere else. */
     var holdsTouch = false
 
+    /** The shuffle spot above this key, if it has one. */
+    var shuffleSpot: ShuffleSpot? = null
+
     // Read on every press, it follows the playing song in acrylic
     private val accent: Int
         get() =
@@ -98,6 +101,12 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
             }
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    // Before the key's own background, so the key lands on top of it
+    override fun draw(canvas: Canvas) {
+        shuffleSpot?.draw(canvas)
+        super.draw(canvas)
     }
 
     override fun onDraw(canvas: Canvas) {

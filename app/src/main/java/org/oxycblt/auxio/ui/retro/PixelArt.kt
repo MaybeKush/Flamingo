@@ -35,6 +35,7 @@ import android.graphics.Region
 import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.updateLayoutParams
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -50,6 +51,10 @@ private const val SHADE = 0x59000000
 private const val SHADE_SIDE = 0x2E000000
 private const val GLINT = 0xCCFFFFFF.toInt()
 private const val PRESSED_FILL = 0x26000000
+
+// How many pixels wide the pixel icons and the round keys behind them are
+private const val ICON_PIXELS = 12
+private const val DISC_PIXELS = 24
 
 private fun Canvas.clipOutCompat(path: Path) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) clipOutPath(path)
@@ -138,34 +143,18 @@ class KeyShading(private val unit: Float) {
 
 /** Raised key look on a button: shine on top, dark ledge below, pushed in while pressed or on. */
 class PixelBevel(private val button: MaterialButton) : Drawable() {
-    private var __unit: Float = button.resources.displayMetrics.density * 2f
-    private var __shading = KeyShading(__unit)
+    private val __unit: Float = button.resources.displayMetrics.density * 2f
+    private val __shading = KeyShading(__unit)
     private val __box = RectF()
     private val __outline = Path()
     private val __insets = Rect()
     private var __pressed = false
     private var __on = false
 
-    /** How thick the shine and ledge are, 1 is the usual key. */
-    var scale = 1f
-        set(value) {
-            field = value
-            __unit = button.resources.displayMetrics.density * 2f * value
-            __shading = KeyShading(__unit)
-            invalidateSelf()
-        }
-
-    /** Off for checkable buttons whose checked state isn't a switch, like play/pause. */
-    var toggles = true
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
     override fun draw(canvas: Canvas) {
         val fill: Int = button.backgroundTintList?.getColorForState(button.drawableState, 0) ?: 0
         val filled: Boolean = Color.alpha(fill) >= 0x40
-        val sunk: Boolean = __pressed || (__on && toggles)
+        val sunk: Boolean = __pressed || __on
         if (!filled && !sunk) return
         val u: Float = __unit
         val s: Float = button.strokeWidth.toFloat()
@@ -353,6 +342,106 @@ class PixelKey(context: Context) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) {}
 
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Round raised key made of [unit] sized pixels, lit top left with a ledge at the bottom right. */
+class PixelDisc(context: Context, private val fill: Int, private val unit: Int) : Drawable() {
+    private val __paint = Paint()
+    private val __outer = Path()
+    private val __inner = Path()
+    private val __lit = Path()
+    private val __ledge = Path()
+    private val __dip = Path()
+    private val __box = RectF()
+    private val __outline: Int = context.getColor(R.color.retro_outline)
+    private var __pressed = false
+
+    override fun onBoundsChange(bounds: Rect) {
+        val u: Float = unit.toFloat()
+        val size: Int = unit * DISC_PIXELS
+        // Whole pixels, or it wouldn't line up with the icon
+        val left: Float = bounds.left + ((bounds.width() - size) / 2).toFloat()
+        val top: Float = bounds.top + ((bounds.height() - size) / 2).toFloat()
+        __box.set(left, top, left + size, top + size)
+        __outer.rewind()
+        __outer.addSteppedRect(__box, u, DISC_PIXELS / 2)
+        __inner.rewind()
+        __inner.addSteppedRect(
+            RectF(__box).apply { inset(u, u) },
+            u,
+            DISC_PIXELS / 2 - 1,
+        )
+        __ledge.op(__inner, moved(-u, -u * 2), Path.Op.DIFFERENCE)
+        __lit.op(__inner, moved(u, u), Path.Op.DIFFERENCE)
+        __lit.op(__ledge, Path.Op.DIFFERENCE)
+        __dip.op(__inner, moved(0f, u), Path.Op.DIFFERENCE)
+    }
+
+    private fun moved(dx: Float, dy: Float) = Path(__inner).apply { offset(dx, dy) }
+
+    override fun draw(canvas: Canvas) {
+        stamp(canvas, __outer, __outline)
+        stamp(canvas, __inner, fill)
+        if (__pressed) {
+            stamp(canvas, __inner, PRESSED_FILL)
+            stamp(canvas, __dip, SHADE)
+            return
+        }
+        val u: Float = unit.toFloat()
+        val litEnd: Float = __box.top + u * 10
+        val ledgeStart: Float = __box.top + u * 14
+        stamp(canvas, __lit, LIGHT, bottom = litEnd)
+        stamp(canvas, __lit, LIGHT_SIDE, top = litEnd)
+        stamp(canvas, __ledge, SHADE_SIDE, bottom = ledgeStart)
+        stamp(canvas, __ledge, SHADE, top = ledgeStart)
+        __paint.color = GLINT
+        val x: Float = __box.left + u * 6
+        val y: Float = __box.top + u * 4
+        canvas.drawRect(x + u, y, x + u * 3, y + u, __paint)
+        canvas.drawRect(x, y + u, x + u, y + u * 2, __paint)
+    }
+
+    private fun stamp(
+        canvas: Canvas,
+        path: Path,
+        color: Int,
+        top: Float = __box.top,
+        bottom: Float = __box.bottom,
+    ) {
+        val saved: Int = canvas.save()
+        canvas.clipRect(__box.left, top, __box.right, bottom)
+        __paint.color = color
+        canvas.drawPath(path, __paint)
+        canvas.restoreToCount(saved)
+    }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val pressed: Boolean = android.R.attr.state_pressed in state
+        if (pressed == __pressed) return false
+        __pressed = pressed
+        invalidateSelf()
+        return true
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Round pixel key, resized a touch so its pixels are the same size as the icon's. */
+fun MaterialButton.pixelDisc(fill: Int) {
+    val unit: Int = max((iconSize / ICON_PIXELS.toFloat()).roundToInt(), 1)
+    iconSize = unit * ICON_PIXELS
+    updateLayoutParams {
+        width = unit * DISC_PIXELS
+        height = unit * DISC_PIXELS
+    }
+    foreground = null
+    background = PixelDisc(context, fill, unit)
 }
 
 /**
@@ -734,15 +823,16 @@ class PixelFrame(context: Context) : Drawable() {
     private val __band = Path()
     private val __rim = Path()
     private val __shadow = Path()
-    // The frame leaves room at its right and bottom, so the shadow never leaves the bounds
+    // Twice the frame's own unit, the frame leaves that much room at its right and bottom
+    private val __shadowOffset: Float = __unit * 2f
     private val __body = RectF()
 
     override fun onBoundsChange(bounds: Rect) {
         __body.set(
             bounds.left.toFloat(),
             bounds.top.toFloat(),
-            bounds.right - __unit,
-            bounds.bottom - __unit,
+            bounds.right - __shadowOffset,
+            bounds.bottom - __shadowOffset,
         )
         val rings: List<Path> =
             List(4) { i ->
@@ -762,7 +852,7 @@ class PixelFrame(context: Context) : Drawable() {
         __rim.op(rings[2], rings[3], Path.Op.DIFFERENCE)
         // Falls to the right and bottom, only what sticks out past the frame
         val shifted = Path(outer)
-        shifted.offset(__unit, __unit)
+        shifted.offset(__shadowOffset, __shadowOffset)
         __shadow.op(shifted, outer, Path.Op.DIFFERENCE)
     }
 

@@ -47,6 +47,8 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import org.oxycblt.auxio.ui.addSquircle
+import org.oxycblt.auxio.ui.squircleReach
 
 // The blur runs on a shrunk copy, way cheaper and looks the same
 private const val SHRINK = 0.5f
@@ -83,6 +85,7 @@ private class LiveGlass(
     private class Lens {
         val rect = RectF()
         var corner = 0f
+        var squircle = false
         var alpha = 1f
         val node = RenderNode("lens")
         var shape: List<Float>? = null
@@ -156,6 +159,7 @@ private class LiveGlass(
             val lens: Lens = next()
             lens.rect.set(bounds)
             lens.corner = corner()
+            lens.squircle = false
             lens.alpha = 1f
             return
         }
@@ -180,10 +184,10 @@ private class LiveGlass(
                 centerY + height / 2,
             )
             lens.alpha = target.alpha
+            lens.squircle = target is MaterialButton
             if (target is MaterialButton) {
                 lens.rect.top += target.insetTop * target.scaleY
                 lens.rect.bottom -= target.insetBottom * target.scaleY
-                lens.corner = target.shapeAppearanceModel.topLeftCornerSize.getCornerSize(lens.rect)
             } else if (target is Chip) {
                 // The touch area is taller than the chip drawn in it
                 val gap: Float = max(0f, (target.height - target.chipMinHeight) / 2f)
@@ -244,7 +248,7 @@ private class LiveGlass(
                 canvas.drawRenderNode(node)
             } else {
                 path.rewind()
-                path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+                path.addLens(lens, radius)
                 canvas.clipPath(path)
                 canvas.drawRenderNode(node)
                 canvas.drawPath(path, tintPaint)
@@ -275,10 +279,16 @@ private class LiveGlass(
         for (i in 0 until __count) {
             val rect: RectF = lenses[i].rect
             val radius: Float = min(lenses[i].corner, min(rect.width(), rect.height()) / 2)
-            canvas.drawRoundRect(rect, radius, radius, tintPaint)
-            if (!bar) canvas.drawRoundRect(rect, radius, radius, rimPaint)
+            path.rewind()
+            path.addLens(lenses[i], radius)
+            canvas.drawPath(path, tintPaint)
+            if (!bar) canvas.drawPath(path, rimPaint)
         }
     }
+
+    private fun Path.addLens(lens: Lens, radius: Float) =
+        if (lens.squircle) addSquircle(lens.rect)
+        else addRoundRect(lens.rect, radius, radius, Path.Direction.CW)
 
     // What's behind the glass, wall first so there are no holes
     private fun record(region: RectF) {
@@ -333,12 +343,15 @@ private class LiveGlass(
         // Edges pushed outside the clip don't curve
         if (bar) box.bottom += pad * 2
         if (bar && radius == 0f) box.inset(-pad * 2, 0f)
-        val shape = listOf(box.left, box.top, box.right, box.bottom, radius)
+        val reachX: Float = if (lens.squircle) squircleReach(box.width(), box.height()) else 0f
+        val reachY: Float = if (lens.squircle) squircleReach(box.height(), box.width()) else 0f
+        val shape = listOf(box.left, box.top, box.right, box.bottom, radius, reachX)
         if (shape == lens.shape) return
         lens.shape = shape
         val shader = RuntimeShader(REFRACTION)
         shader.setFloatUniform("box", box.left, box.top, box.right, box.bottom)
         shader.setFloatUniform("radius", radius)
+        shader.setFloatUniform("reach", reachX, reachY)
         val thin: Float = min(box.width(), box.height()) / 2
         shader.setFloatUniform("band", min(BAND_DP * density, thin))
         shader.setFloatUniform("bend", min(BEND_DP * density, thin))
@@ -354,12 +367,14 @@ private class LiveGlass(
     @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
+// Reach is how far a squircle's corners go (see Squircle.kt), 0 for plain rounded ones.
 // Near the edge it looks further in, like a thick rounded rim would. Colors split a little
 private const val REFRACTION =
     """
 uniform shader content;
 uniform float4 box;
 uniform float radius;
+uniform float2 reach;
 uniform float band;
 uniform float bend;
 uniform float line;
@@ -367,7 +382,14 @@ layout(color) uniform half4 tint;
 
 float edge(float2 p) {
     float2 half_size = (box.zw - box.xy) * 0.5;
-    float2 q = abs(p - box.xy - half_size) - half_size + radius;
+    float2 past = abs(p - box.xy - half_size) - half_size;
+    if (reach.x > 0.0) {
+        float2 c = max(past + reach, 0.0) / reach;
+        float2 cubed = c * c * c;
+        float size = max(pow(dot(cubed, c), 0.25), 0.001);
+        return (size - 1.0) / max(length(cubed / reach) / (size * size * size), 0.0001);
+    }
+    float2 q = past + radius;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 

@@ -70,6 +70,10 @@ constructor(
     val searchResults: StateFlow<SearchResults>
         field = MutableStateFlow(SearchResults())
 
+    /** What was searched for lately, newest first. */
+    val recents: StateFlow<List<String>>
+        field = MutableStateFlow(searchSettings.recents)
+
     /** The [PlaySong] instructions to use when playing a [Song]. */
     val playWith
         get() = playbackSettings.playInListWith
@@ -175,6 +179,26 @@ constructor(
         )
     }
 
+    /** Puts [query] on top of the recent searches. */
+    fun addRecent(query: String?) {
+        val clean: String = query?.trim().orEmpty()
+        if (clean.isEmpty()) return
+        setRecents(
+            (listOf(clean) + recents.value.filterNot { it.equals(clean, ignoreCase = true) }).take(
+                MAX_RECENTS,
+            ),
+        )
+    }
+
+    fun removeRecent(query: String) = setRecents(recents.value - query)
+
+    fun clearRecents() = setRecents(listOf())
+
+    private fun setRecents(recents: List<String>) {
+        searchSettings.recents = recents
+        this.recents.value = recents
+    }
+
     /** Whether search tolerates typos. */
     val fuzzy: Boolean
         get() = searchSettings.fuzzy
@@ -219,3 +243,4 @@ data class SearchResults(
 )
 
 private const val SEARCH_DEBOUNCE_MS = 100L
+private const val MAX_RECENTS = 10

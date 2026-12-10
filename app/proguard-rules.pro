@@ -46,3 +46,7 @@
 
 # Named by the Retro theme, loaded by reflection
 -keep class org.oxycblt.auxio.ui.retro.RetroViewInflater { <init>(); }
+
+-keep class org.oxycblt.auxio.ui.SquircleViewInflater { <init>(); }
+
+-keep class org.oxycblt.auxio.ui.SquircleDrawable { <init>(); }

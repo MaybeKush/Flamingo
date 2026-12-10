@@ -42,6 +42,6 @@ constructor(
 ) : MaterialButton(context, attrs, defStyleAttr) {
     init {
         fixDoubleRipple()
-        if (context.isRetro) pixelBevel()
+        if (context.isRetro) pixelBevel() else squircle()
     }
 }

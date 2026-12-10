@@ -31,6 +31,7 @@ import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.ui.SpeedWheelView
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
+import org.oxycblt.auxio.ui.squircle
 
 /** Dial the playback speed, applied as it turns. */
 @AndroidEntryPoint
@@ -75,6 +76,7 @@ class SpeedDialog : DialogFragment() {
 
         val reset =
             MaterialButton(context).apply {
+                squircle()
                 setText(R.string.lbl_speed_reset)
                 setOnClickListener {
                     wheel.ticks = SPEED_TICKS_NORMAL
