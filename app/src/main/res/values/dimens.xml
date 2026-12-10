@@ -48,8 +48,8 @@
     <dimen name="slider_track_height">4dp</dimen>
     <dimen name="slider_thumb_height">24dp</dimen>
 <!--    <dimen name="progress_stable_height">10.5dp</dimen>-->
-    <!-- Waveform bars sit 14.66dp above the seek bar centre (see GROW in WaveformView, 170dp bar), margin is double since the transport centres in what is left -->
-    <dimen name="waveform_center_shift_x2">29.325dp</dimen>
+    <!-- Waveform bars sit 9.53dp above the seek bar centre (see GROW in WaveformView, 110.5dp bar), margin is double since the transport centres in what is left -->
+    <dimen name="waveform_center_shift_x2">19.06dp</dimen>
     <dimen name="progress_amplitude">3dp</dimen>
     <dimen name="progress_wavelength">40dp</dimen>
     <dimen name="progress_wave_speed">20dp</dimen>

@@ -568,13 +568,6 @@ class PlaybackPanelFragment :
         binding.playbackCoverEnd.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
             view.pivotX = view.width.toFloat()
         }
-        binding.playbackSeekBar?.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            height = (height * 0.92f).toInt()
-        }
-        // Keeps the transport on the bars' centre, it's 0.1725 of the bar height
-        binding.playbackTransport.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            bottomMargin = (bottomMargin * 0.92f).toInt()
-        }
     }
 
     private fun setupGlass(binding: FragmentPlaybackPanelBinding) {
