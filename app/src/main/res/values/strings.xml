@@ -497,7 +497,7 @@
         <item quantity="other">%d seconds</item>
     </plurals>
     <string name="set_style">Theme</string>
-    <string name="set_style_current">Current</string>
+    <string name="set_style_current">Modern (default)</string>
     <string name="set_style_acrylic">Modern Acrylic</string>
     <string name="set_style_retro">Retro Pixel</string>
     <string name="set_style_glass">Frosted Glass</string>

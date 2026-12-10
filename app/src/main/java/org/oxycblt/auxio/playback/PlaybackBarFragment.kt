@@ -48,6 +48,8 @@ import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
 import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
 import org.oxycblt.auxio.ui.acrylic.Swatch
 import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.retro.PixelFrame
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.shake
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.musikr.Song
@@ -256,6 +258,10 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
             val animator = PaletteAnimator { applyPalette(binding, it) }
             __paletteAnimator = animator
             collectImmediately(acrylicModel.palette, animator::show)
+        }
+        if (requireContext().isRetro) {
+            for (cover in listOf(binding.playbackCover, binding.playbackPeekCover)) cover
+                .framePixels(PixelFrame.MINI_UNIT_DP)
         }
 
         // --- UI SETUP ---

@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
@@ -960,8 +961,19 @@ class PlaybackPanelFragment :
 
     private fun rateArea(binding: FragmentPlaybackPanelBinding): Rect {
         val button: View = binding.playbackRate
-        val area = Rect(0, 0, button.width, button.height)
-        binding.playbackContent.offsetDescendantRectToMyCoords(button, area)
+        val box = RectF(0f, 0f, button.width.toFloat(), button.height.toFloat())
+        // The row can be moved and scaled, the layout offsets don't know that
+        var current: View = button
+        while (current !== binding.playbackContent) {
+            current.matrix.mapRect(box)
+            box.offset(
+                (current.left - current.scrollX).toFloat(),
+                (current.top - current.scrollY).toFloat(),
+            )
+            current = current.parent as? View ?: break
+        }
+        val area = Rect()
+        box.roundOut(area)
         return area
     }
 
@@ -973,9 +985,11 @@ class PlaybackPanelFragment :
     ): Float {
         val button = binding.playbackRate
         val density: Float = resources.displayMetrics.density
-        val iconWidth: Int = button.icon?.intrinsicWidth ?: 0
+        // The area is the button as drawn, which Retro scales down
+        val scale: Float = area.width().toFloat() / button.width.coerceAtLeast(1)
+        val iconWidth: Float = (button.icon?.intrinsicWidth ?: 0) * scale
         val firstStar: Float =
-            area.left + (button.width - iconWidth) / 2f + RATING_STAR_DP * density / 2
+            area.left + (area.width() - iconWidth) / 2f + RATING_STAR_DP * density / 2
         val left: Float = firstStar - (RATING_PAD_DP + RATING_SLOT_DP / 2) * density
         val room: Int = maxOf(0, binding.playbackContent.width - slider.measuredWidth)
         return left.coerceIn(0f, room.toFloat())

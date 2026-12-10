@@ -809,9 +809,11 @@ fun Path.addSteppedRect(rect: RectF, unit: Float, radius: Int) {
  * Frame for the player cover: dark outline, a pink band with a lit top and a shaded bottom, then a
  * thin dark line against the art. [outer] is what the cover clips to.
  */
-class PixelFrame(context: Context) : Drawable() {
-    private val __unit: Float =
-        (context.resources.displayMetrics.density * 3f).roundToInt().toFloat()
+class PixelFrame(context: Context, unitDp: Float = PLAYER_UNIT_DP) : Drawable() {
+    /** Size of one of its pixels. */
+    var unit: Float = (context.resources.displayMetrics.density * unitDp).roundToInt().toFloat()
+        private set
+
     private val __paint = Paint()
     private val __outline: Int = context.getColor(R.color.retro_outline)
     private val __pink: Int = context.accentColor
@@ -823,41 +825,47 @@ class PixelFrame(context: Context) : Drawable() {
     private val __band = Path()
     private val __rim = Path()
     private val __shadow = Path()
-    // Twice the frame's own unit, the frame leaves that much room at its right and bottom
-    private val __shadowOffset: Float = __unit * 2f
     private val __body = RectF()
 
+    /** For moving and growing at the same time. */
+    fun place(bounds: Rect, unit: Float) {
+        this.unit = unit
+        if (bounds == this.bounds) onBoundsChange(bounds) else this.bounds = bounds
+    }
+
     override fun onBoundsChange(bounds: Rect) {
+        // The frame leaves this much room at its right and bottom
+        val shadowOffset: Float = unit * 2f
         __body.set(
             bounds.left.toFloat(),
             bounds.top.toFloat(),
-            bounds.right - __shadowOffset,
-            bounds.bottom - __shadowOffset,
+            bounds.right - shadowOffset,
+            bounds.bottom - shadowOffset,
         )
         val rings: List<Path> =
             List(4) { i ->
-                val inset: Float = __unit * (i + 1)
+                val inset: Float = unit * (i + 1)
                 Path().apply {
                     addSteppedRect(
                         RectF(__body).apply { inset(inset, inset) },
-                        __unit,
+                        unit,
                         max(RADIUS - i - 1, 1),
                     )
                 }
             }
         outer.reset()
-        outer.addSteppedRect(RectF(__body), __unit, RADIUS)
+        outer.addSteppedRect(RectF(__body), unit, RADIUS)
         __edge.op(outer, rings[0], Path.Op.DIFFERENCE)
         __band.op(rings[0], rings[2], Path.Op.DIFFERENCE)
         __rim.op(rings[2], rings[3], Path.Op.DIFFERENCE)
         // Falls to the right and bottom, only what sticks out past the frame
         val shifted = Path(outer)
-        shifted.offset(__shadowOffset, __shadowOffset)
+        shifted.offset(shadowOffset, shadowOffset)
         __shadow.op(shifted, outer, Path.Op.DIFFERENCE)
     }
 
     override fun draw(canvas: Canvas) {
-        val u: Float = __unit
+        val u: Float = unit
         val l: Float = __body.left
         val t: Float = __body.top
         val r: Float = __body.right
@@ -890,8 +898,10 @@ class PixelFrame(context: Context) : Drawable() {
 
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 
-    private companion object {
-        const val RADIUS = 5
-        val SHADOW_COLOR: Int = Color.argb(140, 0, 0, 0)
+    companion object {
+        const val PLAYER_UNIT_DP = 3f
+        const val MINI_UNIT_DP = 1f
+        private const val RADIUS = 5
+        private val SHADOW_COLOR: Int = Color.argb(140, 0, 0, 0)
     }
 }

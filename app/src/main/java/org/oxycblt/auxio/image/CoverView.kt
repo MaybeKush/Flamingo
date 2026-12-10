@@ -131,7 +131,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     /** A fresh copy of the frame around the picture, for copies that stand in for it. */
     fun frameCopy(): Drawable? =
-        if (__frame != null) PixelFrame(context)
+        if (__frame != null) PixelFrame(context, __frameUnitDp)
         else foreground?.constantState?.newDrawable()?.mutate()
 
     /** Corner radius the picture is drawn with right now, for copies that stand in for it. */
@@ -142,6 +142,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             )
 
     private var __frame: PixelFrame? = null
+    private var __frameUnitDp = PixelFrame.PLAYER_UNIT_DP
     private val __onCoverChanged: () -> Unit = { __rebind?.invoke() }
 
     init {
@@ -223,17 +224,21 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             }
     }
 
+    /** The player's colored pixel frame instead of the plain dark outline. */
+    fun framePixels(unitDp: Float) {
+        val frame = PixelFrame(context, unitDp)
+        __frameUnitDp = unitDp
+        foreground = frame
+        __frame = frame
+    }
+
     // For the player cover, which fills its box with its own corners
     fun fillWithCorners(radius: Float) {
         image.scaleType = ImageView.ScaleType.CENTER_CROP
         val corner: Float = if (context.isRetro) 0f else radius
         // No frame around the edge to edge cover
         if (radius == 0f) foreground = null
-        else if (context.isRetro) {
-            val frame = PixelFrame(context)
-            foreground = frame
-            __frame = frame
-        }
+        else if (context.isRetro) framePixels(PixelFrame.PLAYER_UNIT_DP)
         squareishShapeAppearance = ShapeAppearanceModel.builder().setAllCornerSizes(corner).build()
         updateShapeAppearance(squareishShapeAppearance)
     }
