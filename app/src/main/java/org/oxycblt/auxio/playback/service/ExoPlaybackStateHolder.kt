@@ -286,9 +286,7 @@ class ExoPlaybackStateHolder(
     }
 
     override fun repeatMode(repeatMode: RepeatMode) {
-        // Loop queue is the queue's end setting now, old saves and the media session land here
-        if (repeatMode == RepeatMode.ALL) playbackSettings.queueEnd = QueueEnd.LOOP
-        __repeatMode = if (repeatMode == RepeatMode.ALL) RepeatMode.NONE else repeatMode
+        __repeatMode = repeatMode
         updatePlayerRepeat()
         updatePauseOnRepeat()
         playbackManager.ack(this, StateAck.RepeatModeChanged)
@@ -302,8 +300,8 @@ class ExoPlaybackStateHolder(
                     if (playbackSettings.queueEnd == QueueEnd.LOOP) Player.REPEAT_MODE_ALL
                     else Player.REPEAT_MODE_OFF
                 RepeatMode.TRACK -> Player.REPEAT_MODE_ONE
-                // 1 and 1+ pause before looping, this just stops the queue from "ending"
                 RepeatMode.ALL,
+                // 1 and 1+ pause before looping, this just stops the queue from "ending"
                 RepeatMode.STOP_ONE,
                 RepeatMode.STOP_NEXT -> Player.REPEAT_MODE_ALL
             }
@@ -408,6 +406,7 @@ class ExoPlaybackStateHolder(
     override fun stopGate(gate: Boolean) {
         __stopGate = gate
         updatePauseOnRepeat()
+        deferSave()
     }
 
     override fun addToQueue(songs: List<Song>, ack: StateAck.AddToQueue) {
@@ -589,20 +588,21 @@ class ExoPlaybackStateHolder(
         super.onPlaybackStateChanged(playbackState)
 
         if (playbackState == Player.STATE_ENDED && player.repeatMode == Player.REPEAT_MODE_OFF) {
-            // A one song queue has no item change for the discontinuity listener to see
-            if (player.mediaItemCount == 1)
-                player.currentMediaItem?.song?.let { statsRepository.recordPlay(it.statsKey()) }
-            if (playbackSettings.queueEnd.nextCategory) {
-                val command: PlaybackCommand? =
+            val command: PlaybackCommand? =
+                if (!playbackSettings.queueEnd.nextCategory) null
+                else
                     commandFactory.nextCategory(
                         parent,
                         playbackSettings.queueEnd == QueueEnd.ALL,
                         ShuffleMode.IMPLICIT,
                     )
-                if (command != null) {
-                    playbackManager.play(command, false)
-                    return
-                }
+            // A one song queue has no item change for the discontinuity listener to see, unless
+            // another category takes over
+            if (player.mediaItemCount == 1 && (command == null || command.parent == parent))
+                player.currentMediaItem?.song?.let { statsRepository.recordPlay(it.statsKey()) }
+            if (command != null) {
+                playbackManager.play(command, false)
+                return
             }
             goto(0)
             player.pause()

@@ -176,6 +176,10 @@ class SongListFragment :
     override fun displayedItems(): List<Music> = songAdapter.currentList
 
     override fun onRealClick(item: Song) {
+        if (homeModel.playsShownList) {
+            playbackModel.playFromList(item, homeModel.songList.value)
+            return
+        }
         playbackModel.play(item, homeModel.playWith)
     }
 

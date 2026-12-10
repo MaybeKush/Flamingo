@@ -67,6 +67,8 @@ constructor(
         val heap = heapItems.map { library.findSong(it.uid) }
         val shuffledMapping = mappingItems.map { it.index }
         val parent = playbackState.parentUid?.let { musicRepository.find(it) as? MusicParent }
+        val added: Set<Int> =
+            playbackState.added.split(',').mapNotNullTo(mutableSetOf()) { it.toIntOrNull() }
 
         return PlaybackStateManager.SavedState(
             positionMs = playbackState.positionMs,
@@ -76,6 +78,8 @@ constructor(
             shuffledMapping = shuffledMapping,
             index = playbackState.index,
             songUid = playbackState.songUid,
+            added = List(heap.size) { it in added },
+            stopMarker = playbackState.stopMarker,
         )
     }
 
@@ -101,6 +105,8 @@ constructor(
                     repeatMode = state.repeatMode,
                     songUid = state.songUid,
                     parentUid = state.parent?.uid,
+                    added = state.added.indices.filter { state.added[it] }.joinToString(","),
+                    stopMarker = state.stopMarker,
                 )
 
             // Convert the remaining queue information do their database-specific counterparts.

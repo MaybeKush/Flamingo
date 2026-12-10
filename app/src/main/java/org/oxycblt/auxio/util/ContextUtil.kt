@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.util
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -206,12 +207,23 @@ fun Context.showToast(@StringRes stringRes: Int) {
 /** Open the system page where All files access gets allowed. */
 fun Context.openAllFilesAccess() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    startActivity(
-        Intent(
-            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-            Uri.parse("package:$packageName"),
-        ),
-    )
+    val app: Uri = Uri.parse("package:$packageName")
+    // Some phones don't have the app's own page, or any of them
+    val pages: List<Intent> =
+        listOf(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app),
+        )
+    for (page in pages) {
+        try {
+            startActivity(page)
+            return
+        } catch (e: ActivityNotFoundException) {
+            continue
+        }
+    }
+    showToast(R.string.err_no_app)
 }
 
 /** Create a [PendingIntent] that will launch the app activity when launched. */

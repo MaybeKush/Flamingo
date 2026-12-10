@@ -200,8 +200,15 @@ class LoudnessRepository @Inject constructor(@ApplicationContext private val con
         val opus: Boolean =
             format == Format.Opus || (format as? Format.Ogg)?.containing == Format.Opus
         // Opus has its own tag, in 1/256 dB and 5 dB under the ReplayGain scale
-        if (opus) return mapOf("R128_TRACK_GAIN" to ((gain - 5f) * 256).roundToInt().toString())
-        return mapOf("REPLAYGAIN_TRACK_GAIN" to String.format(Locale.US, "%.2f dB", gain))
+        val tags = LinkedHashMap<String, String>()
+        if (opus) tags["R128_TRACK_GAIN"] = ((gain - 5f) * 256).roundToInt().toString()
+        else tags["REPLAYGAIN_TRACK_GAIN"] = String.format(Locale.US, "%.2f dB", gain)
+        // Measured over the file's own tags, so its old album volume has to go too
+        if (isForced(song)) {
+            tags["R128_ALBUM_GAIN"] = ""
+            tags["REPLAYGAIN_ALBUM_GAIN"] = ""
+        }
+        return tags
     }
 
     // Puts back a file that a write left half done. False if it still can't

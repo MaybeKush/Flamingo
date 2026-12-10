@@ -342,14 +342,18 @@ Java_org_oxycblt_musikr_metadata_TagLibJNI_writeNative(JNIEnv *env,
         jsize count = env->GetArrayLength(keys);
         for (jsize i = 0; i < count; i++) {
             jstring jKey = static_cast<jstring>(env->GetObjectArrayElement(keys, i));
-            jstring jValue = static_cast<jstring>(env->GetObjectArrayElement(values, i));
+            jbyteArray jValue = static_cast<jbyteArray>(env->GetObjectArrayElement(values, i));
             const char *key = env->GetStringUTFChars(jKey, nullptr);
-            const char *value = env->GetStringUTFChars(jValue, nullptr);
             TagLib::String tKey {key, TagLib::String::UTF8};
-            if (value[0] == 0) props.erase(tKey);
-            else props.replace(tKey, TagLib::StringList {TagLib::String {value, TagLib::String::UTF8}});
             env->ReleaseStringUTFChars(jKey, key);
-            env->ReleaseStringUTFChars(jValue, value);
+            jsize length = env->GetArrayLength(jValue);
+            std::string value(static_cast<size_t>(length), '\0');
+            env->GetByteArrayRegion(jValue, 0, length, reinterpret_cast<jbyte *>(&value[0]));
+            TagLib::String tValue(value, TagLib::String::UTF8);
+            // Couldn't be read, saving now would wipe the tag
+            if (length > 0 && tValue.isEmpty()) return JNI_FALSE;
+            if (length == 0) props.erase(tKey);
+            else props.replace(tKey, TagLib::StringList(tValue));
         }
         fileRef.file()->setProperties(props);
         return fileRef.file()->save() ? JNI_TRUE : JNI_FALSE;

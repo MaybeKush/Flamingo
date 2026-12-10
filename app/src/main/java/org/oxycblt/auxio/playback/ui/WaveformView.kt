@@ -60,8 +60,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private val __unit: Float = resources.displayMetrics.density.roundToInt().toFloat()
     private val barWidth = resources.displayMetrics.density * 5f
     private val gap = resources.displayMetrics.density * 3f
-    // Keeps the tallest bars off the view edges so nothing gets clipped
-    private val verticalInset = resources.displayMetrics.density * 6f
+    // Its own size, not the view's, so the layout around it stays where it is
+    private val reach = resources.displayMetrics.density * 67f
     private val emptyPeaks = FloatArray(1)
 
     var peaks: FloatArray? = null
@@ -93,11 +93,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     var onScrubStart: (() -> Unit)? = null
     var onScrub: ((Float) -> Unit)? = null
     var onScrubEnd: ((Float) -> Unit)? = null
-
-    // Draws past the view's own bounds (parents don't clip), the layout stays as it was
-    private fun reachTop(): Float = -(height * (GROW - 1f) / 2f + height * GROW * (GROW - 1f))
-
-    private fun reachBottom(): Float = height * (1f + (GROW - 1f) / 2f)
+    var onScrubCancel: (() -> Unit)? = null
 
     override fun onDraw(canvas: Canvas) {
         drawBars(canvas, __restPaint)
@@ -105,7 +101,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         val progressX: Float = progress * width
         if (progressX <= 0f) return
         canvas.save()
-        canvas.clipRect(0f, reachTop(), progressX, reachBottom())
+        // Only cuts sideways, pixel outlines go a bit past the reach
+        val mid: Float = height * CENTER
+        canvas.clipRect(0f, mid - reach * 2, progressX, mid + reach * 2)
         drawBars(canvas, __playedPaint)
         canvas.restore()
     }
@@ -113,10 +111,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private fun drawBars(canvas: Canvas, paint: Paint) {
         val data = peaks ?: emptyPeaks
         val count = ((width + gap) / (barWidth + gap)).toInt().coerceAtLeast(1)
-        val top: Float = reachTop()
-        val bottom: Float = reachBottom()
-        val mid = (top + bottom) / 2f
-        val usable = ((bottom - top) / 2f - verticalInset).coerceAtLeast(barWidth / 2f)
+        val mid: Float = height * CENTER
         // Spread the leftover width evenly so the bars sit centred
         val startX = ((width - (count * (barWidth + gap) - gap)) / 2f).coerceAtLeast(0f)
         for (i in 0 until count) {
@@ -124,7 +119,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             val to = ((i + 1) * data.size / count).coerceAtLeast(from + 1).coerceAtMost(data.size)
             var peak = 0f
             for (j in from until to) if (data[j] > peak) peak = data[j]
-            val half = (peak.coerceIn(0f, 1f) * usable).coerceAtLeast(barWidth / 2f)
+            val half = (peak.coerceIn(0f, 1f) * reach).coerceAtLeast(barWidth / 2f)
             val left = startX + i * (barWidth + gap)
             if (__retro) {
                 // Steps of one block, square ends
@@ -158,9 +153,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private companion object {
-        // 1.15x both ways, then 1.15x more upwards
-        // Bars end up 0.08625 of the height above centre, the transport margin in dimens follows it
-        const val GROW = 1.15f
+        // A bit above the middle, the time pills are at the bottom
+        // The transport margin in dimens follows it
+        const val CENTER = 0.41375f
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -181,7 +176,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 onScrubEnd?.invoke(fraction)
                 RetroSfx.play(Sfx.CLICK)
             }
-            MotionEvent.ACTION_CANCEL -> onScrubEnd?.invoke(fraction)
+            MotionEvent.ACTION_CANCEL -> onScrubCancel?.invoke()
         }
         return true
     }

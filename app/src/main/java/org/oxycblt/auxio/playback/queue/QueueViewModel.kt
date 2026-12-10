@@ -47,7 +47,7 @@ class QueueViewModel
 constructor(
     private val playbackManager: PlaybackStateManager,
     private val playbackSettings: PlaybackSettings,
-) : ViewModel(), PlaybackStateManager.Listener {
+) : ViewModel(), PlaybackStateManager.Listener, PlaybackSettings.Listener {
 
     private val _queue = MutableStateFlow(listOf<Song>())
     /** The current queue. */
@@ -69,6 +69,10 @@ constructor(
         queueEnd.value = end
     }
 
+    override fun onQueueEndChanged() {
+        queueEnd.value = playbackSettings.queueEnd
+    }
+
     /** For each queue position, whether it was added by hand. */
     val added: StateFlow<List<Boolean>>
         field = MutableStateFlow(playbackManager.addedMarks)
@@ -83,6 +87,7 @@ constructor(
 
     init {
         playbackManager.addListener(this)
+        playbackSettings.registerListener(this)
     }
 
     override fun onIndexMoved(index: Int) {
@@ -139,6 +144,7 @@ constructor(
 
     override fun onCleared() {
         playbackManager.removeListener(this)
+        playbackSettings.unregisterListener(this)
     }
 
     /**

@@ -95,6 +95,14 @@ constructor(
             return if (with == PlaySong.FromAll && __folder != null) PlaySong.FromFolder else with
         }
 
+    /** Whether [songList] is sorted or narrowed down in a way only this page knows about. */
+    val playsShownList: Boolean
+        get() {
+            val with: PlaySong = playWith
+            if (with != PlaySong.FromAll && with != PlaySong.FromFolder) return false
+            return __songSortOverride != null || songFilter.isActive
+        }
+
     /** A list of [Album]s, sorted by the preferred [Sort], to be shown in the home view. */
     val albumList: StateFlow<List<Album>>
         field = MutableStateFlow(listOf<Album>())
@@ -342,7 +350,7 @@ constructor(
             // Plays and ratings come in bursts, re-sort once they settle
             stats.collectLatest {
                 delay(STATS_RESORT_DELAY_MS)
-                if (songSort.mode.usesStats())
+                if (songSort.mode.usesStats() || songFilter.minRating > 0)
                     invalidateMusic(MusicType.SONGS, UpdateInstructions.Diff)
                 if (albumSort.mode.usesStats())
                     invalidateMusic(MusicType.ALBUMS, UpdateInstructions.Diff)

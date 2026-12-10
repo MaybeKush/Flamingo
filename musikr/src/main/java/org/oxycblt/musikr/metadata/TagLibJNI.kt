@@ -52,7 +52,12 @@ internal object TagLibJNI {
      * removes the tag.
      */
     fun write(fd: Int, tags: Map<String, String>): Boolean =
-        writeNative(fd, tags.keys.toTypedArray(), tags.values.toTypedArray())
+        writeNative(
+            fd,
+            tags.keys.toTypedArray(),
+            // JNI's own UTF-8 breaks emoji and rare kanji
+            tags.values.map { it.encodeToByteArray() }.toTypedArray(),
+        )
 
     /** Replaces the front cover in place. Takes ownership of the fd. */
     fun writePicture(fd: Int, data: ByteArray, mime: String): Boolean =
@@ -60,5 +65,9 @@ internal object TagLibJNI {
 
     private external fun writePictureNative(fd: Int, data: ByteArray, mime: String): Boolean
 
-    private external fun writeNative(fd: Int, keys: Array<String>, values: Array<String>): Boolean
+    private external fun writeNative(
+        fd: Int,
+        keys: Array<String>,
+        values: Array<ByteArray>,
+    ): Boolean
 }

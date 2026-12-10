@@ -51,6 +51,15 @@ fun Fragment.pickQueue(slots: QueueSlotsManager, songs: List<Song>, onAdded: () 
         .show()
 }
 
+private fun Fragment.showDropped(name: String, dropped: List<String>) {
+    Toast.makeText(
+            requireContext(),
+            getString(R.string.lng_queue_added_dropped, name, dropped.joinToString()),
+            Toast.LENGTH_LONG,
+        )
+        .show()
+}
+
 private fun Fragment.createQueue(slots: QueueSlotsManager, songs: List<Song>, onAdded: () -> Unit) {
     val input = EditText(requireContext())
     input.isSingleLine = true
@@ -69,8 +78,8 @@ private fun Fragment.createQueue(slots: QueueSlotsManager, songs: List<Song>, on
                     input.text.toString().trim().ifEmpty {
                         getString(R.string.lbl_queue_selection)
                     }
-                slots.addNewQueue(songs, name)
-                showAdded(name)
+                val dropped: List<String> = slots.addNewQueue(songs, name)
+                if (dropped.isEmpty()) showAdded(name) else showDropped(name, dropped)
                 onAdded()
             }
             .create()

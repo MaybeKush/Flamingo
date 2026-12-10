@@ -46,7 +46,6 @@ abstract class PlayingIndicatorAdapter<T, VH : RecyclerView.ViewHolder>(
         if (holder is ViewHolder) {
             val item = getItem(position)
             holder.updatePlayingIndicator(item == currentItem, isPlaying)
-            holder.itemView.isActivated = item == secondaryItem && item != currentItem
         }
 
         if (payloads.isEmpty()) {
@@ -55,6 +54,8 @@ abstract class PlayingIndicatorAdapter<T, VH : RecyclerView.ViewHolder>(
             onBindViewHolder(holder, position)
         }
     }
+
+    protected fun isSecondary(item: T): Boolean = item == secondaryItem && item != currentItem
 
     /** Mark an item as playing from somewhere else, so it gets the faded highlight. */
     fun setSecondary(item: T?) {

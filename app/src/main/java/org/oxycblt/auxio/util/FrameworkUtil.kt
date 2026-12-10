@@ -19,12 +19,15 @@
 package org.oxycblt.auxio.util
 
 import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.PointF
+import android.net.Uri
 import android.os.Build
 import android.os.TransactionTooLargeException
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.view.View
 import android.view.WindowInsets
@@ -495,16 +498,67 @@ fun Context.confirmRemove(
         .show()
 }
 
-/** Asks the system to delete the files of [songs], the system shows its own confirmation. */
-fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(context: Context, songs: List<Song>) {
+/**
+ * Asks the system to delete the files of [songs], the system shows its own confirmation. Files it
+ * can't find get deleted through the picked folder, [onDeleted] only runs for those.
+ */
+fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(
+    context: Context,
+    songs: List<Song>,
+    onDeleted: () -> Unit,
+) {
     if (songs.isEmpty()) return
+    val uris: List<Uri> = songs.mapNotNull { it.mediaUri(context) }
+    if (uris.size < songs.size) {
+        context.confirmDocumentDelete(songs, onDeleted)
+        return
+    }
     try {
         // Implement this (below Android 11 there is no system delete request)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw UnsupportedOperationException()
-        val request = MediaStore.createDeleteRequest(context.contentResolver, songs.map { it.uri })
+        val request = MediaStore.createDeleteRequest(context.contentResolver, uris)
         launch(IntentSenderRequest.Builder(request.intentSender).build())
     } catch (e: Exception) {
         L.e("Couldn't request delete: $e")
         context.showToast(R.string.lng_delete_failed)
     }
 }
+
+// Songs from picked folders have a document uri, the delete request only takes media ones
+private fun Song.mediaUri(context: Context): Uri? {
+    if (!DocumentsContract.isDocumentUri(context, uri)) return uri
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+    return try {
+        val media: Uri = MediaStore.getMediaUri(context, uri) ?: return null
+        ContentUris.withAppendedId(
+            MediaStore.Audio.Media.getContentUri(MediaStore.getVolumeName(media)),
+            ContentUris.parseId(media),
+        )
+    } catch (e: Exception) {
+        L.d("System doesn't know $uri: $e")
+        null
+    }
+}
+
+private fun Context.confirmDocumentDelete(songs: List<Song>, onDeleted: () -> Unit) {
+    val count: String = getPlural(R.plurals.fmt_song_count, songs.size)
+    SfxDialogBuilder(this)
+        .setTitle(R.string.lbl_delete)
+        .setMessage(getString(R.string.fmt_deletion_info, count))
+        .setNegativeButton(R.string.lbl_cancel, null)
+        .setPositiveButton(R.string.lbl_delete) { _, _ ->
+            val deleted: Int = songs.count { it.deleteDocument(this) }
+            if (deleted < songs.size) showToast(R.string.lng_delete_failed)
+            if (deleted > 0) onDeleted()
+        }
+        .show()
+}
+
+private fun Song.deleteDocument(context: Context): Boolean =
+    try {
+        DocumentsContract.isDocumentUri(context, uri) &&
+            DocumentsContract.deleteDocument(context.contentResolver, uri)
+    } catch (e: Exception) {
+        L.e("Couldn't delete $uri: $e")
+        false
+    }

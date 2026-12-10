@@ -36,6 +36,8 @@ import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogMusicLocationsBinding
 import org.oxycblt.auxio.list.ListSettings
+import org.oxycblt.auxio.music.IndexingState
+import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicSettings
 import org.oxycblt.auxio.ui.ViewBindingMaterialDialogFragment
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -84,6 +86,7 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
     private var storagePermissionLauncher: ActivityResultLauncher<String>? = null
     @Inject lateinit var musicSettings: MusicSettings
     @Inject lateinit var listSettings: ListSettings
+    @Inject lateinit var musicRepository: MusicRepository
 
     private var isFilePickerMode = true
     private var isIncludeMode = true
@@ -536,7 +539,6 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
             currentMode != (if (isFilePickerMode) LocationMode.SAF else LocationMode.MEDIA_STORE)
 
         var configChanged = modeChanged
-        // Writing settings kicks off the import, so it waits until the order prompt is answered
         var writeQuery: () -> Unit = {}
 
         if (isFilePickerMode) {
@@ -581,30 +583,32 @@ class LocationsDialog : ViewBindingMaterialDialogFragment<DialogMusicLocationsBi
         val newMode: LocationMode =
             if (isFilePickerMode) LocationMode.SAF else LocationMode.MEDIA_STORE
         val grantedNow: Boolean = permissionGrantedInSession
-        val finish: () -> Unit = {
-            writeQuery()
-            musicSettings.locationMode = newMode
-            // If no configuration changed but permission was granted in this session,
-            // force a location update
-            if (!configChanged && grantedNow) {
-                L.d("No config changes, but permission was granted - forcing location update")
-                musicSettings.forceLocationUpdate()
-            }
+        // Saved before asking anything, the prompt is gone if the screen gets rotated
+        writeQuery()
+        musicSettings.locationMode = newMode
+        // If no configuration changed but permission was granted in this session,
+        // force a location update
+        if (!configChanged && grantedNow) {
+            L.d("No config changes, but permission was granted - forcing location update")
+            musicSettings.forceLocationUpdate()
         }
 
-        // Songs are about to be (re)imported, so ask how they should be ordered first
-        if (configChanged || grantedNow) {
-            val settings: ListSettings = listSettings
-            ImportOrderPrompt(requireActivity())
-                .show(
-                    onChosen = {
-                        // Applied when the import is done, not before
-                        settings.pendingSongSort = it
-                        finish()
-                    },
-                    onSkipped = finish,
-                )
-        } else finish()
+        // Songs are being (re)imported now, so ask how they should be ordered
+        if (!configChanged && !grantedNow) return
+        val settings: ListSettings = listSettings
+        val repository: MusicRepository = musicRepository
+        ImportOrderPrompt(requireActivity())
+            .show(
+                onChosen = {
+                    // Applied when the import is done, unless it was faster than the answer
+                    settings.pendingSongSort = it
+                    if (repository.indexingState !is IndexingState.Indexing) {
+                        settings.songSort = it
+                        settings.pendingSongSort = null
+                    }
+                },
+                onSkipped = {},
+            )
     }
 
     private fun checkStoragePermission(): Boolean {

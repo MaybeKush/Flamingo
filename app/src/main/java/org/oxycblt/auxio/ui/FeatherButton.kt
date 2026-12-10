@@ -64,6 +64,9 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
     /** Keeps the blob up and bursts even when the finger lifts somewhere else. */
     var holdsTouch = false
 
+    /** Set by gestures that count even when let go outside the key, like sliding up to shuffle. */
+    var armed = false
+
     /** The shuffle spot above this key, if it has one. */
     var shuffleSpot: ShuffleSpot? = null
 
@@ -93,18 +96,15 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (isEnabled && !__pixel) {
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> press()
-                MotionEvent.ACTION_MOVE -> {
-                    val inside: Boolean =
-                        event.x >= -slop &&
-                            event.x <= width + slop &&
-                            event.y >= -slop &&
-                            event.y <= height + slop
-                    if (__held && !holdsTouch && !inside) release()
+                MotionEvent.ACTION_DOWN -> {
+                    armed = false
+                    press()
                 }
+                MotionEvent.ACTION_MOVE -> if (__held && !holdsTouch && !isInside(event)) release()
                 MotionEvent.ACTION_UP ->
                     if (__held) {
-                        burst()
+                        // Let go outside the key = cancelled click, no feathers
+                        if (armed || isInside(event)) burst()
                         release()
                     }
                 MotionEvent.ACTION_CANCEL -> release()
@@ -112,6 +112,9 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
         }
         return super.dispatchTouchEvent(event)
     }
+
+    private fun isInside(event: MotionEvent): Boolean =
+        event.x >= -slop && event.x <= width + slop && event.y >= -slop && event.y <= height + slop
 
     // Before the key's own background, so the key lands on top of it
     override fun draw(canvas: Canvas) {
@@ -330,7 +333,6 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
     var accent = 0
     var bubble: TextView? = null
     var downY = 0f
-    var armed = false
 
     fun close() {
         val closing: TextView = bubble ?: return

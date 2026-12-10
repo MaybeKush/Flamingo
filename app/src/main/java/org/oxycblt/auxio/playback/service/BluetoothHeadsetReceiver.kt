@@ -23,9 +23,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.view.KeyEvent
+import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import org.oxycblt.auxio.AuxioService
+import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
+import timber.log.Timber as L
 
 /**
  * A [BroadcastReceiver] that resumes music when a bluetooth headset connects, if headset autoplay
@@ -43,13 +46,19 @@ class BluetoothHeadsetReceiver : BroadcastReceiver() {
             PreferenceManager.getDefaultSharedPreferences(context)
                 .getBoolean(context.getString(R.string.set_key_headset_autoplay), false)
         if (!enabled) return
-        // Same path a headset button takes, so the system wakes the media session for us
+        // Something is already playing, here or in another app
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.dispatchMediaKeyEvent(
-            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY),
-        )
-        audioManager.dispatchMediaKeyEvent(
-            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY),
-        )
+        if (audioManager.isMusicActive) return
+        // Straight to our own service like Tasker does, a media key could land in any app
+        try {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, AuxioService::class.java)
+                    .setAction(AuxioService.ACTION_START)
+                    .putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_TASKER),
+            )
+        } catch (e: IllegalStateException) {
+            L.e("Not allowed to start from the background: $e")
+        }
     }
 }

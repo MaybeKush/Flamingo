@@ -60,6 +60,7 @@
     <string name="lbl_queue_pick">Add to a chosen queue</string>
     <string name="lbl_playlist_short">Playlist</string>
     <string name="lng_queue_added_to">Added to %1$s</string>
+    <string name="lng_queue_added_dropped">Added to %1$s. Oldest queue removed: %2$s</string>
     <string name="lbl_album_art">Album art</string>
     <string name="lbl_cover_search">Search</string>
     <string name="lng_cover_saved">Album art saved</string>

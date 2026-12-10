@@ -231,7 +231,10 @@ fun FeatherButton.rateOnHold(
                 RetroSfx.tapped(view)
             }
             MotionEvent.ACTION_MOVE -> {
-                if (abs(event.rawY - downY) >= slop) dragging = true
+                if (abs(event.rawY - downY) >= slop) {
+                    dragging = true
+                    armed = true
+                }
                 if (dragging) popup?.track(event.rawY)
             }
             MotionEvent.ACTION_UP -> if (dragging) popup?.finish()

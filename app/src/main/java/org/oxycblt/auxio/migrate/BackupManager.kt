@@ -29,11 +29,14 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import org.json.JSONArray
 import org.json.JSONObject
+import org.oxycblt.auxio.image.CoverOverrides
+import org.oxycblt.auxio.image.covers.playlistCoverFile
 import org.oxycblt.auxio.image.covers.playlistCoversDir
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.stats.SongStats
 import org.oxycblt.auxio.stats.StatsRepository
 import org.oxycblt.auxio.stats.statsKey
+import org.oxycblt.musikr.Playlist
 
 /** Backs up what lives only in the app: playlists, ratings/stats, settings, playlist covers. */
 class BackupManager
@@ -64,11 +67,11 @@ constructor(
                         }
                     val text = "#PLAYLIST:${playlist.name.raw}\n" + buildM3u(entries)
                     zip.put("playlists/$i.m3u8", text.toByteArray())
+                    // Same number as its playlist, the uid changes when it's restored
+                    val cover: File = context.playlistCoverFile(playlist.uid.toString())
+                    if (cover.exists()) zip.put("playlist_covers/$i.jpg", cover.readBytes())
                 }
                 zip.put("settings.json", settingsToJson().toString().toByteArray())
-                context.playlistCoversDir().listFiles()?.forEach {
-                    zip.put("playlist_covers/${it.name}", it.readBytes())
-                }
             }
             "Backup saved: ${library.playlists.size} playlists, ${allStats.size} song records."
         }
@@ -78,8 +81,10 @@ constructor(
         tasks.start("Restoring backup") { _ ->
             var restoredStats = emptyList<SongStats>()
             val playlists = mutableListOf<Pair<String, String>>()
+            // Both by the number in their file name
+            val names = HashMap<Int, String>()
+            val covers = HashMap<Int, ByteArray>()
             var settings: JSONObject? = null
-            val covers = context.playlistCoversDir()
             val input =
                 context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("Can't open the file")
@@ -99,11 +104,16 @@ constructor(
                                 title?.removePrefix("#PLAYLIST:")?.trim()
                                     ?: name.substringAfterLast('/').substringBeforeLast('.')
                             playlists.add(playlistName to text)
+                            numberOf(name)?.let { names[it] = playlistName }
                         }
                         name.startsWith("playlist_covers/") -> {
                             val fileName = name.substringAfterLast('/')
-                            if (fileName.isNotEmpty() && !fileName.startsWith("."))
-                                File(covers, fileName).writeBytes(zip.readBytes())
+                            val number: Int? = numberOf(name)
+                            if (number != null) covers[number] = zip.readBytes()
+                            // Old backups name them by uid, good if the playlist is still around
+                            else if (fileName.isNotEmpty() && !fileName.startsWith("."))
+                                File(context.playlistCoversDir(), fileName)
+                                    .writeBytes(zip.readBytes())
                         }
                     }
                     entry = zip.nextEntry
@@ -111,11 +121,21 @@ constructor(
             }
             stats.putAll(restoredStats)
             val result = playlistImporter.import(playlists)
+            for ((number, cover) in covers) {
+                val playlist: Playlist =
+                    names[number]?.let { musicRepository.library?.findPlaylistByName(it) }
+                        ?: continue
+                context.playlistCoverFile(playlist.uid.toString()).writeBytes(cover)
+            }
+            CoverOverrides.changed()
             settings?.let(::applySettings)
             "Restored ${restoredStats.size} song records and ${result.created} playlists " +
                 "(${result.skippedExisting} already existed). Restart the app to apply settings."
         }
     }
+
+    private fun numberOf(entry: String): Int? =
+        entry.substringAfterLast('/').substringBeforeLast('.').toIntOrNull()
 
     private fun ZipOutputStream.put(name: String, data: ByteArray) {
         putNextEntry(ZipEntry(name))

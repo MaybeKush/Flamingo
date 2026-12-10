@@ -382,6 +382,8 @@ interface PlaybackStateManager {
      * @param parent The [MusicParent] item currently being played from.
      * @param positionMs The current position in the currently played song, in ms
      * @param repeatMode The current [RepeatMode].
+     * @param added Which queue positions were added by hand.
+     * @param stopMarker The gap where playback stops, -1 for none.
      */
     data class SavedState(
         val positionMs: Long,
@@ -391,6 +393,8 @@ interface PlaybackStateManager {
         val shuffledMapping: List<Int>,
         val index: Int,
         val songUid: Music.UID,
+        val added: List<Boolean> = listOf(),
+        val stopMarker: Int = -1,
     )
 }
 
@@ -421,6 +425,8 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
         )
     private var marks = mutableListOf<Boolean>()
     private var stopGap = -1
+    // Marks and stop gap of a saved state, for the new playback it's about to start
+    private var __savedMarks: Pair<List<Boolean>, Int>? = null
     @Volatile private var stateHolder: PlaybackStateHolder? = null
     @Volatile private var pendingDeferredPlayback: DeferredPlayback? = null
     @Volatile private var isInitialized = false
@@ -505,6 +511,8 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
                 stateMirror.repeatMode,
                 null,
             )
+            // The new one starts with its gate open
+            syncStopGate()
         }
         pendingDeferredPlayback?.let(stateHolder::handleDeferred)
     }
@@ -644,11 +652,11 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
     }
 
     private fun resetMarks() {
-        marks = MutableList(stateMirror.queue.size) { false }
-        if (stopGap != -1) {
-            stopGap = -1
-            listeners.forEach { it.onStopMarkerChanged(-1) }
-        }
+        val saved: Pair<List<Boolean>, Int>? = __savedMarks
+        __savedMarks = null
+        marks = MutableList(stateMirror.queue.size) { saved?.first?.getOrNull(it) ?: false }
+        moveStopGap(saved?.second?.coerceAtMost(stateMirror.queue.size) ?: -1)
+        syncStopGate()
     }
 
     private fun fitMarksAfterInsert(at: Int, size: Int, added: Boolean) {
@@ -1077,6 +1085,8 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
             shuffledMapping = stateMirror.rawQueue.shuffledMapping,
             index = stateMirror.index,
             songUid = currentSong.uid,
+            added = addedMarks,
+            stopMarker = stopGap,
         )
     }
 
@@ -1155,6 +1165,17 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
                     },
             )
 
+        // Marks go by queue position, a missing song takes its own with it
+        val missing: List<Boolean> =
+            if (savedState.shuffledMapping.isEmpty()) adjustments.map { it == null }
+            else savedState.shuffledMapping.map { adjustments[it] == null }
+        val added: List<Boolean> =
+            missing.indices.filter { !missing[it] }.map { savedState.added.getOrElse(it) { false } }
+        val gap: Int =
+            if (savedState.stopMarker < 0) -1
+            else savedState.stopMarker - missing.take(savedState.stopMarker).count { it }
+        __savedMarks = added to gap
+
         stateHolder.applySavedState(
             savedState.parent,
             rawQueue,
@@ -1162,6 +1183,11 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
             savedState.repeatMode,
             StateAck.NewPlayback,
         )
+        // Same queue as before, so no new playback came for them
+        if (__savedMarks != null) {
+            resetMarks()
+            pinStopMarker()
+        }
 
         isInitialized = true
     }

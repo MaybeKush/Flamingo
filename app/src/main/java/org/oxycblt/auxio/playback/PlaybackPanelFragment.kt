@@ -568,6 +568,13 @@ class PlaybackPanelFragment :
         binding.playbackCoverEnd.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
             view.pivotX = view.width.toFloat()
         }
+        binding.playbackSeekBar?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            height = (height * 0.92f).toInt()
+        }
+        // Keeps the transport on the bars' centre, it's 0.1725 of the bar height
+        binding.playbackTransport.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            bottomMargin = (bottomMargin * 0.92f).toInt()
+        }
     }
 
     private fun setupGlass(binding: FragmentPlaybackPanelBinding) {
@@ -899,10 +906,12 @@ class PlaybackPanelFragment :
         // The rate button can be anywhere, so the touch gets mapped into the slider
         var offset = 0f
         val slop: Int = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        // The next song can start while the finger is still down
+        var rated: Song? = null
         val onTouch = View.OnTouchListener { view, event ->
-            val song: Song = playbackModel.song.value ?: return@OnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    rated = playbackModel.song.value ?: return@OnTouchListener false
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     moved = false
                     dragging = false
@@ -934,11 +943,12 @@ class PlaybackPanelFragment :
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    slider.hide()
+                    val song: Song = rated ?: return@OnTouchListener true
                     val current: Int = homeModel.stats.value[song.statsKey()]?.rating ?: 0
                     // Plain tap on the rating it already has takes it off
                     val result: Int = if (!moved && current == slider.rating) 0 else slider.rating
                     homeModel.rate(song, result)
-                    slider.hide()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {

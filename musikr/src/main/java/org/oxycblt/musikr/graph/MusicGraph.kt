@@ -38,6 +38,8 @@ internal data class MusicGraph(
     val playlistVertex: Set<PlaylistVertex>,
 ) {
     interface Builder {
+        fun has(uid: Music.UID): Boolean
+
         fun add(preSong: PreSong)
 
         fun add(prePlaylist: PrePlaylist)
@@ -184,6 +186,8 @@ private class MusicGraphBuilderImpl : MusicGraph.Builder {
     private val artistVertices = mutableMapOf<PreArtist, ArtistVertex>()
     private val genreVertices = mutableMapOf<PreGenre, GenreVertex>()
     private val playlistVertices = mutableSetOf<PlaylistVertex>()
+
+    override fun has(uid: Music.UID) = songVertices.containsKey(uid)
 
     override fun add(preSong: PreSong) {
         val uid = preSong.v363Uid

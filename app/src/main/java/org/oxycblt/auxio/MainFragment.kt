@@ -75,6 +75,7 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import com.leinardi.android.speeddial.SpeedDialActionItem
 import com.leinardi.android.speeddial.SpeedDialView
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
 import java.lang.reflect.Method
 import javax.inject.Inject
 import kotlin.math.max
@@ -208,9 +209,7 @@ class MainFragment :
     private val deleteLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
             if (it.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-            RetroSfx.play(Sfx.DELETE)
-            listModel.dropSelection()
-            musicModel.refresh()
+            onFilesDeleted()
         }
     private var locateLift = 0f
     // 0 = normal action row, 1 = selection row, animated so the swap fades
@@ -614,6 +613,8 @@ class MainFragment :
                         requireBinding().queueFragment.getFragment<QueueFragment>().dropSelection()
                     }
                 }
+            // The one from the last resume could be left on and eat a back press
+            __queueSelectionBack?.remove()
             __queueSelectionBack = queueSelectionBack
             addCallback(viewLifecycleOwner, queueSelectionBack)
             // Added last so it wins, back leaves the lyrics before anything else
@@ -1067,13 +1068,20 @@ class MainFragment :
 
     private fun askBluetoothPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        if (!playbackSettings.headsetAutoplay) return
+        // Asked once every time the setting gets turned on, the answer resumes us again
+        val asked = File(requireContext().noBackupFilesDir, "asked_bluetooth")
         val permission = Manifest.permission.BLUETOOTH_CONNECT
+        if (!playbackSettings.headsetAutoplay) {
+            asked.delete()
+            return
+        }
         if (
             ContextCompat.checkSelfPermission(requireContext(), permission) ==
                 PackageManager.PERMISSION_GRANTED
         )
             return
+        if (asked.exists()) return
+        asked.createNewFile()
         bluetoothPermissionLauncher?.launch(permission)
     }
 
@@ -1548,7 +1556,7 @@ class MainFragment :
             detailModel.currentPlaylist.value.takeIf { __destId == R.id.playlist_detail_fragment }
         // Everywhere else is the library, where delete means the file
         if (playlist == null) {
-            deleteLauncher.requestDelete(requireContext(), songs)
+            deleteLauncher.requestDelete(requireContext(), songs, ::onFilesDeleted)
             return
         }
         requireContext()
@@ -1559,8 +1567,16 @@ class MainFragment :
                     musicModel.removeFromPlaylist(playlist, songs)
                     listModel.dropSelection()
                 },
-                onDeleteFiles = { deleteLauncher.requestDelete(requireContext(), songs) },
+                onDeleteFiles = {
+                    deleteLauncher.requestDelete(requireContext(), songs, ::onFilesDeleted)
+                },
             )
+    }
+
+    private fun onFilesDeleted() {
+        RetroSfx.play(Sfx.DELETE)
+        listModel.dropSelection()
+        musicModel.refresh()
     }
 
     private fun singleSelectedSong(): Song? = listModel.selected.value.singleOrNull() as? Song

@@ -32,7 +32,7 @@ enum class RepeatMode {
      */
     NONE,
 
-    /** Old loop queue mode, now the queue's end setting. Only kept for saved states. */
+    /** Loop the queue. Only controllers (headset, car, assistant) set it, not in the app's list. */
     ALL,
 
     /**

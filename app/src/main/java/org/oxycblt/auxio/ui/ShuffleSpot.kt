@@ -196,16 +196,17 @@ fun FeatherButton.setShuffleListener(onPressed: (shuffled: Boolean) -> Unit) {
 }
 
 /**
- * Tapping works as usual. Dragging slides the key between its place and the shuffle spot: the spot
- * grabs it from halfway up, below that it follows the finger and goes back when let go. [onPressed]
- * says if it was parked, so the songs should be shuffled.
+ * Tapping works as usual. Dragging slides the key up to the shuffle spot: the spot grabs it from
+ * halfway up, below that it follows the finger. Letting go in the spot presses the key shuffled,
+ * letting go anywhere else puts it back. [onPressed] says if the songs should be shuffled.
  */
 @SuppressLint("ClickableViewAccessibility")
 private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Unit) {
     holdsTouch = true
     val spot = ShuffleSpot(this)
     shuffleSpot = spot
-    setOnClickListener { onPressed(spot.parked) }
+    var dropped = false
+    setOnClickListener { onPressed(dropped) }
     val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
     var downY = 0f
     var startShift = 0f
@@ -224,13 +225,12 @@ private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Un
             .pixelSteps(context)
     }
 
-    fun settle(park: Boolean) {
+    // The key always goes back to its place, a drop in the spot is pressed before this
+    fun settle() {
         isPressed = false
-        if (park != spot.parked) RetroSfx.tapped(this)
-        spot.setParked(park)
         spot.setHot(false)
         spot.setHeld(false)
-        slideTo(if (park) spot.travel() else 0f)
+        slideTo(0f)
     }
 
     setOnTouchListener { view, event ->
@@ -244,7 +244,7 @@ private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Un
                 downY = event.rawY
                 startShift = view.translationY
                 slid = false
-                near = spot.parked
+                near = false
                 spot.setHot(near)
                 spot.setHeld(true)
             }
@@ -256,7 +256,7 @@ private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Un
                 val y: Float = (startShift + shift).coerceIn(travel, 0f)
                 val wasNear: Boolean = near
                 near = y / travel >= 0.5f
-                if (near != spot.parked || (!near && y < 0f)) {
+                if (near || y < 0f) {
                     slid = true
                     view.isPressed = true
                 }
@@ -271,15 +271,17 @@ private fun FeatherButton.parkInShuffleSpot(onPressed: (shuffled: Boolean) -> Un
                 spot.redraw()
             }
             MotionEvent.ACTION_UP -> {
-                // Letting go off to the side or below does nothing, neither does a drag
+                // Letting go off to the side or below does nothing, neither does a short drag
                 val tapped: Boolean = !slid && inside(event)
-                settle(if (slid) near else spot.parked)
-                if (tapped) {
+                dropped = slid && near
+                settle()
+                if (tapped || dropped) {
                     RetroSfx.tapped(view)
                     view.performClick()
                 }
+                dropped = false
             }
-            MotionEvent.ACTION_CANCEL -> settle(spot.parked)
+            MotionEvent.ACTION_CANCEL -> settle()
         }
         true
     }

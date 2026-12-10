@@ -64,6 +64,12 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             binding.seekBarSlider.value = ds.toFloat().coerceIn(0f, binding.seekBarSlider.valueTo)
             listener?.onSeekConfirmed(ds)
         }
+        binding.seekBarWaveform.onScrubCancel = {
+            isActivated = false
+            onScrubbing?.invoke(false)
+            // The slider never moved, so it still has the real spot
+            positionDs = positionDs
+        }
     }
 
     /** Sets the waveform peaks, without them it just shows a flat dotted line. */

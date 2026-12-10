@@ -68,7 +68,10 @@ object CoverOverrides {
 
     /** Tell every cover on screen to load again. */
     fun changed() {
-        val all: List<() -> Unit> = synchronized(this) { listeners.toList() }
-        main.post { all.forEach { it() } }
+        main.post {
+            // Read once it runs, a page can be left before that
+            val all: List<() -> Unit> = synchronized(this) { listeners.toList() }
+            all.forEach { it() }
+        }
     }
 }

@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.music.UidPins
 import org.oxycblt.auxio.ui.retro.SfxDialogBuilder
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Music
@@ -49,6 +50,7 @@ import org.oxycblt.musikr.tag.Name
 @AndroidEntryPoint
 class TagEditDialog : DialogFragment() {
     @Inject lateinit var musicRepository: MusicRepository
+    @Inject lateinit var uidPins: UidPins
     private val musicModel: MusicViewModel by activityViewModels()
     private val __fields = LinkedHashMap<String, EditText>()
     private val __initial = HashMap<String, String>()
@@ -131,6 +133,7 @@ class TagEditDialog : DialogFragment() {
         }
         if (changes.isEmpty()) return
         val model: MusicViewModel = musicModel
+        val pins: UidPins = uidPins
         requireActivity().lifecycleScope.launch {
             val ok =
                 withContext(Dispatchers.IO) {
@@ -138,6 +141,7 @@ class TagEditDialog : DialogFragment() {
                         val pfd: ParcelFileDescriptor =
                             context.contentResolver.openFileDescriptor(song.uri, "rw")
                                 ?: return@withContext false
+                        pins.pin(song)
                         TagWriter.write(pfd.detachFd(), changes)
                     } catch (e: Exception) {
                         false

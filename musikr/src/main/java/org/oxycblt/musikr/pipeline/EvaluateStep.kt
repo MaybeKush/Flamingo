@@ -23,11 +23,13 @@ import kotlinx.coroutines.channels.Channel
 import org.oxycblt.musikr.BuildConfig
 import org.oxycblt.musikr.Config
 import org.oxycblt.musikr.Interpretation
+import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MutableLibrary
 import org.oxycblt.musikr.graph.MusicGraph
 import org.oxycblt.musikr.model.LibraryFactory
 import org.oxycblt.musikr.playlist.db.StoredPlaylists
 import org.oxycblt.musikr.playlist.interpret.PlaylistInterpreter
+import org.oxycblt.musikr.tag.interpret.PreSong
 import org.oxycblt.musikr.tag.interpret.TagInterpreter
 
 internal interface EvaluateStep {
@@ -54,13 +56,22 @@ private class EvaluateStepImpl(
 ) : EvaluateStep {
     override suspend fun evaluate(extractedMusic: Channel<Extracted>): MutableLibrary {
         val builder = MusicGraph.builder()
+        val pinned = mutableListOf<PreSong>()
         for (extracted in extractedMusic) {
             when (extracted) {
-                is RawSong -> builder.add(tagInterpreter.interpret(extracted))
+                is RawSong -> {
+                    val preSong: PreSong = tagInterpreter.interpret(extracted)
+                    if (preSong.pinnedUid == null) builder.add(preSong) else pinned.add(preSong)
+                }
                 is RawPlaylist -> builder.add(playlistInterpreter.interpret(extracted.file))
                 is NotAudio -> {}
                 is InvalidSong -> {}
             }
+        }
+        // Last, coz another file whose tags really make that uid gets to have it
+        for (preSong in pinned) {
+            val uid: Music.UID = preSong.pinnedUid ?: continue
+            builder.add(if (builder.has(uid)) preSong else preSong.copy(v363Uid = uid))
         }
         val graph = builder.build()
 

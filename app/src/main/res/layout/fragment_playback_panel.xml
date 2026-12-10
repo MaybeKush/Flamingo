@@ -288,7 +288,7 @@
         <org.oxycblt.auxio.playback.ui.StyledSeekBar
             android:id="@+id/playback_seek_bar"
             android:layout_width="0dp"
-            android:layout_height="110.5dp"
+            android:layout_height="170dp"
             android:clipChildren="false"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"

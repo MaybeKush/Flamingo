@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.oxycblt.musikr.Song
+import org.oxycblt.musikr.fs.Path
 import org.oxycblt.musikr.fs.Volume
 
 /** Latest stats for code that can't be injected, like sort modes. */
@@ -36,14 +37,16 @@ object SortStats {
     @Volatile var snapshot: Map<String, SongStats> = emptyMap()
 }
 
-fun Song.statsKey(): String {
+fun Song.statsKey(): String = path.statsKey()
+
+fun Path.statsKey(): String {
     val volumeKey =
-        when (val volume = path.volume) {
+        when (val volume = this.volume) {
             is Volume.Internal -> "primary"
             is Volume.External -> volume.id ?: "external"
             is Volume.ThirdParty -> volume.uri.toString()
         }
-    return "$volumeKey/${path.components.unixString}"
+    return "$volumeKey/${components.unixString}"
 }
 
 interface StatsRepository {

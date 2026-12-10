@@ -19,15 +19,21 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.content.Context
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,6 +45,7 @@ import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
+import timber.log.Timber as L
 
 /**
  * Keeps several queues around. The active one is the live player state, the rest are stored as song
@@ -63,6 +70,9 @@ constructor(
         val mapping: List<Int>,
         val index: Int,
         val song: String,
+        // Queue positions added by hand
+        val added: Set<Int> = setOf(),
+        val stopMarker: Int = -1,
     )
 
     private data class Slot(
@@ -76,24 +86,34 @@ constructor(
     private var __activeId = -1L
     private var __nextId = 1L
     private val __scope = CoroutineScope(Dispatchers.IO)
-    private val __file: File = File(context.filesDir, "queues.json")
+    private val __file = AtomicFile(File(context.filesDir, "queues.json"))
+    private val __writing = Mutex()
+    @Volatile private var __latest = ""
+    private var __loading: Deferred<Triple<List<Slot>, Long, Long>?>? = null
 
     private val _infos = MutableStateFlow(listOf<Info>())
     val infos: StateFlow<List<Info>> = _infos
 
     fun attach() {
         playbackManager.beforePlay = ::onBeforePlay
+        val loading = __scope.async { read() }
+        __loading = loading
         __scope.launch {
-            val loaded = read() ?: return@launch
-            withContext(Dispatchers.Main) {
-                // Anything created while loading wins
-                if (__slots.isNotEmpty()) return@withContext
-                __slots = loaded.first
-                __activeId = loaded.second
-                __nextId = loaded.third
-                publish()
-            }
+            loading.await()
+            withContext(Dispatchers.Main) { takeLoaded() }
         }
+    }
+
+    // Has to be in before anything gets changed, or the saved queues are written over
+    private fun takeLoaded() {
+        val loading = __loading ?: return
+        __loading = null
+        val loaded = runBlocking { loading.await() } ?: return
+        __activeId = loaded.second
+        // Only the active one can do without its songs, the player has them
+        __slots = loaded.first.filter { it.stored != null || it.id == __activeId }
+        __nextId = loaded.third
+        publish()
     }
 
     // Playback restored from saved state has no slot yet
@@ -121,6 +141,7 @@ constructor(
 
     // First queue ever seen (restored from last session), give it a slot before replacing it
     private fun ensureActive() {
+        takeLoaded()
         if (slot(__activeId) != null || playbackManager.currentSong == null) return
         val parent: MusicParent? = playbackManager.parent
         val id: Long = __nextId++
@@ -140,9 +161,13 @@ constructor(
         publish()
     }
 
-    // Makes a queue out of the songs without touching what's playing
-    fun addNewQueue(songs: List<org.oxycblt.musikr.Song>, name: String) {
-        if (songs.isEmpty()) return
+    /**
+     * Makes a queue out of the songs without touching what's playing.
+     *
+     * @return The names of the old queues that had to go to make room.
+     */
+    fun addNewQueue(songs: List<org.oxycblt.musikr.Song>, name: String): List<String> {
+        if (songs.isEmpty()) return listOf()
         ensureActive()
         val id: Long = __nextId++
         val stored =
@@ -156,8 +181,9 @@ constructor(
                 songs.first().uid.toString(),
             )
         __slots = __slots + Slot(id, name, null, stored)
-        trim()
+        val dropped: List<String> = trim()
         publish()
+        return dropped
     }
 
     fun addToQueueSlot(id: Long, songs: List<org.oxycblt.musikr.Song>) {
@@ -208,7 +234,12 @@ constructor(
     private fun slot(id: Long): Slot? = __slots.firstOrNull { it.id == id }
 
     private fun stashActive() {
-        val saved = playbackManager.toSavedState() ?: return
+        val saved = playbackManager.toSavedState()
+        if (saved == null) {
+            // Nothing playing and nothing kept from before, it could never be opened again
+            __slots = __slots.filter { it.id != __activeId || it.stored != null }
+            return
+        }
         val stored =
             Stored(
                 saved.positionMs,
@@ -218,15 +249,21 @@ constructor(
                 saved.shuffledMapping,
                 saved.index,
                 saved.songUid.toString(),
+                saved.added.indices.filterTo(mutableSetOf()) { saved.added[it] },
+                saved.stopMarker,
             )
         __slots = __slots.map { if (it.id == __activeId) it.copy(stored = stored) else it }
     }
 
-    private fun trim() {
+    private fun trim(): List<String> {
+        val dropped = mutableListOf<String>()
         while (__slots.size > MAX_QUEUES) {
-            val oldest: Slot = __slots.first { it.id != __activeId }
+            // Ids count up, the list itself can be in any order
+            val oldest: Slot = __slots.filter { it.id != __activeId }.minBy { it.id }
             __slots = __slots.filter { it.id != oldest.id }
+            dropped.add(oldest.name)
         }
+        return dropped
     }
 
     private fun nameFor(parent: MusicParent?): String =
@@ -234,8 +271,25 @@ constructor(
 
     private fun publish() {
         _infos.value = __slots.map { Info(it.id, it.name, it.id == __activeId) }
-        val json: String = write()
-        __scope.launch { runCatching { __file.writeText(json) } }
+        __latest = write()
+        __scope.launch { __writing.withLock { save(__latest) } }
+    }
+
+    private fun save(json: String) {
+        val stream =
+            try {
+                __file.startWrite()
+            } catch (e: Exception) {
+                L.e("Couldn't save queues: $e")
+                return
+            }
+        try {
+            stream.write(json.toByteArray())
+            __file.finishWrite(stream)
+        } catch (e: Exception) {
+            L.e("Couldn't save queues: $e")
+            __file.failWrite(stream)
+        }
     }
 
     private fun toSaved(
@@ -254,6 +308,8 @@ constructor(
             shuffledMapping = stored.mapping,
             index = stored.index,
             songUid = requireNotNull(Music.UID.fromString(stored.song)),
+            added = List(stored.heap.size) { it in stored.added },
+            stopMarker = stored.stopMarker,
         )
 
     private fun write(): String {
@@ -271,7 +327,9 @@ constructor(
                         .put("heap", JSONArray(it.heap))
                         .put("map", JSONArray(it.mapping))
                         .put("index", it.index)
-                        .put("song", it.song),
+                        .put("song", it.song)
+                        .put("added", JSONArray(it.added))
+                        .put("stop", it.stopMarker),
                 )
             }
             slots.put(obj)
@@ -284,9 +342,8 @@ constructor(
     }
 
     private fun read(): Triple<List<Slot>, Long, Long>? {
-        if (!__file.exists()) return null
         return try {
-            val root = JSONObject(__file.readText())
+            val root = JSONObject(__file.readFully().decodeToString())
             val slots = mutableListOf<Slot>()
             val array = root.getJSONArray("slots")
             for (i in 0 until array.length()) {
@@ -295,6 +352,7 @@ constructor(
                     obj.optJSONObject("state")?.let {
                         val heap = it.getJSONArray("heap")
                         val map = it.getJSONArray("map")
+                        val added = it.optJSONArray("added") ?: JSONArray()
                         Stored(
                             it.getLong("pos"),
                             it.getInt("repeat"),
@@ -303,6 +361,8 @@ constructor(
                             List(map.length()) { n -> map.getInt(n) },
                             it.getInt("index"),
                             it.getString("song"),
+                            List(added.length()) { n -> added.getInt(n) }.toSet(),
+                            it.optInt("stop", -1),
                         )
                     }
                 slots.add(

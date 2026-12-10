@@ -22,6 +22,7 @@ import org.oxycblt.musikr.cache.MutableCache
 import org.oxycblt.musikr.covers.Cover
 import org.oxycblt.musikr.covers.MutableCovers
 import org.oxycblt.musikr.fs.FS
+import org.oxycblt.musikr.fs.Path
 import org.oxycblt.musikr.playlist.db.StoredPlaylists
 import org.oxycblt.musikr.tag.interpret.Naming
 import org.oxycblt.musikr.tag.interpret.Separators
@@ -57,4 +58,7 @@ data class Interpretation(
 
     /** What separators delimit multi-value audio tags. */
     val separators: Separators,
+
+    /** The uid a file should keep no matter what its tags say, null to make one from them. */
+    val pinnedUid: (Path) -> Music.UID? = { null },
 )

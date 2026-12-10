@@ -235,6 +235,15 @@ constructor(
         playWithImpl(song, with, ShuffleMode.IMPLICIT)
     }
 
+    /** Play a song and everything else in the list it was tapped in, in the order shown. */
+    fun playFromList(song: Song, songs: List<Song>) {
+        L.d("Playing $song from a list of ${songs.size}")
+        playImpl(
+            commandFactory.songFromList(song, songs, ShuffleMode.IMPLICIT)
+                ?: commandFactory.songFromAll(song, ShuffleMode.IMPLICIT),
+        )
+    }
+
     fun playExplicit(song: Song, with: PlaySong) {
         playWithImpl(song, with, ShuffleMode.OFF)
     }

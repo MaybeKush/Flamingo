@@ -38,7 +38,7 @@ import org.oxycblt.musikr.Music
  */
 @Database(
     entities = [PlaybackState::class, QueueHeapItem::class, QueueShuffledMappingItem::class],
-    version = 38,
+    version = 39,
     exportSchema = false,
 )
 @TypeConverters(Music.UID.TypeConverters::class)
@@ -64,6 +64,14 @@ abstract class PersistenceDatabase : RoomDatabase() {
                 it.execSQL("ALTER TABLE playback_state RENAME TO PlaybackState")
                 it.execSQL("ALTER TABLE queue_heap RENAME TO QueueHeapItem")
                 it.execSQL("ALTER TABLE queue_mapping RENAME TO QueueMappingItem")
+            }
+
+        val MIGRATION_38_39 =
+            Migration(38, 39) {
+                it.execSQL("ALTER TABLE PlaybackState ADD COLUMN added TEXT NOT NULL DEFAULT ''")
+                it.execSQL(
+                    "ALTER TABLE PlaybackState ADD COLUMN stopMarker INTEGER NOT NULL DEFAULT -1",
+                )
             }
     }
 }
@@ -146,6 +154,9 @@ data class PlaybackState(
     val repeatMode: RepeatMode,
     val songUid: Music.UID,
     val parentUid: Music.UID?,
+    // Queue positions added by hand, comma separated
+    val added: String,
+    val stopMarker: Int,
 )
 
 @Entity data class QueueHeapItem(@PrimaryKey val id: Int, val uid: Music.UID)

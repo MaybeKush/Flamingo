@@ -39,7 +39,9 @@ abstract class SelectionIndicatorAdapter<T, VH : RecyclerView.ViewHolder>(
     override fun onBindViewHolder(holder: VH, position: Int, payloads: List<Any>) {
         super.onBindViewHolder(holder, position, payloads)
         if (holder is ViewHolder) {
-            holder.updateSelectionIndicator(selectedItems.contains(currentList[position]))
+            val item: T = currentList[position]
+            holder.updateSelectionIndicator(selectedItems.contains(item))
+            holder.updateSecondaryIndicator(isSecondary(item))
         }
     }
 
@@ -82,6 +84,12 @@ abstract class SelectionIndicatorAdapter<T, VH : RecyclerView.ViewHolder>(
          * @param isSelected Whether this [PlayingIndicatorAdapter.ViewHolder] is selected.
          */
         abstract fun updateSelectionIndicator(isSelected: Boolean)
+
+        /**
+         * Update the faded highlight of an item that plays from another list. Always called after
+         * [updateSelectionIndicator].
+         */
+        open fun updateSecondaryIndicator(isSecondary: Boolean) {}
     }
 
     private companion object {

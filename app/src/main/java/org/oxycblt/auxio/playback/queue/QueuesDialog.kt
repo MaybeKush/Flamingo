@@ -59,6 +59,8 @@ class QueuesDialog : DialogFragment() {
     private var __editing = NOT_EDITING
     private var __draft = ""
     private var __selectDraft = false
+    // The queue being dragged, the list is left alone until it's dropped
+    private var __dragging = NOT_EDITING
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         slots.refresh()
@@ -77,8 +79,31 @@ class QueuesDialog : DialogFragment() {
                         viewHolder: RecyclerView.ViewHolder,
                         target: RecyclerView.ViewHolder,
                     ): Boolean {
-                        slots.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                        val from: Int = viewHolder.bindingAdapterPosition
+                        val to: Int = target.bindingAdapterPosition
+                        if (from !in __items.indices || to !in __items.indices) return false
+                        __dragging = __items[from].id
+                        __items = __items.toMutableList().apply { add(to, removeAt(from)) }
+                        adapter.notifyItemMoved(from, to)
                         return true
+                    }
+
+                    override fun clearView(
+                        recyclerView: RecyclerView,
+                        viewHolder: RecyclerView.ViewHolder,
+                    ) {
+                        super.clearView(recyclerView, viewHolder)
+                        val id: Long = __dragging
+                        if (id == NOT_EDITING) return
+                        __dragging = NOT_EDITING
+                        val to: Int = __items.indexOfFirst { it.id == id }
+                        val from: Int = slots.infos.value.indexOfFirst { it.id == id }
+                        // Can't change the list while it's still laying out
+                        recyclerView.post {
+                            slots.move(from, to)
+                            __items = slots.infos.value
+                            adapter.notifyDataSetChanged()
+                        }
                     }
 
                     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
@@ -91,6 +116,7 @@ class QueuesDialog : DialogFragment() {
 
         lifecycleScope.launch {
             slots.infos.collect {
+                if (__dragging != NOT_EDITING) return@collect
                 __items = it
                 adapter.notifyDataSetChanged()
             }

@@ -130,6 +130,7 @@ private class TagInterpreterImpl(private val interpretation: Interpretation) : T
             v363Uid = v363uid,
             v400Uid = v400uid,
             v401Uid = v401uid,
+            pinnedUid = interpretation.pinnedUid(song.file.path),
             uri = uri,
             path = song.file.path,
             size = song.file.size,

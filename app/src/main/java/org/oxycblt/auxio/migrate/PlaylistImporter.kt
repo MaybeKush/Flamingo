@@ -18,7 +18,13 @@
  
 package org.oxycblt.auxio.migrate
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
+import org.oxycblt.auxio.image.CoverOverrides
+import org.oxycblt.auxio.image.covers.playlistCoverFile
+import org.oxycblt.auxio.image.covers.playlistCoversDir
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.stats.StatsRepository
 import org.oxycblt.auxio.stats.statsKey
@@ -35,7 +41,11 @@ data class PlaylistImportResult(
 /** Turns m3u text into real playlists (and ratings), matching entries to songs by path. */
 class PlaylistImporter
 @Inject
-constructor(private val musicRepository: MusicRepository, private val stats: StatsRepository) {
+constructor(
+    @ApplicationContext private val context: Context,
+    private val musicRepository: MusicRepository,
+    private val stats: StatsRepository,
+) {
     /** [playlists] is a list of (playlist name, m3u text). */
     suspend fun import(playlists: List<Pair<String, String>>): PlaylistImportResult {
         val library =
@@ -74,6 +84,26 @@ constructor(private val musicRepository: MusicRepository, private val stats: Sta
             created++
         }
         stats.setRatings(ratings)
+        claimCovers()
         return PlaylistImportResult(created, skipped, matchedSongs, missingSongs, ratings.size)
+    }
+
+    /**
+     * Imported covers are saved under the playlist's name, this hands them to the playlists that
+     * exist by now. The rest wait for theirs to be imported.
+     */
+    fun claimCovers() {
+        val library = musicRepository.library ?: return
+        val files: Array<File> = context.playlistCoversDir().listFiles() ?: return
+        for (playlist in library.playlists) {
+            val named: File =
+                files.find { it.nameWithoutExtension.equals(playlist.name.raw, true) } ?: continue
+            val own: File = context.playlistCoverFile(playlist.uid.toString())
+            // Never over one that was picked after the import
+            if (own.exists() && own.lastModified() > named.lastModified()) continue
+            named.copyTo(own, overwrite = true)
+            named.delete()
+        }
+        CoverOverrides.changed()
     }
 }

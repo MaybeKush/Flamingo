@@ -97,6 +97,11 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
         binding.songCoverRating.alpha = if (isSelected) 0f else 1f
     }
 
+    override fun updateSecondaryIndicator(isSecondary: Boolean) {
+        // Only the title, the whole row activated means selected
+        binding.songName.isActivated = isSecondary || binding.root.isActivated
+    }
+
     companion object {
         /** Unique ID for this ViewHolder type. */
         const val VIEW_TYPE = IntegerTable.VIEW_TYPE_SONG

@@ -94,6 +94,7 @@ constructor(
                     entry = zip.nextEntry
                 }
             }
+            playlistImporter.claimCovers()
             musicRepository.requestIndex(false)
             "Imported $count covers. Rescanning your library so they show up."
         }

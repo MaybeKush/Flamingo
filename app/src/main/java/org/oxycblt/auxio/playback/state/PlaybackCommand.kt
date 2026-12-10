@@ -56,6 +56,8 @@ interface PlaybackCommand {
 
         fun songFromFolder(song: Song, shuffle: ShuffleMode): PlaybackCommand?
 
+        fun songFromList(song: Song, songs: List<Song>, shuffle: ShuffleMode): PlaybackCommand?
+
         fun songFromAlbum(song: Song, shuffle: ShuffleMode): PlaybackCommand?
 
         fun songFromArtist(song: Song, artist: Artist?, shuffle: ShuffleMode): PlaybackCommand?
@@ -123,6 +125,15 @@ constructor(
         val folder: String = song.folderKey()
         val songs: List<Song> = library.songs.filter { it.folderKey() == folder }
         return newCommand(song, null, songs, listSettings.songSort, shuffle)
+    }
+
+    override fun songFromList(
+        song: Song,
+        songs: List<Song>,
+        shuffle: ShuffleMode,
+    ): PlaybackCommand? {
+        if (song !in songs) return null
+        return newCommand(song, null, songs, shuffle)
     }
 
     override fun songFromAlbum(song: Song, shuffle: ShuffleMode) =

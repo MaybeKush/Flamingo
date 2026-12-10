@@ -294,6 +294,11 @@ private constructor(private val binding: ItemEditableSongBinding) :
         binding.interactBody.songAlbumCover.isActivated = isSelected
     }
 
+    override fun updateSecondaryIndicator(isSecondary: Boolean) {
+        val body = binding.interactBody
+        body.songName.isActivated = isSecondary || body.root.isActivated
+    }
+
     override fun updatePlayingIndicator(isActive: Boolean, isPlaying: Boolean) {
         binding.interactBody.root.isSelected = isActive
         binding.interactBody.songAlbumCover.setPlaying(isPlaying)
