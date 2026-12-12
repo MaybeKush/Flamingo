@@ -26,6 +26,7 @@ import android.view.View
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.playback.ui.ScrubMarker
 
 /**
  * The mini player's progress line. Looks like the stock one everywhere but Retro, where it becomes
@@ -48,6 +49,16 @@ constructor(
     private val __shinePaint = Paint().apply { color = 0x59FFFFFF }
     private val __shadePaint = Paint().apply { color = 0x4D000000 }
 
+    private val __marker = ScrubMarker(context)
+
+    /** Where the song really is while a finger drags the bar elsewhere, same unit as [max]. */
+    var marker: Int = -1
+        set(value) {
+            if (value == field) return
+            field = value
+            invalidate()
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (!__retro) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(
@@ -57,7 +68,28 @@ constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (!__retro) return super.onDraw(canvas)
+        if (__retro) drawBlocks(canvas) else super.onDraw(canvas)
+        drawMarker(canvas)
+    }
+
+    private fun drawMarker(canvas: Canvas) {
+        if (marker < 0) return
+        val fraction: Float = (marker.toFloat() / max.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val color: Int = indicatorColor.firstOrNull() ?: return
+        if (!__retro) {
+            val barTop: Float = (height - trackThickness) / 2f
+            __marker.draw(canvas, fraction * width, barTop - __unit, color)
+            return
+        }
+        val pitch: Float = __blockWidth + __wall
+        val count: Int = ((width - __wall) / pitch).toInt()
+        if (count < 1) return
+        val startX: Float = (width - (count * pitch + __wall)) / 2f
+        val top: Float = (height - (__blockHeight + __wall * 2f)) / 2f
+        __marker.draw(canvas, startX + fraction * (count * pitch + __wall), top, color)
+    }
+
+    private fun drawBlocks(canvas: Canvas) {
         val pitch: Float = __blockWidth + __wall
         val count: Int = ((width - __wall) / pitch).toInt()
         if (count < 1) return

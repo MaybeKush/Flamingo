@@ -357,6 +357,8 @@ object RetroSfx {
     private fun soundOf(view: View): Sfx {
         if (view is NavigationBarItemView) return Sfx.TOGGLE
         if (view.id == R.id.playback_repeat || view.id == R.id.playback_shuffle) return Sfx.TOGGLE
+        // Cycles through its modes like repeat
+        if (view.id == R.id.queue_end_button) return Sfx.TOGGLE
         if (view is Chip && !view.isCheckable) return Sfx.SMALL_BUTTON
         // The second one is for settings rows with a switch in them
         if (view is CompoundButton || view.holdsSwitch()) return Sfx.TOGGLE

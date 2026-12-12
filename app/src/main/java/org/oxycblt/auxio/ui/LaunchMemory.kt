@@ -37,6 +37,15 @@ class LaunchMemory @Inject constructor(@ApplicationContext context: Context) {
             if (value != hadSong) prefs.edit { putBoolean(KEY_HAD_SONG, value) }
         }
 
+    private var __opened = false
+
+    /** True once per process, so a restore after the process died counts as a fresh open too. */
+    fun takeFirstOpen(): Boolean {
+        if (__opened) return false
+        __opened = true
+        return true
+    }
+
     val lastTitle: String?
         get() = prefs.getString(KEY_TITLE, null)
 

@@ -54,13 +54,19 @@
                 app:icon="@drawable/ic_queue_add_24" />
         </LinearLayout>
 
-        <org.oxycblt.auxio.list.recycler.AuxioRecyclerView
-            android:id="@+id/queue_recycler"
-            style="@style/Widget.Auxio.RecyclerView.Linear"
+        <!-- Coz the parent doesn't clip, songs would scroll over the buttons without this -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            tools:listitem="@layout/item_editable_song" />
+            android:layout_weight="1">
+
+            <org.oxycblt.auxio.list.recycler.AuxioRecyclerView
+                android:id="@+id/queue_recycler"
+                style="@style/Widget.Auxio.RecyclerView.Linear"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                tools:listitem="@layout/item_editable_song" />
+        </FrameLayout>
         <!-- Its own short set, not the list selection panel -->
         <LinearLayout
             android:id="@+id/queue_selection_bar"

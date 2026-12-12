@@ -18,16 +18,18 @@
  
 package org.oxycblt.auxio.playback.service
 
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.support.v4.media.session.MediaSessionCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.oxycblt.auxio.AuxioService.Companion.INTENT_KEY_START_ID
 import org.oxycblt.auxio.ForegroundListener
 import org.oxycblt.auxio.ForegroundServiceNotification
@@ -36,6 +38,7 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
+import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.widgets.WidgetComponent
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
@@ -75,9 +78,21 @@ private constructor(
             )
     }
 
-    private val waitJob = Job()
-    private val scope = CoroutineScope(Dispatchers.Main + waitJob)
-    private var autoStopJob: Job? = null
+    private val alarmManager = context.getSystemServiceCompat(AlarmManager::class)
+    private val __handler = Handler(Looper.getMainLooper())
+    private var __stopArmed = false
+    private val __autoStop = AlarmManager.OnAlarmListener { autoStop() }
+    private val __updateAutoStop = Runnable { updateAutoStop() }
+    private val appWatcher =
+        object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = updateAutoStop()
+
+            override fun onStop(owner: LifecycleOwner) = updateAutoStop()
+        }
+    private val appVisible: Boolean
+        get() =
+            ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
     private val exoHolder = exoHolderFactory.create()
     private val sessionHolder = sessionHolderFactory.create(context, foregroundListener)
     private val widgetComponent = widgetComponentFactory.create(context)
@@ -88,26 +103,45 @@ private constructor(
             onExitRequested = { playbackManager.endSession() },
         )
 
-    private fun scheduleAutoStop() {
-        autoStopJob?.cancel()
-        autoStopJob = scope.launch {
-            delay(AUTO_STOP_DELAY_MS.milliseconds)
-            L.d("Auto-stop timer expired after ${AUTO_STOP_DELAY_MS / 60000} minutes of inactivity")
-            playbackManager.endSession()
-        }
+    // Only runs while nothing plays and the app isn't on screen
+    private fun updateAutoStop() {
+        cancelAutoStop()
+        if (playbackManager.progression.isPlaying || appVisible) return
+        val waitMs: Long =
+            when {
+                !exoHolder.sessionOngoing -> IDLE_STOP_MS
+                exoHolder.resumesOnItsOwn -> INTERRUPTED_STOP_MS
+                else -> PAUSED_STOP_MS
+            }
+        __stopArmed = true
+        // An alarm coz a normal delay stands still while the phone sleeps
+        alarmManager.set(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + waitMs,
+            AUTO_STOP_TAG,
+            __autoStop,
+            __handler,
+        )
     }
 
     private fun cancelAutoStop() {
-        autoStopJob?.cancel()
-        autoStopJob = null
+        if (!__stopArmed) return
+        __stopArmed = false
+        alarmManager.cancel(__autoStop)
     }
 
-    private fun updateAutoStopTimer(isPlaying: Boolean) {
-        if (isPlaying) {
-            cancelAutoStop()
-        } else if (exoHolder.sessionOngoing) {
-            scheduleAutoStop()
-        }
+    private fun autoStop() {
+        __stopArmed = false
+        if (playbackManager.progression.isPlaying || appVisible) return
+        L.d("Nothing played for a while, stopping")
+        if (exoHolder.sessionOngoing) playbackManager.endSession()
+        else foregroundListener.stopIfIdle()
+    }
+
+    // Can come from the music loader's thread
+    fun handleForegroundLeft() {
+        __handler.removeCallbacks(__updateAutoStop)
+        __handler.post(__updateAutoStop)
     }
 
     // --- MEDIASESSION CALLBACKS ---
@@ -118,7 +152,8 @@ private constructor(
         widgetComponent.attach()
         systemReceiver.attach()
         playbackManager.addListener(this)
-        updateAutoStopTimer(playbackManager.progression.isPlaying)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appWatcher)
+        updateAutoStop()
         return sessionHolder.token
     }
 
@@ -171,8 +206,9 @@ private constructor(
         get() = if (exoHolder.sessionOngoing) sessionHolder.notification else null
 
     fun release() {
-        autoStopJob?.cancel()
-        waitJob.cancel()
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(appWatcher)
+        cancelAutoStop()
+        __handler.removeCallbacksAndMessages(null)
         playbackManager.removeListener(this)
         systemReceiver.release()
         widgetComponent.release()
@@ -191,14 +227,19 @@ private constructor(
 
     override fun onProgressionChanged(progression: Progression) {
         // Update timer whenever play/pause state changes
-        updateAutoStopTimer(progression.isPlaying)
+        updateAutoStop()
     }
 
     override fun onSessionEnded() {
         foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
+        if (!appVisible) foregroundListener.stopIfIdle()
     }
 
     private companion object {
-        private const val AUTO_STOP_DELAY_MS = 30L * 60L * 1000L
+        const val AUTO_STOP_TAG = "flamingo:auto_stop"
+        const val PAUSED_STOP_MS = 5L * 60L * 1000L
+        // Calls can take long, and the song has to come back after them
+        const val INTERRUPTED_STOP_MS = 30L * 60L * 1000L
+        const val IDLE_STOP_MS = 30L * 1000L
     }
 }

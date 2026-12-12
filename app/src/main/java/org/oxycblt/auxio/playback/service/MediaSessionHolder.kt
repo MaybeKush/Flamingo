@@ -35,6 +35,13 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.ForegroundListener
 import org.oxycblt.auxio.ForegroundServiceNotification
@@ -99,6 +106,12 @@ private constructor(
     val notification: ForegroundServiceNotification
         field = PlaybackNotification(context, mediaSession.sessionToken)
 
+    // One at a time, so an older queue can't land after a newer one
+    private val __queueScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+    private var __queueJob: Job? = null
+    private var __shownPlaying: Boolean? = null
+
     fun attach() {
         playbackManager.addListener(this)
         imageSettings.registerListener(this)
@@ -117,6 +130,7 @@ private constructor(
      * the [PlaybackNotification].
      */
     fun release() {
+        __queueScope.cancel()
         bitmapProvider.release()
         playbackManager.removeListener(this)
         imageSettings.unregisterListener(this)
@@ -172,10 +186,12 @@ private constructor(
 
     override fun onProgressionChanged(progression: Progression) {
         invalidateSessionState()
-        notification.updatePlaying(playbackManager.progression.isPlaying)
-        if (!bitmapProvider.isBusy) {
-            foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
-        }
+        val playing: Boolean = playbackManager.progression.isPlaying
+        // Android drops notification updates that come too fast, so only post real changes
+        if (playing == __shownPlaying) return
+        __shownPlaying = playing
+        notification.updatePlaying(playing)
+        foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
     }
 
     override fun onRepeatModeChanged(repeatMode: RepeatMode) {
@@ -278,7 +294,11 @@ private constructor(
         // Publish the text right away. The cover loads async and can take a while, and until then
         // the new song's play state would sit next to the previous song's metadata, which is what
         // scrobblers like Pano read.
-        mediaSession.setMetadata(builder.build())
+        val textOnly = builder.build()
+        mediaSession.setMetadata(textOnly)
+        // Keeps the old cover up until the new one is in
+        notification.updateText(textOnly)
+        foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
 
         // We are normally supposed to use URIs for album art, but that removes some of the
         // nice things we can do like square cropping (we crop at runtime since it lets us avoid
@@ -320,18 +340,23 @@ private constructor(
      * @param queue The current queue to upload.
      */
     private fun updateQueue(queue: List<Song>) {
-        val queueItems = queue.mapIndexed { i, song ->
-            val description =
-                song.toMediaDescription(
-                    context,
-                    { putInt(MediaSessionInterface.KEY_QUEUE_POS, i) },
-                )
-            // Store the item index so we can then use the analogous index in the
-            // playback state.
-            MediaSessionCompat.QueueItem(description, i.toLong())
+        __queueJob?.cancel()
+        // Slow for big queues, would hold up the button presses
+        __queueJob = __queueScope.launch {
+            val queueItems = queue.mapIndexed { i, song ->
+                ensureActive()
+                val description =
+                    song.toMediaDescription(
+                        context,
+                        { putInt(MediaSessionInterface.KEY_QUEUE_POS, i) },
+                    )
+                // Store the item index so we can then use the analogous index in the
+                // playback state.
+                MediaSessionCompat.QueueItem(description, i.toLong())
+            }
+            L.d("Uploading ${queueItems.size} songs to MediaSession queue")
+            mediaSession.setQueue(queueItems)
         }
-        L.d("Uploading ${queueItems.size} songs to MediaSession queue")
-        mediaSession.setQueue(queueItems)
     }
 
     /** Invalidate the current [MediaSessionCompat]'s [PlaybackStateCompat]. */
@@ -448,6 +473,10 @@ private class PlaybackNotification(
             // Use a transparent 1x1 bitmap instead.
             setLargeIcon(EMPTY_BITMAP)
         }
+        updateText(metadata)
+    }
+
+    fun updateText(metadata: MediaMetadataCompat) {
         setContentTitle(metadata.getString(MediaMetadataCompat.METADATA_KEY_TITLE))
         setContentText(metadata.getText(MediaMetadataCompat.METADATA_KEY_ARTIST))
         setSubText(metadata.getText(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION))

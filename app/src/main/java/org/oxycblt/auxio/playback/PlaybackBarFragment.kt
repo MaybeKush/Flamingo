@@ -74,6 +74,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
     }
     private var __scrubbing = false
     private var __scrubDs = 0L
+    private var __playingDs = 0L
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == getString(R.string.set_key_mini_seekbar)) applySeekbarSetting()
     }
@@ -92,10 +93,12 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                 scrub(event)
                 playbackModel.seekTo(__scrubDs)
                 __scrubbing = false
+                binding?.playbackProgressBar?.marker = -1
                 true
             }
             MotionEvent.ACTION_CANCEL -> {
                 __scrubbing = false
+                binding?.playbackProgressBar?.marker = -1
                 true
             }
             else -> false
@@ -394,10 +397,15 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         __scrubbing = true
         __scrubDs = (fraction * bar.max).toLong()
         bar.progress = __scrubDs.toInt()
+        bar.marker = __playingDs.toInt()
     }
 
     private fun updatePosition(positionDs: Long) {
-        if (__scrubbing) return
+        __playingDs = positionDs
+        if (__scrubbing) {
+            requireBinding().playbackProgressBar.marker = positionDs.toInt()
+            return
+        }
         requireBinding().playbackProgressBar.progress = positionDs.toInt()
     }
 

@@ -244,6 +244,8 @@ fun Context.newBroadcastPendingIntent(action: String): PendingIntent =
     PendingIntent.getBroadcast(
         this,
         IntegerTable.REQUEST_CODE,
-        Intent(action).setFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY),
+        // Foreground ones skip the line, Android can hold the others back for a while
+        Intent(action)
+            .setFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY or Intent.FLAG_RECEIVER_FOREGROUND),
         PendingIntent.FLAG_IMMUTABLE,
     )

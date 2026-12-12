@@ -329,13 +329,19 @@ class MainFragment :
         queueSheetBehavior?.uiSettings = uiSettings
 
         // Open straight into the player (before first layout, so no slide), the song restores async
-        if (savedInstanceState == null && launchMemory.hadSong) {
+        val firstOpen: Boolean = launchMemory.takeFirstOpen()
+        if ((savedInstanceState == null || firstOpen) && launchMemory.hadSong) {
             __awaitingRestore = true
             queueSheetBehavior?.isDraggable = true
             playbackSheetBehavior.apply {
                 isDraggable = true
                 state = BackportBottomSheetBehavior.STATE_EXPANDED
             }
+            // Coz the saved sheet state lands after this and puts it back down
+            if (savedInstanceState != null)
+                binding.root.post {
+                    playbackSheetBehavior.state = BackportBottomSheetBehavior.STATE_EXPANDED
+                }
             // Nothing ever restored (cleared data, removed library), give up after a while
             binding.root.postDelayed(::giveUpAwaitingRestore, RESTORE_GIVE_UP_MS)
         }
@@ -700,6 +706,8 @@ class MainFragment :
         }
         binding.selClose.pixelKey()
         binding.homeShuffleFab.pixelFab()
+        // The grey panel already sets the next song apart, no box needed
+        binding.queuePill?.background = null
     }
 
     private fun setupGlass(binding: FragmentMainBinding) {

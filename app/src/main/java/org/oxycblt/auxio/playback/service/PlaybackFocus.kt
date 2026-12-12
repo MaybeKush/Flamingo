@@ -51,6 +51,8 @@ class PlaybackFocus(
             .build()
     // Set when a call or another app paused us for a moment
     private var __resumeOnGain = false
+    val resumesOnGain: Boolean
+        get() = __resumeOnGain
 
     fun attach() {
         player.addListener(this)

@@ -77,6 +77,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             invalidate()
         }
 
+    // Where the song really is while a finger drags the bar elsewhere, 0..1
+    var playing: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            if (__scrubbing) invalidate()
+        }
+
+    private var __scrubbing = false
+    private val __marker = ScrubMarker(context)
+
     fun setColors(played: Int, rest: Int) {
         __playedPaint.color = played
         __restPaint.color = rest
@@ -99,13 +109,21 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         drawBars(canvas, __restPaint)
         // Fill is a clip over the same bars so it grows smoothly instead of bar by bar
         val progressX: Float = progress * width
-        if (progressX <= 0f) return
-        canvas.save()
-        // Only cuts sideways, pixel outlines go a bit past the reach
-        val mid: Float = height * CENTER
-        canvas.clipRect(0f, mid - reach * 2, progressX, mid + reach * 2)
-        drawBars(canvas, __playedPaint)
-        canvas.restore()
+        if (progressX > 0f) {
+            canvas.save()
+            // Only cuts sideways, pixel outlines go a bit past the reach
+            val mid: Float = height * CENTER
+            canvas.clipRect(0f, mid - reach * 2, progressX, mid + reach * 2)
+            drawBars(canvas, __playedPaint)
+            canvas.restore()
+        }
+        if (__scrubbing)
+            __marker.draw(
+                canvas,
+                playing * width,
+                __marker.height + resources.displayMetrics.density * 4f,
+                __playedPaint.color,
+            )
     }
 
     private fun drawBars(canvas: Canvas, paint: Paint) {
@@ -163,6 +181,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent.requestDisallowInterceptTouchEvent(true)
+                __scrubbing = true
                 onScrubStart?.invoke()
                 progress = fraction
                 onScrub?.invoke(fraction)
@@ -172,11 +191,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 onScrub?.invoke(fraction)
             }
             MotionEvent.ACTION_UP -> {
+                __scrubbing = false
                 progress = fraction
                 onScrubEnd?.invoke(fraction)
                 RetroSfx.play(Sfx.CLICK)
             }
-            MotionEvent.ACTION_CANCEL -> onScrubCancel?.invoke()
+            MotionEvent.ACTION_CANCEL -> {
+                __scrubbing = false
+                invalidate()
+                onScrubCancel?.invoke()
+            }
         }
         return true
     }

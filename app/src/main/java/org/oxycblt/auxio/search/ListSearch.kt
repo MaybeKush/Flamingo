@@ -19,11 +19,14 @@
 package org.oxycblt.auxio.search
 
 import android.content.Context
+import android.graphics.drawable.InsetDrawable
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.StringRes
 import androidx.core.widget.doAfterTextChanged
 import org.oxycblt.auxio.databinding.ViewListSearchBinding
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.ui.retro.PixelField
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
@@ -41,6 +44,23 @@ class ListSearch(
         binding.listSearchText.setHint(hintRes)
         binding.listSearchText.doAfterTextChanged { if (__open) onQuery(it?.toString().orEmpty()) }
         binding.root.setNavigationOnClickListener { onQuery(null) }
+        if (binding.root.context.isRetro) pixelateField()
+    }
+
+    // Same box as the library search, the bare text had nothing to show where the bar is
+    private fun pixelateField() {
+        val dp: Float = binding.root.resources.displayMetrics.density
+        binding.listSearchText.apply {
+            background =
+                InsetDrawable(
+                    PixelField(context),
+                    0,
+                    (6 * dp).toInt(),
+                    (8 * dp).toInt(),
+                    (6 * dp).toInt(),
+                )
+            setPaddingRelative((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+        }
     }
 
     fun show(query: String?) {

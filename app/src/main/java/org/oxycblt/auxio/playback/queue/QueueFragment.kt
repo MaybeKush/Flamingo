@@ -51,6 +51,8 @@ import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.orShuffled
+import org.oxycblt.auxio.ui.retro.isRetro
+import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.ui.setShuffleListener
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
@@ -146,6 +148,14 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             )
         }
 
+        if (requireContext().isRetro) {
+            // Before pixelKey, it only adds the pink when on for checkable buttons
+            binding.queueStopToggle.isCheckable = true
+            binding.queueStopToggle.isToggleCheckedStateOnClick = false
+            binding.queueStopToggle.pixelKey()
+            binding.queueEndButton.pixelKey()
+            binding.queueOpenQueues.pixelKey()
+        }
         binding.queueOpenQueues.setOnClickListener {
             QueuesDialog().show(childFragmentManager, "queues")
         }
@@ -399,15 +409,18 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private fun updateStopMarker(gap: Int) {
         val binding = requireBinding()
         val on: Boolean = gap >= 0
-        val color: Int =
-            binding.context
-                .getAttrColorCompat(
-                    if (on) androidx.appcompat.R.attr.colorPrimary
-                    else MR.attr.colorOnSurfaceVariant,
-                )
-                .defaultColor
-        binding.queueStopToggle.setTextColor(color)
-        binding.queueStopToggle.iconTint = ColorStateList.valueOf(color)
+        if (binding.context.isRetro) binding.queueStopToggle.isChecked = on
+        else {
+            val color: Int =
+                binding.context
+                    .getAttrColorCompat(
+                        if (on) androidx.appcompat.R.attr.colorPrimary
+                        else MR.attr.colorOnSurfaceVariant,
+                    )
+                    .defaultColor
+            binding.queueStopToggle.setTextColor(color)
+            binding.queueStopToggle.iconTint = ColorStateList.valueOf(color)
+        }
         overlay?.update(__selected, queueModel.queue.value.size, gap)
     }
 

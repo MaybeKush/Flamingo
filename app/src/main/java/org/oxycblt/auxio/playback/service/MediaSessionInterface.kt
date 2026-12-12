@@ -19,7 +19,6 @@
 package org.oxycblt.auxio.playback.service
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.provider.MediaStore
 import android.support.v4.media.MediaDescriptionCompat
@@ -180,15 +179,18 @@ constructor(
     }
 
     override fun onStop() {
-        // Get the service to shut down with the ACTION_EXIT intent
-        context.sendBroadcast(Intent(PlaybackActions.ACTION_EXIT))
+        playbackManager.endSession()
     }
 
     override fun onCustomAction(action: String, extras: Bundle?) {
         super.onCustomAction(action, extras)
-        // Service already handles intents from the old notification actions, easier to
-        // plug into that system.
-        context.sendBroadcast(Intent(action))
+        // Not through a broadcast, Android can hold those back for a while
+        when (action) {
+            PlaybackActions.ACTION_INC_REPEAT_MODE ->
+                playbackManager.repeatMode(playbackManager.repeatMode.increment())
+            PlaybackActions.ACTION_INVERT_SHUFFLE ->
+                playbackManager.shuffled(!playbackManager.isShuffled)
+        }
     }
 
     private fun expandUidIntoCommand(

@@ -144,9 +144,17 @@ class AuxioService :
                 } else {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     isForeground = false
+                    playbackFragment.handleForegroundLeft()
                 }
             }
         }
+    }
+
+    override fun stopIfIdle() {
+        // Still playing, loading music or watching the music folders
+        if (isForeground) return
+        Timber.d("Nothing to do, stopping")
+        stopSelf()
     }
 
     override fun invalidateMusic(mediaId: String) {
@@ -166,6 +174,8 @@ class AuxioService :
 
 interface ForegroundListener {
     fun updateForeground(change: Change)
+
+    fun stopIfIdle()
 
     enum class Change {
         MEDIA_SESSION,

@@ -106,14 +106,19 @@ class ExoPlaybackStateHolder(
     var sessionOngoing = false
         private set
 
+    /** Paused by a call or another app, and comes back on its own. */
+    val resumesOnItsOwn: Boolean
+        get() = focus.resumesOnGain
+
     fun attach() {
-        playbackManager.registerStateHolder(this)
-        musicRepository.addUpdateListener(this)
         player.addListener(this)
         fader.attach()
         tracker.attach()
         focus.attach()
         replayGainProcessor.attach()
+        // These two can start playing right away, so the player has to be listened to by now
+        playbackManager.registerStateHolder(this)
+        musicRepository.addUpdateListener(this)
         playbackSettings.registerListener(this)
         imageSettings.registerListener(this)
         onSpeedChanged()
@@ -846,6 +851,8 @@ class ExoPlaybackStateHolder(
                         false,
                     )
                     .build()
+            // Has the start of the next song ready, so skipping doesn't wait for the file
+            exoPlayer.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(PRELOAD_US))
 
             return ExoPlaybackStateHolder(
                 context,
@@ -866,5 +873,6 @@ class ExoPlaybackStateHolder(
 
     private companion object {
         const val SAVE_BUFFER = 5000L
+        const val PRELOAD_US = 5_000_000L
     }
 }

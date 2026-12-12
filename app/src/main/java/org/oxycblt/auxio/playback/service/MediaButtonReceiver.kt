@@ -22,7 +22,9 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.AuxioService
@@ -42,6 +44,10 @@ class MediaButtonReceiver : BroadcastReceiver() {
 
     // TODO: Figure this out
     override fun onReceive(context: Context, intent: Intent) {
+        val event: KeyEvent? =
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+        // Crashes if the service starts and nothing plays, so pause and stop can't get through
+        if (event?.action != KeyEvent.ACTION_DOWN || event.keyCode !in STARTING_KEYS) return
         if (playbackManager.currentSong != null) {
             // We have a song, so we can assume that the service will start a foreground state.
             // At least, I hope. Again, *this is why we don't do this*. I cannot describe how
@@ -55,5 +61,16 @@ class MediaButtonReceiver : BroadcastReceiver() {
             intent.putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_MEDIA_BUTTON)
             ContextCompat.startForegroundService(context, intent)
         }
+    }
+
+    private companion object {
+        val STARTING_KEYS: Set<Int> =
+            setOf(
+                KeyEvent.KEYCODE_MEDIA_PLAY,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                KeyEvent.KEYCODE_HEADSETHOOK,
+                KeyEvent.KEYCODE_MEDIA_NEXT,
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            )
     }
 }

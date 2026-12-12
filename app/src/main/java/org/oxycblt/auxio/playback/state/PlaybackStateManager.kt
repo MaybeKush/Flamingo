@@ -514,7 +514,9 @@ class PlaybackStateManagerImpl @Inject constructor(private val playbackSettings:
             // The new one starts with its gate open
             syncStopGate()
         }
-        pendingDeferredPlayback?.let(stateHolder::handleDeferred)
+        // Cleared, or the next service would do it all over again
+        if (pendingDeferredPlayback?.let(stateHolder::handleDeferred) == true)
+            pendingDeferredPlayback = null
     }
 
     @Synchronized

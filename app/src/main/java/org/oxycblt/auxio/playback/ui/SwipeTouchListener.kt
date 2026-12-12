@@ -24,6 +24,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
+import kotlin.math.hypot
 import org.oxycblt.auxio.playback.gesture.SwipeDirection
 
 /**
@@ -65,6 +66,7 @@ class SwipeTouchListener(
     }
 
     private val slop: Int = ViewConfiguration.get(context).scaledTouchSlop
+    private val doubleSlop: Int = ViewConfiguration.get(context).scaledDoubleTapSlop
     private var __downX = 0f
     private var __downY = 0f
     private var __lastX = 0f
@@ -74,6 +76,10 @@ class SwipeTouchListener(
     private var __vy = 0f
     private var __state = State.IDLE
     private var __direction = SwipeDirection.LEFT
+    private var __tapUpTime = 0L
+    private var __tapX = 0f
+    private var __tapY = 0f
+    private var __doubled = false
 
     val isSwiping: Boolean
         get() = __state == State.SWIPING
@@ -91,7 +97,11 @@ class SwipeTouchListener(
                 __lastTime = SystemClock.uptimeMillis()
                 __vx = 0f
                 __vy = 0f
-                __state = State.IDLE
+                // Second tap of a double tap, dragging on it does nothing
+                __doubled =
+                    event.eventTime - __tapUpTime <= ViewConfiguration.getDoubleTapTimeout() &&
+                        hypot(x - __tapX, y - __tapY) <= doubleSlop
+                __state = if (__doubled) State.IGNORED else State.IDLE
                 // Coz the sheet would steal the drag otherwise
                 if (handler.claimsDownDrag) view.parent?.requestDisallowInterceptTouchEvent(true)
                 return consumeDown
@@ -124,6 +134,12 @@ class SwipeTouchListener(
             MotionEvent.ACTION_UP -> {
                 if (__state != State.SWIPING) {
                     __state = State.IDLE
+                    val still: Boolean = abs(x - __downX) < slop && abs(y - __downY) < slop
+                    val quick: Boolean =
+                        event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+                    __tapUpTime = if (still && quick && !__doubled) event.eventTime else 0L
+                    __tapX = __downX
+                    __tapY = __downY
                     return false
                 }
                 trackVelocity(x, y)

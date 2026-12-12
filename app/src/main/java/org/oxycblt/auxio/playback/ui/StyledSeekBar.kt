@@ -108,6 +108,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // Sanity check 2: Ensure that this value is within the duration and will not crash
             // the app, and that the user is not currently seeking (which would cause the SeekBar
             // to jump around).
+            if (from <= durationDs) binding.seekBarWaveform.playing = from.toFloat() / durationDs
             if (from <= durationDs && !isActivated) {
                 binding.seekBarSlider.value = from.toFloat()
                 binding.seekBarWaveform.progress = from.toFloat() / durationDs.coerceAtLeast(1)
