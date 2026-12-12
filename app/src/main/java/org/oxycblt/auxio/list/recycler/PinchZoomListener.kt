@@ -52,6 +52,11 @@ class PinchZoomListener(context: Context, private val onStep: (Int) -> Unit) :
             },
         )
 
+    init {
+        // Android also zooms on double tap, hold and drag with one finger
+        detector.isQuickScaleEnabled = false
+    }
+
     private fun step(delta: Int) {
         val rv: RecyclerView = __recycler ?: return
         rv.morph { onStep(delta) }

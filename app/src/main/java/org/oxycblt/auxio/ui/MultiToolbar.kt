@@ -26,6 +26,7 @@ import androidx.annotation.IdRes
 import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.dynamicanimation.animation.SpringAnimation
+import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.util.scale
 import timber.log.Timber as L
 
@@ -75,18 +76,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // since we will lose track of the going-out view if we suddenly cancel it's probably better
         // to just jump to the end rather than have overlapping views or a stuck toolbar
         val outScaleAnimation = outScaleSpring.scale(from, 0.9f, jumpOnCancellation = true)
-        val outAlphaAnimation =
-            outAlphaSpring.alpha(from, 0.0f, jumpOnCancellation = true).addEndListener {
-                _,
-                cancelled,
-                _,
-                _ ->
-                if (!cancelled) {
-                    val inScaleAnimation = inScaleSpring.scale(to, 1.0f)
-                    val inAlphaAnimation = inAlphaSpring.alpha(to, 1.0f)
-                    inAnimators = listOf(inScaleAnimation, inAlphaAnimation)
-                }
-            }
+        val outAlphaAnimation = outAlphaSpring.alpha(from, 0.0f, jumpOnCancellation = true)
+        fun bringIn() {
+            val inScaleAnimation = inScaleSpring.scale(to, 1.0f)
+            val inAlphaAnimation = inAlphaSpring.alpha(to, 1.0f)
+            inAnimators = listOf(inScaleAnimation, inAlphaAnimation)
+        }
+        // Retro alpha just snaps and never runs, so it'd never call back
+        if (context.isRetro) bringIn()
+        else outAlphaAnimation.addEndListener { _, cancelled, _, _ -> if (!cancelled) bringIn() }
         outAnimators = listOf(outScaleAnimation, outAlphaAnimation)
     }
 }

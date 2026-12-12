@@ -22,6 +22,7 @@ import android.content.Context
 import android.graphics.drawable.InsetDrawable
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.StringRes
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import org.oxycblt.auxio.databinding.ViewListSearchBinding
 import org.oxycblt.auxio.music.resolve
@@ -51,14 +52,9 @@ class ListSearch(
     private fun pixelateField() {
         val dp: Float = binding.root.resources.displayMetrics.density
         binding.listSearchText.apply {
-            background =
-                InsetDrawable(
-                    PixelField(context),
-                    0,
-                    (6 * dp).toInt(),
-                    (8 * dp).toInt(),
-                    (6 * dp).toInt(),
-                )
+            // Match parent only wraps the text line here, the box needs its own height
+            updateLayoutParams { height = (44 * dp).toInt() }
+            background = InsetDrawable(PixelField(context), 0, 0, (8 * dp).toInt(), 0)
             setPaddingRelative((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
         }
     }

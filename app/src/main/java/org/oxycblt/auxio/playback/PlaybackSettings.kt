@@ -198,7 +198,7 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_seek_buttons), false)
 
     override val seekStepSec: Int
-        get() = sharedPreferences.getInt(getString(R.string.set_key_seek_step), 10)
+        get() = sharedPreferences.getInt(getString(R.string.set_key_seek_step), 5)
 
     override var queuedAction: QueuedAction
         get() =

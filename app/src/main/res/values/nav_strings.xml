@@ -140,7 +140,7 @@
     <string name="set_seek_buttons">Skip buttons</string>
     <string name="set_seek_buttons_desc">Show skip ahead and go back buttons next to the player controls</string>
     <string name="set_seek_step">Skip length</string>
-    <integer name="seek_step_default">10</integer>
+    <integer name="seek_step_default">5</integer>
     <string-array name="entries_seek_step">
         <item>5 seconds</item>
         <item>10 seconds</item>

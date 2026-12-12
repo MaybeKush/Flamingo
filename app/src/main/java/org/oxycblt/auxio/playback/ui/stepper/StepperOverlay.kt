@@ -33,9 +33,11 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.Effect
 import org.oxycblt.auxio.ui.UISettings
+import org.oxycblt.auxio.ui.retro.isRetro
 
 enum class Direction {
     FORWARDS,
@@ -56,6 +58,7 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
     }
 
     @Inject lateinit var uiSettings: UISettings
+    @Inject lateinit var playbackSettings: PlaybackSettings
 
     private var leftSecondsView: SecondsView
     private var rightSecondsView: SecondsView
@@ -173,13 +176,14 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
         val tapIn = alphaSpring.alpha(tapView, 1.0f)
         // will execute after a delay
         val out = Runnable { exit(secondsView, tapView, overlayState) }
-        tapIn.addEndListener { _, cancelled, _, _ ->
-            if (!cancelled) {
-                postDelayed(out, EXIT_DELAY_MS)
-                overlayState(OverlayState.Wait(out))
-            }
+        fun startWait() {
+            postDelayed(out, EXIT_DELAY_MS)
+            overlayState(OverlayState.Wait(out))
         }
         overlayState(OverlayState.Entering(secondsIn, tapIn))
+        // Retro alpha just snaps and never runs, so it'd never call back
+        if (context.isRetro) startWait()
+        else tapIn.addEndListener { _, cancelled, _, _ -> if (!cancelled) startWait() }
     }
 
     private fun exit(
@@ -189,14 +193,14 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
     ) {
         val secondsOut = alphaSpring.alpha(secondsView, 0.0f)
         val tapOut = alphaSpring.alpha(tapView, 0.0f)
-        tapOut.addEndListener { _, cancelled, _, _ ->
-            if (!cancelled) {
-                secondsView.stopAnimation()
-                secondsView.seconds = 0
-                overlayState(OverlayState.Invisible)
-            }
+        fun clear() {
+            secondsView.stopAnimation()
+            secondsView.seconds = 0
+            overlayState(OverlayState.Invisible)
         }
         overlayState(OverlayState.Exiting(secondsOut, tapOut))
+        if (context.isRetro) clear()
+        else tapOut.addEndListener { _, cancelled, _, _ -> if (!cancelled) clear() }
     }
 
     private fun tap(
@@ -258,9 +262,7 @@ class StepperOverlay(context: Context, attrs: AttributeSet?) :
         }
 
         // update seconds from tap - reset when exit anim clears
-        // largely implicit shared understanding that seeking occurs by 10s
-        // todo: probably share this constant
-        tappedSecondsView.seconds += 10
+        tappedSecondsView.seconds += playbackSettings.seekStepSec
     }
 
     override fun onDoubleTap(e: MotionEvent): Boolean {

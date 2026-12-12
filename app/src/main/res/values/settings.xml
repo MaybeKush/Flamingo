@@ -58,7 +58,7 @@
     <string name="set_key_scrobble_lastfm" translatable="false">flamingo_scrobble_lastfm</string>
     <string name="set_key_scrobble_librefm" translatable="false">flamingo_scrobble_librefm</string>
     <string name="set_key_scrobble_listenbrainz" translatable="false">flamingo_scrobble_listenbrainz</string>
-    <string name="set_key_seek_step" translatable="false">flamingo_seek_step</string>
+    <string name="set_key_seek_step" translatable="false">flamingo_skip_length</string>
 
     <string name="set_key_home_tabs" translatable="false">auxio_home_tabs</string>
     <string name="set_key_home_button" translatable="false">flamingo_home_button</string>
