@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.home.list
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isInvisible
@@ -65,6 +66,7 @@ class GenreListFragment :
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
+    private var __lastLocate = 0L
     private val genreAdapter = GenreAdapter(this)
     private val genreZoom by lazy {
         ZoomController(requireContext(), "list_zoom_genres", default = ListZoom.LIBRARY_DEFAULT) {
@@ -98,6 +100,7 @@ class GenreListFragment :
         binding.homeNoMusicAction.setOnClickListener { homeModel.startChooseMusicLocations() }
 
         collectImmediately(homeModel.genreList, ::updateGenres)
+        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(homeModel.empty, musicModel.indexingState, ::updateNoMusicIndicator)
         collectImmediately(listModel.selected, ::updateSelection)
         collectImmediately(
@@ -152,6 +155,17 @@ class GenreListFragment :
 
     override fun onOpenMenu(item: Genre) {
         listModel.openMenu(R.menu.parent, item)
+    }
+
+    private fun handleLocate(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        // Old requests are stale, only act on fresh ones
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        val song: Song = playbackModel.song.value ?: return
+        val pos: Int = homeModel.genreList.value.indexOfFirst { it in song.genres }
+        if (!requireBinding().homeRecycler.locateAt(pos)) return
+        homeModel.reportLocated()
     }
 
     private fun updateGenres(genres: List<Genre>) {

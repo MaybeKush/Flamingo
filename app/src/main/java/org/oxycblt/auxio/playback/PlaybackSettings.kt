@@ -75,6 +75,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val exitOnTaskRemoval: Boolean
     /** Whether notifications and navigation voices turn the music down. */
     val duckForOthers: Boolean
+    /** Whether other apps taking audio focus leave the music playing (calls still pause it). */
+    val playOverOthers: Boolean
     /** Whether the skip ahead / go back buttons show in the player. */
     val showSeekButtons: Boolean
     /** How far the skip ahead / go back buttons jump, in seconds. */
@@ -193,6 +195,9 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
 
     override val duckForOthers: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_duck), false)
+
+    override val playOverOthers: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_play_over), false)
 
     override val showSeekButtons: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_seek_buttons), false)

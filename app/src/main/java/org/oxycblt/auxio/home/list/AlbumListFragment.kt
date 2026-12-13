@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.home.list
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isInvisible
@@ -66,6 +67,7 @@ class AlbumListFragment :
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
+    private var __lastLocate = 0L
     private val albumAdapter = AlbumAdapter(this)
     private val albumZoom by lazy {
         ZoomController(requireContext(), "list_zoom_albums", default = ListZoom.LIBRARY_DEFAULT) {
@@ -99,6 +101,7 @@ class AlbumListFragment :
         binding.homeNoMusicAction.setOnClickListener { homeModel.startChooseMusicLocations() }
 
         collectImmediately(homeModel.albumList, ::updateAlbums)
+        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(homeModel.empty, musicModel.indexingState, ::updateNoMusicIndicator)
         collectImmediately(listModel.selected, ::updateSelection)
         collectImmediately(
@@ -172,6 +175,17 @@ class AlbumListFragment :
 
     override fun onOpenMenu(item: Album) {
         listModel.openMenu(R.menu.album, item)
+    }
+
+    private fun handleLocate(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        // Old requests are stale, only act on fresh ones
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        val song: Song = playbackModel.song.value ?: return
+        val pos: Int = homeModel.albumList.value.indexOf(song.album)
+        if (!requireBinding().homeRecycler.locateAt(pos)) return
+        homeModel.reportLocated()
     }
 
     private fun updateAlbums(albums: List<Album>) {

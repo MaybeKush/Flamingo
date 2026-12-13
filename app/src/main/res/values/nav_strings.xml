@@ -274,6 +274,8 @@
     <string name="lng_bulk_not_ready">Music is still loading</string>
     <string name="set_duck">Lower volume for notifications</string>
     <string name="set_duck_desc">Also applies to navigation voices</string>
+    <string name="set_play_over">Keep playing over other apps</string>
+    <string name="set_play_over_desc">Instagram, YouTube and the like don\'t pause or lower the music. Calls still pause it</string>
     <string name="lng_search_playlist">Search this playlist…</string>
     <string name="lng_search_playlists">Search playlists…</string>
     <string name="layout_detail_search">Search (playlists)</string>

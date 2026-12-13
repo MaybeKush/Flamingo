@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.home.list
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isInvisible
@@ -64,6 +65,7 @@ class PlaylistListFragment :
     override val listModel: ListViewModel by activityViewModels()
     override val musicModel: MusicViewModel by activityViewModels()
     override val playbackModel: PlaybackViewModel by activityViewModels()
+    private var __lastLocate = 0L
     private val playlistAdapter = PlaylistAdapter(this)
     private val playlistZoom by lazy {
         ZoomController(
@@ -99,6 +101,7 @@ class PlaylistListFragment :
         binding.homeNoMusicMsg.text = getString(R.string.lng_empty_playlists)
 
         collectImmediately(homeModel.playlistList, ::updatePlaylists)
+        collectImmediately(homeModel.locateRequest, ::handleLocate)
         collectImmediately(homeModel.listQuery) { playlistAdapter.update(shownPlaylists(), null) }
         collectImmediately(
             homeModel.empty,
@@ -162,6 +165,18 @@ class PlaylistListFragment :
 
     override fun onOpenMenu(item: Playlist) {
         listModel.openMenu(R.menu.playlist, item)
+    }
+
+    private fun handleLocate(request: Long) {
+        if (request == 0L || request == __lastLocate) return
+        __lastLocate = request
+        // Old requests are stale, only act on fresh ones
+        if (SystemClock.elapsedRealtime() - request > 1500) return
+        // Only when the queue came from one of these playlists
+        val playing: Playlist = playbackModel.parent.value as? Playlist ?: return
+        val pos: Int = shownPlaylists().indexOf(playing)
+        if (!requireBinding().homeRecycler.locateAt(pos)) return
+        homeModel.reportLocated()
     }
 
     private fun updatePlaylists(playlists: List<Playlist>) {

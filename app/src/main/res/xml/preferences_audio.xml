@@ -35,6 +35,12 @@
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
+            app:key="@string/set_key_play_over"
+            app:summary="@string/set_play_over_desc"
+            app:title="@string/set_play_over" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
             app:key="@string/set_key_seek_buttons"
             app:summary="@string/set_seek_buttons_desc"
             app:title="@string/set_seek_buttons" />

@@ -23,10 +23,15 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.retro.KeyShading
+import org.oxycblt.auxio.ui.retro.addCutRect
 import org.oxycblt.auxio.util.getAttrColorCompat
 
 /**
@@ -36,6 +41,7 @@ import org.oxycblt.auxio.util.getAttrColorCompat
 class QueueOverlay(
     context: Context,
     private val recycler: RecyclerView,
+    private val retro: Boolean,
     private val onGap: (Int) -> Unit,
 ) : RecyclerView.ItemDecoration(), RecyclerView.OnItemTouchListener {
     private val dp: Float = context.resources.displayMetrics.density
@@ -51,6 +57,16 @@ class QueueOverlay(
             strokeWidth = 4.5f * dp
         }
     private val rect = RectF()
+    // Retro draws the marker as a beveled pixel bar, unit is one pixel
+    private val unit: Float = (dp * 2f).roundToInt().toFloat()
+    private val pixelPaint = Paint()
+    private val shading = KeyShading(unit)
+    private val outerPath = Path()
+    private val innerPath = Path()
+    private val outline: Int = context.getColor(R.color.retro_outline)
+    private val pink: Int = context.getColor(R.color.retro_pink)
+    private val pinkLight: Int = context.getColor(R.color.retro_pink_light)
+    private val pinkDark: Int = context.getColor(R.color.retro_pink_dark)
     private var selection: List<Int> = listOf()
     private var size = 0
     private var gap = -1
@@ -144,6 +160,10 @@ class QueueOverlay(
 
     private fun drawLine(c: Canvas, parent: RecyclerView) {
         val y = lineY(parent) ?: return
+        if (retro) {
+            drawPixelLine(c, parent, y)
+            return
+        }
         val width = if (dragging) 7.5f * dp else 4.5f * dp
         line.strokeWidth = width
         c.drawLine(0f, y, parent.width.toFloat(), y, line)
@@ -152,6 +172,39 @@ class QueueOverlay(
         val x: Float = HANDLE_X * dp
         c.drawRect(x - half, y - half, x + half, y + half, line)
     }
+
+    private fun drawPixelLine(c: Canvas, parent: RecyclerView, y: Float) {
+        val u: Float = unit
+        val w: Float = parent.width.toFloat()
+        val cy: Float = snap(y)
+        val top: Float = cy - u * 3
+        pixelPaint.isAntiAlias = false
+        // Bar: outline, light top row, dark bottom row
+        pixelPaint.color = outline
+        c.drawRect(0f, top, w, top + u * 6, pixelPaint)
+        pixelPaint.color = pink
+        c.drawRect(0f, top + u, w, top + u * 5, pixelPaint)
+        pixelPaint.color = pinkLight
+        c.drawRect(0f, top + u, w, top + u * 2, pixelPaint)
+        pixelPaint.color = pinkDark
+        c.drawRect(0f, top + u * 4, w, top + u * 5, pixelPaint)
+        // Handle: a key sitting on the bar, pushed in while dragged
+        val half: Float = u * 6
+        val cx: Float = snap(HANDLE_X * dp)
+        val box = RectF(cx - half, cy - half, cx + half, cy + half)
+        outerPath.reset()
+        outerPath.addCutRect(box, u * 2, u * 2, u * 2, u * 2)
+        pixelPaint.color = outline
+        c.drawPath(outerPath, pixelPaint)
+        val inner = RectF(box).apply { inset(u, u) }
+        innerPath.reset()
+        innerPath.addCutRect(inner, u, u, u, u)
+        pixelPaint.color = pink
+        c.drawPath(innerPath, pixelPaint)
+        shading.draw(c, innerPath, inner, u, u, dragging)
+    }
+
+    private fun snap(value: Float): Float = (value / unit).roundToInt() * unit
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {

@@ -128,6 +128,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             QueueOverlay(
                     requireContext(),
                     binding.queueRecycler,
+                    requireContext().isRetro,
                     queueModel::setStopMarker,
                 )
                 .also {

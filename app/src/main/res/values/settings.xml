@@ -47,6 +47,7 @@
     <string name="set_key_repeat_pause" translatable="false">KEY_LOOP_PAUSE</string>
     <string name="set_key_remember_pause" translatable="false">auxio_remember_pause</string>
     <string name="set_key_duck" translatable="false">flamingo_duck</string>
+    <string name="set_key_play_over" translatable="false">flamingo_play_over</string>
     <string name="set_key_seek_buttons" translatable="false">flamingo_seek_buttons</string>
     <string name="set_key_fade_play" translatable="false">flamingo_fade_play</string>
     <string name="set_key_fade_pause" translatable="false">flamingo_fade_pause</string>

@@ -119,6 +119,12 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
 
     /** Matches the panel to the player in the acrylic theme. */
     fun tint(palette: AcrylicPalette) {
+        __palette = palette
+        // Catches up in setProgress when it opens
+        if (visibility == VISIBLE) paint(palette)
+    }
+
+    private fun paint(palette: AcrylicPalette) {
         val page: View = getChildAt(0)
         val backdrop: PlayerBackdrop =
             page.background as? PlayerBackdrop
@@ -127,7 +133,6 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
                     // Tool colors go by where they sit
                     page.onPlacesChanged({ tools() }) { __palette?.let(::tintTools) }
                 }
-        __palette = palette
         backdrop.palette = palette
         tintTools(palette)
         findViewById<View>(R.id.lyrics_strip).setBackgroundColor(palette.floor)
@@ -356,7 +361,10 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
 
     /** Fade and slide follow [value], so a drag and the settle animation look the same. */
     fun setProgress(value: Float) {
-        if (visibility != VISIBLE && value > 0f) applySeekbarSetting()
+        if (visibility != VISIBLE && value > 0f) {
+            applySeekbarSetting()
+            __palette?.let(::paint)
+        }
         progress = value.coerceIn(0f, 1f)
         visibility = if (progress > 0f) VISIBLE else GONE
         alpha = progress

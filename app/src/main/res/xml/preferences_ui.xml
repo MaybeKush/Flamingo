@@ -29,7 +29,7 @@
         app:key="@string/set_key_pixel_covers"
         app:title="@string/set_pixel_covers" />
 
-    <!-- Theme only settings, each header shows only while its theme is picked -->
+    <!-- Skin only settings, each header shows only while its skin is picked -->
     <PreferenceCategory
         app:key="@string/set_key_acrylic_header"
         app:title="@string/set_style_acrylic">

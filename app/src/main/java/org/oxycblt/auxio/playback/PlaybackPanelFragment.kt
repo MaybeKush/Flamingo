@@ -618,7 +618,7 @@ class PlaybackPanelFragment :
         binding.playbackPager.addOnLayoutChangeListener { pager, _, _, _, _, _, _, _, _ ->
             backdrop.seam = pager.bottom
         }
-        val animator = PaletteAnimator { applyPalette(binding, it) }
+        val animator = PaletteAnimator({ binding.root.isShown }) { applyPalette(binding, it) }
         __paletteAnimator = animator
         collectImmediately(acrylicModel.palette, animator::show)
         // Button colors go by what's behind them, so they're picked again when they move
@@ -720,8 +720,11 @@ class PlaybackPanelFragment :
         binding.playbackSeekBar?.let { it.tint(it.swatchOver(root, palette, behind)) }
 
         if (!__fullCover) return
-        binding.playbackFadeBottom.background =
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, coverFade(palette))
+        val fade = binding.playbackFadeBottom.background as? GradientDrawable
+        if (fade != null) fade.colors = coverFade(palette)
+        else
+            binding.playbackFadeBottom.background =
+                GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, coverFade(palette))
     }
 
     // The queue pill fades out under full lyrics, so its room goes with it. barsBottom holds that

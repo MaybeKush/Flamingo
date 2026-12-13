@@ -30,6 +30,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import androidx.core.text.isDigitsOnly
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R
 import kotlin.math.hypot
 import kotlin.math.max
@@ -47,6 +49,13 @@ fun Name.thumb() =
             }
         is Name.Unknown -> "?"
     }
+
+// Puts the row a third down the list, false when it isn't in there
+fun RecyclerView.locateAt(index: Int): Boolean {
+    if (index == -1) return false
+    (layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index, height / 3)
+    return true
+}
 
 /**
  * A drawable that fills its bounds with the expressive 6-sided cookie shape.

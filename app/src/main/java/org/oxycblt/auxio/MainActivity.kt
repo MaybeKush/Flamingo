@@ -354,7 +354,7 @@ class MainActivity : AppCompatActivity() {
         val base: Resources.Theme = __baseTheme ?: return
         theme.setTo(base)
         // The normal accent gets lost on bright colors
-        if (palette.light > 0.25f)
+        if (AcrylicTheme.isBright(palette))
             theme.applyStyle(R.style.ThemeOverlay_Flamingo_AcrylicBright, true)
         val hue: Int = AcrylicTheme.hueOf(palette) ?: return
         val hues = resources.obtainTypedArray(R.array.acrylic_hues)

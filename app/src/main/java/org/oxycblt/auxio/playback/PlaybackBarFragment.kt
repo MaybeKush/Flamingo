@@ -258,7 +258,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
     ) {
         super.onBindingCreated(binding, savedInstanceState)
         if (requireContext().isAcrylic) {
-            val animator = PaletteAnimator { applyPalette(binding, it) }
+            val animator = PaletteAnimator({ binding.root.isShown }) { applyPalette(binding, it) }
             __paletteAnimator = animator
             collectImmediately(acrylicModel.palette, animator::show)
         }

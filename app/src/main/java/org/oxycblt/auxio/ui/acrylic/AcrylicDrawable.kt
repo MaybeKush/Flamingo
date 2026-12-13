@@ -202,7 +202,7 @@ class AcrylicDrawable : Drawable(), AcrylicTheme.Follower {
 
     private companion object {
         const val FRAME_MS = 33L
-        const val FADE_MS = 400f
+        const val FADE_MS = COLOR_FADE_MS.toFloat()
         val session: Int = Random.nextInt()
     }
 }

@@ -77,6 +77,13 @@ class PlaybackFocus(
     }
 
     override fun onAudioFocusChange(focusChange: Int) {
+        // Calls and voice chats put the phone out of normal mode, those still pause us
+        if (
+            playbackSettings.playOverOthers &&
+                audioManager.mode == AudioManager.MODE_NORMAL &&
+                focusChange != AudioManager.AUDIOFOCUS_GAIN
+        )
+            return
         when (focusChange) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 fader.duck = 1f

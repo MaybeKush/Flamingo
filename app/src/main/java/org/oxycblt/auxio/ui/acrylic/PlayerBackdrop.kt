@@ -27,7 +27,11 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
+
+const val COLOR_FADE_MS = 600L
+private const val COLOR_STEP_MS = 30L
 
 /**
  * The player's background. Flat down to [seam] so the cover can fade into it, then darkening, with
@@ -112,23 +116,33 @@ class PlayerBackdrop(private val edgeToEdge: Boolean) : Drawable() {
 }
 
 /** Slides from the old colors to the new ones instead of snapping. */
-class PaletteAnimator(private val apply: (AcrylicPalette) -> Unit) {
+class PaletteAnimator(
+    private val visible: () -> Boolean = { true },
+    private val apply: (AcrylicPalette) -> Unit,
+) {
     private var __shown: AcrylicPalette? = null
     private var __animator: ValueAnimator? = null
 
     fun show(palette: AcrylicPalette) {
         __animator?.cancel()
         val from: AcrylicPalette? = __shown
-        if (from == null || from == palette) {
+        // Nobody sees a hidden one slide
+        if (from == null || from == palette || !visible()) {
             __shown = palette
             apply(palette)
             return
         }
         __animator =
             ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 400
+                duration = COLOR_FADE_MS
+                var last = 0L
                 addUpdateListener {
-                    val step: AcrylicPalette = from.blend(palette, it.animatedValue as Float)
+                    val ratio: Float = it.animatedValue as Float
+                    val now: Long = SystemClock.uptimeMillis()
+                    // Coloring everything costs too much to do on every frame
+                    if (ratio < 1f && now - last < COLOR_STEP_MS) return@addUpdateListener
+                    last = now
+                    val step: AcrylicPalette = from.blend(palette, ratio)
                     __shown = step
                     apply(step)
                 }

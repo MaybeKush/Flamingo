@@ -50,6 +50,9 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
 
     final override fun getItemCount() = differ.currentList.size
 
+    override val rebuilds: Boolean
+        get() = true
+
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         __recycler = recyclerView
         if (AcrylicTheme.following) AcrylicTheme.add(this)
