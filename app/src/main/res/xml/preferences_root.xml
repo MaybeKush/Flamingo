@@ -100,4 +100,14 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/set_troubleshoot">
+
+        <Preference
+            app:key="@string/set_key_error_log"
+            app:persistent="false"
+            app:summary="@string/set_error_log_desc"
+            app:title="@string/set_error_log" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>

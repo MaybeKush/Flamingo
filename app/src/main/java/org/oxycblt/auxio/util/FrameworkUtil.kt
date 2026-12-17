@@ -498,9 +498,25 @@ fun Context.confirmRemove(
         .show()
 }
 
+/** Asks before the files of [count] songs get deleted from the device for good. */
+fun Context.confirmDelete(count: Int, onConfirm: () -> Unit) {
+    SfxDialogBuilder(this)
+        .setTitle(R.string.lbl_delete)
+        .setMessage(
+            getString(R.string.fmt_delete_files_info, getPlural(R.plurals.fmt_song_count, count)),
+        )
+        .setNegativeButton(R.string.lbl_cancel, null)
+        .setPositiveButton(R.string.lbl_delete) { _, _ -> onConfirm() }
+        .show()
+}
+
+/** Deletes the files it's allowed to (blocking), returns the songs it couldn't. */
+fun Context.deleteSongFiles(songs: List<Song>): List<Song> = songs.filterNot { it.deleteFile(this) }
+
 /**
  * Asks the system to delete the files of [songs], the system shows its own confirmation. Files it
- * can't find get deleted through the picked folder, [onDeleted] only runs for those.
+ * can't find get deleted through the picked folder. [onDeleted] runs once it's settled, whatever
+ * the outcome, so the library can be made to match the files.
  */
 fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(
     context: Context,
@@ -521,6 +537,7 @@ fun ActivityResultLauncher<IntentSenderRequest>.requestDelete(
     } catch (e: Exception) {
         L.e("Couldn't request delete: $e")
         context.showToast(R.string.lng_delete_failed)
+        onDeleted()
     }
 }
 
@@ -545,14 +562,24 @@ private fun Context.confirmDocumentDelete(songs: List<Song>, onDeleted: () -> Un
     SfxDialogBuilder(this)
         .setTitle(R.string.lbl_delete)
         .setMessage(getString(R.string.fmt_deletion_info, count))
-        .setNegativeButton(R.string.lbl_cancel, null)
+        .setNegativeButton(R.string.lbl_cancel) { _, _ -> onDeleted() }
+        .setOnCancelListener { onDeleted() }
         .setPositiveButton(R.string.lbl_delete) { _, _ ->
             val deleted: Int = songs.count { it.deleteDocument(this) }
             if (deleted < songs.size) showToast(R.string.lng_delete_failed)
-            if (deleted > 0) onDeleted()
+            onDeleted()
         }
         .show()
 }
+
+private fun Song.deleteFile(context: Context): Boolean =
+    try {
+        if (DocumentsContract.isDocumentUri(context, uri)) deleteDocument(context)
+        else context.contentResolver.delete(uri, null, null) > 0
+    } catch (e: Exception) {
+        L.d("Not allowed to delete $uri: $e")
+        false
+    }
 
 private fun Song.deleteDocument(context: Context): Boolean =
     try {

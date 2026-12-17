@@ -35,6 +35,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.fs.AddedMs
 import org.oxycblt.musikr.fs.Directory
 import org.oxycblt.musikr.fs.FS
@@ -42,7 +43,11 @@ import org.oxycblt.musikr.fs.FSUpdate
 import org.oxycblt.musikr.fs.File
 import org.oxycblt.musikr.fs.Location
 import org.oxycblt.musikr.fs.Path
+import org.oxycblt.musikr.fs.mediastore.AudioFingerprint
+import org.oxycblt.musikr.fs.path.MediaStorePathInterpreter
+import org.oxycblt.musikr.fs.path.VolumeManager
 import org.oxycblt.musikr.fs.track.LocationObserver
+import org.oxycblt.musikr.fs.track.observeAudio
 import org.oxycblt.musikr.util.tryAsync
 import org.oxycblt.musikr.util.tryAsyncWith
 import org.oxycblt.musikr.util.tryAwaitAll
@@ -72,7 +77,9 @@ private constructor(
     }
 
     override fun track(): Flow<FSUpdate> = callbackFlow {
-        val observers = mutableListOf<LocationObserver>()
+        // Coz folder providers mostly stay quiet when a file is dropped in from outside, MediaStore
+        // doesn't
+        val observers = observeAudio(context) { trySend(FSUpdate.MediaChanged) }.toMutableList()
 
         query.source.forEach { location ->
             val observer =
@@ -84,6 +91,17 @@ private constructor(
 
         awaitClose { observers.forEach { observer -> observer.release() } }
     }
+
+    override suspend fun fingerprint(): String? =
+        withContext(Dispatchers.IO) {
+            AudioFingerprint.read(
+                context,
+                MediaStorePathInterpreter.Factory.from(VolumeManager.from(context)),
+                include = query.source.map { it.path },
+                exclude = query.exclude.map { it.path },
+                excludeNonMusic = false,
+            )
+        }
 
     private fun CoroutineScope.exploreDirectoryImpl(
         rootUri: Uri,

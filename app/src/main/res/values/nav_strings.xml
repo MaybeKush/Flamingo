@@ -83,6 +83,7 @@
     <string name="desc_remove_recent">Remove from recent searches</string>
     <string name="lbl_most_played">Most played</string>
     <string name="lbl_filter_songs">Filter songs</string>
+    <string name="lbl_reload_music">Reload library</string>
     <string name="lbl_filter_any">Any</string>
     <string name="lbl_filter_rating">Minimum rating</string>
     <string name="lbl_filter_added">Added within</string>

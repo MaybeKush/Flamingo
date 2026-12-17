@@ -21,7 +21,6 @@ package org.oxycblt.auxio
 import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -65,6 +64,9 @@ import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import com.google.android.material.button.MaterialButton
@@ -97,6 +99,7 @@ import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.Outer
 import org.oxycblt.auxio.home.SourceTarget
 import org.oxycblt.auxio.list.ListViewModel
+import org.oxycblt.auxio.list.adapter.FlexibleListAdapter
 import org.oxycblt.auxio.list.recycler.ScrollHook
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicType
@@ -138,6 +141,7 @@ import org.oxycblt.auxio.ui.acrylic.tint
 import org.oxycblt.auxio.ui.acrylic.tintPill
 import org.oxycblt.auxio.ui.glass.GlassDrawable
 import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.GlassWall
 import org.oxycblt.auxio.ui.glass.allButtons
 import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
@@ -160,6 +164,7 @@ import org.oxycblt.auxio.ui.retro.syncPixelStrip
 import org.oxycblt.auxio.ui.setShuffleListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.confirmDelete
 import org.oxycblt.auxio.util.confirmRemove
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.coordinatorLayoutBehavior
@@ -208,7 +213,7 @@ class MainFragment :
     private var bluetoothPermissionLauncher: ActivityResultLauncher<String>? = null
     private val deleteLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-            if (it.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            // Declined or not, the library already dropped them, so make it match what's left
             onFilesDeleted()
         }
     private var locateLift = 0f
@@ -436,10 +441,22 @@ class MainFragment :
                     mapOf(
                         "sort" to Pair(R.id.action_sort, R.string.lbl_sort),
                         "filter" to Pair(R.id.action_filter, R.string.lbl_filter_songs),
+                        "reload" to Pair(R.id.action_reload, R.string.lbl_reload_music),
                         "settings" to Pair(R.id.action_settings, R.string.set_root_title),
                         "about" to Pair(R.id.action_about, R.string.lbl_about),
                     )
+                // Only the main lists, not folders, playlists or the recent/most played ones
+                val inLibrary: Boolean =
+                    __destId == R.id.home_fragment &&
+                        homeModel.place.value.category in
+                            setOf(
+                                HomeCategory.ALL_SONGS,
+                                HomeCategory.ALBUMS,
+                                HomeCategory.ARTISTS,
+                                HomeCategory.GENRES,
+                            )
                 LayoutArea.HOME_MORE.shown(requireContext()).forEachIndexed { i, key ->
+                    if (key == "reload" && !inLibrary) return@forEachIndexed
                     val (id, title) = items.getValue(key)
                     menu.add(0, id, i, title)
                 }
@@ -448,6 +465,7 @@ class MainFragment :
                     when (item.itemId) {
                         R.id.action_settings -> homeModel.showSettings()
                         R.id.action_about -> homeModel.showAbout()
+                        R.id.action_reload -> musicModel.refresh()
                         else -> homeModel.requestAction(item.itemId)
                     }
                     true
@@ -723,6 +741,11 @@ class MainFragment :
         binding.queueFragment.background = GlassDrawable(GlassTint.PLAYER)
         binding.queuePill?.background = null
         binding.queueHandleWrapper?.let { handle -> darkenQueueHandle(binding, handle) }
+        GlassWall.useAccent(
+            requireContext()
+                .getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
+                .defaultColor,
+        )
         collectImmediately(playbackModel.song, acrylicModel::setWall)
 
         val list: View = binding.exploreNavHost
@@ -1564,7 +1587,7 @@ class MainFragment :
             detailModel.currentPlaylist.value.takeIf { __destId == R.id.playlist_detail_fragment }
         // Everywhere else is the library, where delete means the file
         if (playlist == null) {
-            deleteLauncher.requestDelete(requireContext(), songs, ::onFilesDeleted)
+            requireContext().confirmDelete(songs.size) { deleteSongs(songs) }
             return
         }
         requireContext()
@@ -1575,16 +1598,46 @@ class MainFragment :
                     musicModel.removeFromPlaylist(playlist, songs)
                     listModel.dropSelection()
                 },
-                onDeleteFiles = {
-                    deleteLauncher.requestDelete(requireContext(), songs, ::onFilesDeleted)
-                },
+                onDeleteFiles = { deleteSongs(songs) },
             )
     }
 
-    private fun onFilesDeleted() {
+    // Gone from the lists right away, the files and the reload follow in the background
+    private fun deleteSongs(songs: List<Song>) {
         RetroSfx.play(Sfx.DELETE)
         listModel.dropSelection()
-        musicModel.refresh()
+        hideNow(songs)
+        musicModel.deleteSongs(songs) { refused ->
+            // What the app can't delete itself, the system asks about
+            val host: Context? = if (isAdded) context else null
+            if (host == null) musicModel.reloadQuietly()
+            else deleteLauncher.requestDelete(host, refused, ::onFilesDeleted)
+        }
+    }
+
+    // Out of every list on screen at once, the library and the queue catch up behind
+    private fun hideNow(songs: List<Song>) {
+        val uids: Set<Music.UID> = songs.mapTo(HashSet()) { it.uid }
+        hideIn(requireActivity().window.decorView, uids)
+    }
+
+    private fun hideIn(view: View, uids: Set<Music.UID>) {
+        if (view is RecyclerView) {
+            // The cover pager moves the playing song when its pages shift
+            if (view.parent is ViewPager2) return
+            val adapter: RecyclerView.Adapter<*>? = view.adapter
+            val adapters: List<RecyclerView.Adapter<*>> =
+                if (adapter is ConcatAdapter) adapter.adapters else listOfNotNull(adapter)
+            for (each: RecyclerView.Adapter<*> in adapters) (each as? FlexibleListAdapter<*, *>)
+                ?.removeNow { it is Song && it.uid in uids }
+            return
+        }
+        if (view !is ViewGroup) return
+        for (at: Int in 0 until view.childCount) hideIn(view.getChildAt(at), uids)
+    }
+
+    private fun onFilesDeleted() {
+        musicModel.reloadQuietly()
     }
 
     private fun singleSelectedSong(): Song? = listModel.selected.value.singleOrNull() as? Song

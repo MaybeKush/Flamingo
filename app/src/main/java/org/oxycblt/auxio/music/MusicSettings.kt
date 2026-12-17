@@ -94,7 +94,7 @@ class MusicSettingsImpl @Inject constructor(@ApplicationContext private val cont
         }
 
     override val shouldBeObserving: Boolean
-        get() = sharedPreferences.getBoolean(getString(R.string.set_key_observing), false)
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_observing), true)
 
     override var separators: String
         // Differ from convention and store a string of separator characters instead of an int

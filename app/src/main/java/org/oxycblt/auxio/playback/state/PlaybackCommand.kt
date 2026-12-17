@@ -27,6 +27,7 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
+import org.oxycblt.musikr.Library
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
@@ -219,9 +220,20 @@ constructor(
         }
     }
 
+    // Sorting the whole library each time is slow, same library and sort gives the same list
+    private class SortedAll(val library: Library, val sort: Sort, val songs: List<Song>)
+
+    @Volatile private var __sortedAll: SortedAll? = null
+
     private fun newCommand(song: Song?, shuffle: ShuffleMode): PlaybackCommand? {
         val library = musicRepository.library ?: return null
-        return newCommand(song, null, library.songs, listSettings.songSort, shuffle)
+        val sort: Sort = listSettings.songSort
+        if (library.songs.isEmpty() || (song != null && song !in library.songs)) return null
+        val known: SortedAll? = __sortedAll
+        val sorted: List<Song> =
+            if (known != null && known.library === library && known.sort == sort) known.songs
+            else sort.songs(library.songs).also { __sortedAll = SortedAll(library, sort, it) }
+        return newCommand(song, null, sorted, shuffle)
     }
 
     private fun newCommand(

@@ -40,7 +40,7 @@ internal interface SongCore {
  * @author Alexander Capehart (OxygenCobalt)
  */
 internal class SongImpl(private val handle: SongCore) : Song {
-    private val preSong = handle.preSong
+    val preSong = handle.preSong
 
     override val uid = preSong.v363Uid
 

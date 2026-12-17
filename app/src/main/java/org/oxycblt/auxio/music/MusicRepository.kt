@@ -19,12 +19,17 @@
 package org.oxycblt.auxio.music
 
 import android.content.Context
+import android.os.SystemClock
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.oxycblt.auxio.image.covers.SettingCovers
@@ -66,6 +71,9 @@ interface MusicRepository {
 
     /** The current state of music loading. Null if no load has occurred yet. */
     val indexingState: IndexingState?
+
+    /** Whether something (the music service) is registered to do the indexing. */
+    val hasWorker: Boolean
 
     /**
      * Add an [UpdateListener] to receive updates from this instance.
@@ -162,13 +170,22 @@ interface MusicRepository {
      */
     suspend fun rewritePlaylist(playlist: Playlist, songs: List<Song>)
 
+    /** Drops [songs] from the library right away, nothing is deleted from storage. */
+    suspend fun removeSongs(songs: List<Song>)
+
     /**
      * Request that a music loading operation is started by the current [IndexingWorker]. Does
      * nothing if one is not available.
      *
      * @param withCache Whether to load with the music cache or not.
      */
-    fun requestIndex(withCache: Boolean)
+    fun requestIndex(withCache: Boolean, quiet: Boolean = false)
+
+    /** Anything that loads in the next [ms] stays out of [indexingState], whoever asked. */
+    fun quietFor(ms: Long)
+
+    /** Loads show progress again, for the ones the user asks for. */
+    fun endQuiet()
 
     /**
      * Load the music library. Any prior loads will be canceled.
@@ -177,7 +194,10 @@ interface MusicRepository {
      * @param withCache Whether to load with the music cache or not.
      * @return The top-level music loading [Job] started.
      */
-    suspend fun index(worker: IndexingWorker, withCache: Boolean)
+    suspend fun index(worker: IndexingWorker, withCache: Boolean, quiet: Boolean = false)
+
+    /** Shows the last load from the cache if nothing is loaded yet. The real load replaces it. */
+    suspend fun preload()
 
     /** A listener for changes to the stored music information. */
     interface UpdateListener {
@@ -194,8 +214,13 @@ interface MusicRepository {
      *
      * @param deviceLibrary Whether the current songs/albums/artists/genres has changed.
      * @param userLibrary Whether the current playlists have changed.
+     * @param removalOnly Whether songs were only taken out, nothing new (covers stay valid).
      */
-    data class Changes(val deviceLibrary: Boolean, val userLibrary: Boolean)
+    data class Changes(
+        val deviceLibrary: Boolean,
+        val userLibrary: Boolean,
+        val removalOnly: Boolean = false,
+    )
 
     /** A listener for events in the music loading process. */
     interface IndexingListener {
@@ -211,7 +236,7 @@ interface MusicRepository {
          *
          * @param withCache Whether to use the music cache when loading.
          */
-        fun requestIndex(withCache: Boolean)
+        fun requestIndex(withCache: Boolean, quiet: Boolean)
     }
 }
 
@@ -254,8 +279,14 @@ constructor(
     @Volatile override var library: MutableLibrary? = null
     @Volatile private var previousCompletedState: IndexingState.Completed? = null
     @Volatile private var currentIndexingState: IndexingState? = null
+    @Volatile private var quietIndexing: Boolean = false
+    @Volatile private var quietUntil: Long = 0L
+    private val cachedLock = Mutex()
     override val indexingState: IndexingState?
         get() = currentIndexingState ?: previousCompletedState
+
+    override val hasWorker: Boolean
+        get() = indexingWorker != null
 
     @Synchronized
     override fun addUpdateListener(listener: MusicRepository.UpdateListener) {
@@ -358,14 +389,34 @@ constructor(
         withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
     }
 
-    @Synchronized
-    override fun requestIndex(withCache: Boolean) {
-        L.d("Requesting index operation [cache=$withCache]")
-        indexingWorker?.requestIndex(withCache)
+    override suspend fun removeSongs(songs: List<Song>) {
+        val library = synchronized(this) { library ?: return }
+        L.d("Dropping ${songs.size} songs")
+        val newLibrary = library.withoutSongs(songs)
+        if (newLibrary === library) return
+        synchronized(this) { this.library = newLibrary }
+        withContext(Dispatchers.Main) {
+            dispatchLibraryChange(device = true, user = true, removalOnly = true)
+        }
     }
 
-    override suspend fun index(worker: IndexingWorker, withCache: Boolean) {
-        L.d("Begin index [cache=$withCache]")
+    override fun quietFor(ms: Long) {
+        quietUntil = maxOf(quietUntil, SystemClock.elapsedRealtime() + ms)
+    }
+
+    override fun endQuiet() {
+        quietUntil = 0L
+    }
+
+    @Synchronized
+    override fun requestIndex(withCache: Boolean, quiet: Boolean) {
+        L.d("Requesting index operation [cache=$withCache, quiet=$quiet]")
+        indexingWorker?.requestIndex(withCache, quiet)
+    }
+
+    override suspend fun index(worker: IndexingWorker, withCache: Boolean, quiet: Boolean) {
+        L.d("Begin index [cache=$withCache, quiet=$quiet]")
+        quietIndexing = quiet || SystemClock.elapsedRealtime() < quietUntil
         try {
             indexImpl(withCache)
         } catch (e: CancellationException) {
@@ -380,8 +431,14 @@ constructor(
         }
     }
 
-    private suspend fun indexImpl(withCache: Boolean) {
-        L.d("Index requested, initializing")
+    override suspend fun preload() {
+        if (library != null) return
+        // Never loaded, nothing to show
+        val revision: UUID = musicSettings.revision ?: return
+        showCached(newMusikr(true, revision))
+    }
+
+    private suspend fun newMusikr(withCache: Boolean, revision: UUID): Musikr {
         // Obtain configuration information
         val separators = Separators.from(musicSettings.separators)
         L.d("Separators: $separators")
@@ -392,12 +449,9 @@ constructor(
                 Naming.simple()
             }
         L.d("Names: $nameFactory")
-        val currentRevision = musicSettings.revision
-        val newRevision = currentRevision?.takeIf { withCache } ?: UUID.randomUUID()
-        L.d("Revisions: cur=$currentRevision, new=$newRevision")
         val cache = if (withCache) cache else WriteOnlyMutableCache(cache)
         L.d("Cache: $cache")
-        val covers = settingCovers.mutate(context, newRevision)
+        val covers = settingCovers.mutate(context, revision)
         L.d("Covers: $covers")
         val fs =
             when (musicSettings.locationMode) {
@@ -408,9 +462,23 @@ constructor(
         val storage = Storage(cache, covers, storedPlaylists)
         val interpretation = Interpretation(nameFactory, separators, uidPins.lookup())
         val config = Config(fs, storage, interpretation)
+        return Musikr.new(context, config)
+    }
+
+    private suspend fun indexImpl(withCache: Boolean) {
+        L.d("Index requested, initializing")
+        val currentRevision = musicSettings.revision
+        val newRevision = currentRevision?.takeIf { withCache } ?: UUID.randomUUID()
+        L.d("Revisions: cur=$currentRevision, new=$newRevision")
         L.d("Running index...")
         val start = System.currentTimeMillis()
-        val result = Musikr.new(context, config).run(::emitIndexingProgress)
+        val musikr = newMusikr(withCache, newRevision)
+        // Nothing is up yet (the preload might still be going), show what the last load found
+        // while this one walks the files
+        val result = coroutineScope {
+            if (withCache && library == null) launch { showCached(musikr) }
+            musikr.run(::emitIndexingProgress)
+        }
         L.d("Index finished in ${System.currentTimeMillis() - start}ms")
         // Music loading completed, update the revision right now so we re-use this work
         // later.
@@ -429,7 +497,27 @@ constructor(
         emitIndexingCompletion(null)
     }
 
+    private suspend fun showCached(musikr: Musikr) {
+        try {
+            // The preload and the index can both come here, the second one has nothing to do
+            cachedLock.withLock {
+                if (library != null) return
+                val start: Long = System.currentTimeMillis()
+                val cached: MutableLibrary = musikr.cached() ?: return
+                val took: Long = System.currentTimeMillis() - start
+                L.d("Cached library in ${took}ms: ${cached.songs.size} songs")
+                emitLibrary(cached, onlyIfEmpty = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The real load is next anyway
+            L.e("Couldn't show the cached library: ${e.stackTraceToString()}")
+        }
+    }
+
     private suspend fun emitIndexingProgress(progress: IndexingProgress) {
+        if (quietIndexing) return
         yield()
         synchronized(this) {
             currentIndexingState = IndexingState.Indexing(progress)
@@ -439,12 +527,14 @@ constructor(
         }
     }
 
-    private suspend fun emitLibrary(newLibrary: MutableLibrary) {
+    private suspend fun emitLibrary(newLibrary: MutableLibrary, onlyIfEmpty: Boolean = false) {
         val deviceLibraryChanged: Boolean
         val userLibraryChanged: Boolean
         // We want to make sure that all reads and writes are synchronized due to the sheer
         // amount of consumers of MusicRepository.
         synchronized(this) {
+            // A cached one coming in late must never replace a real one
+            if (onlyIfEmpty && this.library != null) return
             // It's possible that this reload might have changed nothing, so make sure that
             // hasn't happened before dispatching a change to all consumers.
 
@@ -473,6 +563,8 @@ constructor(
     }
 
     private suspend fun emitIndexingCompletion(error: Exception?) {
+        // Storage can still be catching up with what the app did, so what that sets off stays quiet
+        if (quietIndexing) quietFor(QUIET_AFTER_MS)
         yield()
         synchronized(this) {
             previousCompletedState = IndexingState.Completed(error)
@@ -485,11 +577,20 @@ constructor(
     }
 
     @Synchronized
-    private fun dispatchLibraryChange(device: Boolean, user: Boolean) {
-        val changes = MusicRepository.Changes(device, user)
+    private fun dispatchLibraryChange(
+        device: Boolean,
+        user: Boolean,
+        removalOnly: Boolean = false,
+    ) {
+        val changes = MusicRepository.Changes(device, user, removalOnly)
         L.d("Dispatching library change [changes=$changes]")
         for (listener in updateListeners) {
             listener.onMusicChanges(changes)
         }
+    }
+
+    private companion object {
+        // How long after a quiet load that more loads still stay quiet
+        const val QUIET_AFTER_MS = 10 * 1000L
     }
 }

@@ -50,6 +50,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.eq.EqualizerAudioProcessor
@@ -626,6 +627,11 @@ class ExoPlaybackStateHolder(
         if (!auto && oldItem == newPosition.mediaItem) return
         val song = oldItem.song ?: return
         // Counts when it played to the end, or at least 30s / half of it before moving on
+        if (auto && oldPosition.positionMs < song.durationMs - 5_000L)
+            L.e(
+                "Song ended early: \"${song.name.resolve(context)}\" " +
+                    "stopped at ${oldPosition.positionMs}ms of ${song.durationMs}ms",
+            )
         val enough = oldPosition.positionMs >= minOf(30_000L, song.durationMs / 2)
         if (auto || enough) statsRepository.recordPlay(song.statsKey())
     }
@@ -679,8 +685,12 @@ class ExoPlaybackStateHolder(
     override fun onPlayerError(error: PlaybackException) {
         // TODO: Replace with no skipping and a notification instead
         // If there's any issue, just go to the next song.
-        L.e("Player error occurred")
-        L.e(error.stackTraceToString())
+        val song: Song? = player.currentMediaItem?.song
+        L.e(
+            error,
+            "Player error ${error.errorCodeName} on \"${song?.name?.resolve(context)}\" " +
+                "at ${player.currentPosition}ms of ${song?.durationMs}ms, skipping to next",
+        )
         player.prepare()
         playbackManager.next()
     }

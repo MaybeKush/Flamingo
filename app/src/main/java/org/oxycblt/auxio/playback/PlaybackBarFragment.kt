@@ -458,7 +458,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     if (tag != actionMode) {
                         setIconResource(R.drawable.sel_shuffle_state_24)
                         contentDescription = getString(R.string.desc_shuffle)
-                        setOnClickListener { playbackModel.toggleShuffled() }
+                        setOnClickListener { postDelayed({ playbackModel.toggleShuffled() }, 40) }
                         setOnLongClickListener(null)
                         isLongClickable = false
                         tag = actionMode

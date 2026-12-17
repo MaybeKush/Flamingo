@@ -116,6 +116,8 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
             getString(R.string.set_key_rescan) -> musicModel.rescan()
             getString(R.string.set_key_normalize) ->
                 NormalizeDialog().show(childFragmentManager, null)
+            getString(R.string.set_key_error_log) ->
+                ErrorLogDialog().show(childFragmentManager, null)
             getString(R.string.set_key_bulk_lyrics) -> startBulk(bulkTasks.findLyrics())
             getString(R.string.set_key_bulk_lyrics_cancel) -> bulkTasks.cancelLyrics()
             getString(R.string.set_key_bulk_waveforms) -> startBulk(bulkTasks.makeWaveforms())

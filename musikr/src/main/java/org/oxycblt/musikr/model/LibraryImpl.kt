@@ -23,6 +23,7 @@ import org.oxycblt.musikr.MutableLibrary
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.fs.Path
+import org.oxycblt.musikr.graph.MusicGraph
 import org.oxycblt.musikr.playlist.db.StoredPlaylists
 import org.oxycblt.musikr.playlist.interpret.PlaylistInterpreter
 import org.oxycblt.musikr.playlist.interpret.PrePlaylistInfo
@@ -112,6 +113,22 @@ internal data class LibraryImpl(
             }
         playlistImpl.core.prePlaylist.handle.delete()
         return copy(playlists = playlists - playlistImpl)
+    }
+
+    override fun withoutSongs(songs: Collection<Song>): MutableLibrary {
+        val gone = songs.mapTo(mutableSetOf()) { it.uid }
+        if (this.songs.none { it.uid in gone }) return this
+        val builder = MusicGraph.builder()
+        for (song in this.songs) if (song.uid !in gone) builder.add(song.preSong)
+        val rebuilt =
+            LibraryFactory.new().create(builder.build(), storedPlaylists, playlistInterpreter)
+                as LibraryImpl
+        val keptPlaylists =
+            playlists.mapTo(mutableSetOf()) { playlist ->
+                val kept = playlist.songs.mapNotNull { rebuilt.findSong(it.uid) }
+                PlaylistImpl(NewPlaylistCore(playlist.core.prePlaylist, kept))
+            }
+        return rebuilt.copy(playlists = keptPlaylists)
     }
 
     private class NewPlaylistCore(

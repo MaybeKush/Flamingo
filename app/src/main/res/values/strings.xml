@@ -261,7 +261,7 @@
     <string name="set_content_desc">Control how music and images are loaded</string>
     <string name="set_music">Music</string>
     <string name="set_observing">Automatic reloading</string>
-    <string name="set_observing_desc">Reload the music library whenever it changes (requires persistent notification)</string>
+    <string name="set_observing_desc">Reload the music library whenever songs are added, removed or changed, even while the app is closed</string>
     <string name="set_saf_multithread">Multithread File Exploration</string>
     <string name="set_saf_multithread_desc">Can be faster, but may behave worse with some devices or 3rd-party app folders</string>
     <string name="set_exclude_non_music">Exclude non-music</string>
@@ -468,6 +468,7 @@
 
     <string name="fmt_indexing">Loading your music library… (%1$d/%2$d)</string>
     <string name="fmt_deletion_info">Delete %s? This cannot be undone.</string>
+    <string name="fmt_delete_files_info">Delete %s from your device? The song files will be gone for good.</string>
 
     <string name="fmt_lib_song_count">Songs loaded: %d</string>
     <string name="fmt_lib_album_count">Albums loaded: %d</string>
@@ -501,4 +502,11 @@
     <string name="set_style_acrylic">Modern Acrylic</string>
     <string name="set_style_retro">Retro Pixel</string>
     <string name="set_style_glass">Frosted Glass</string>
+    <string name="set_troubleshoot">Troubleshooting</string>
+    <string name="set_error_log">Error log</string>
+    <string name="set_error_log_desc">See what went wrong, like songs that skipped by themselves</string>
+    <string name="lbl_error_log_copy">Copy</string>
+    <string name="lbl_error_log_clear">Clear</string>
+    <string name="lng_error_log_empty">Nothing has gone wrong yet</string>
+    <string name="lng_error_log_copied">Copied the error log</string>
 </resources>

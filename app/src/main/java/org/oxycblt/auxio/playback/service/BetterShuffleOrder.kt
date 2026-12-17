@@ -132,7 +132,8 @@ class BetterShuffleOrder(private val shuffled: IntArray) : ShuffleOrder {
                 shuffled[i] = shuffled[swapIndex]
                 shuffled[swapIndex] = i
             }
-            if (startIndex != -1) {
+            // Empty queue still reports index 0 as current, shuffle used to crash on it
+            if (startIndex in 0 until length) {
                 val startIndexInShuffled = shuffled.indexOf(startIndex)
                 val temp = shuffled[0]
                 shuffled[0] = shuffled[startIndexInShuffled]

@@ -18,6 +18,8 @@
  
 package org.oxycblt.auxio.home
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -25,6 +27,7 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.MenuCompat
@@ -103,6 +106,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var pendingImportTarget: Playlist? = null
     private var __pageTabs: List<MusicType>? = null
     private var __folderList = false
+    private var __spin: ObjectAnimator? = null
 
     /** Whether this page only shows playlists instead of the Home categories. */
     protected open val playlistsOnly: Boolean = false
@@ -212,6 +216,8 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     override fun onDestroyBinding(binding: FragmentHomeBinding) {
         super.onDestroyBinding(binding)
         storagePermissionLauncher = null
+        __spin?.cancel()
+        __spin = null
         binding.homeNormalToolbar.setOnMenuItemClickListener(null)
         __search?.hideKeyboard()
         __search = null
@@ -319,9 +325,43 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = heading + search
         }
+        placeIndexer()
+    }
+
+    // Right side of the title bar, or the top right when there is no title bar
+    private fun placeIndexer() {
+        val binding = requireBinding()
+        val inHeading: Boolean = binding.homeHeading.isVisible
+        val size: Int = requireContext().getDimenPixels(R.dimen.size_touchable_small)
+        val medium: Int = requireContext().getDimenPixels(R.dimen.spacing_medium)
+        val heading: Int = binding.homeHeading.layoutParams.height
         binding.homeIndexingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = heading + requireContext().getDimenPixels(R.dimen.spacing_medium)
+            topMargin = if (inHeading) (heading - size) / 2 else medium
+            marginEnd = medium
         }
+        // The title stops before it instead of going under it
+        val shown: Boolean = inHeading && binding.homeIndexingContainer.isVisible
+        binding.homeHeadingTitle.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginEnd = if (shown) size + medium else 0
+        }
+    }
+
+    private fun spinIndexer(spin: Boolean) {
+        val icon: View = requireBinding().homeIndexingIcon
+        icon.isInvisible = !spin
+        if (!spin) {
+            __spin?.cancel()
+            __spin = null
+            return
+        }
+        if (__spin != null) return
+        __spin =
+            ObjectAnimator.ofFloat(icon, View.ROTATION, 0f, 360f).apply {
+                duration = 1200L
+                interpolator = LinearInterpolator()
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
     }
 
     private fun pageTabs(): List<MusicType> =
@@ -389,6 +429,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         val binding = requireBinding()
         when (state) {
             is IndexingState.Completed -> {
+                spinIndexer(false)
                 binding.homeIndexingContainer.isInvisible = state.error == null
                 binding.homeIndexingProgress.isInvisible = state.error != null
                 binding.homeIndexingError.isInvisible = state.error == null
@@ -402,17 +443,24 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 }
             }
             is IndexingState.Indexing -> {
+                spinIndexer(true)
                 binding.homeIndexingContainer.isInvisible = false
                 binding.homeIndexingProgress.apply {
                     isInvisible = false
                     when (state.progress) {
                         is IndexingProgress.Songs -> {
                             isIndeterminate = false
-                            progress = state.progress.loaded
+                            // Max first, progress gets clamped to the old one otherwise
                             max = state.progress.explored
+                            progress = state.progress.loaded
                         }
+                        // Songs are done, the last step just builds the library. Switching to a
+                        // spinner here looked like a second load, so the ring stays full
                         is IndexingProgress.Indeterminate -> {
-                            isIndeterminate = true
+                            if (max > 0) {
+                                isIndeterminate = false
+                                progress = max
+                            } else isIndeterminate = true
                         }
                     }
                 }
@@ -420,8 +468,10 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             }
             null -> {
                 binding.homeIndexingContainer.isInvisible = true
+                spinIndexer(false)
             }
         }
+        placeIndexer()
     }
 
     private fun handlePlaylistDecision(decision: PlaylistDecision?) {

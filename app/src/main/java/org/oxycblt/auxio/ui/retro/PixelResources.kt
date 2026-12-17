@@ -91,7 +91,8 @@ val PIXEL_ICONS: Map<Int, Int> =
         R.drawable.ic_arrow_next_24 to R.drawable.ic_px_arrow_next_24,
         R.drawable.ic_repeat_all_next_24 to R.drawable.ic_px_repeat_all_next_24,
         R.drawable.sel_playing_state_24 to R.drawable.px_sel_playing_state_24,
-        R.drawable.sel_shuffle_state_24 to R.drawable.px_sel_shuffle_state_24,
+        // Both states look the same, a selector loses the pink tint after its first draw
+        R.drawable.sel_shuffle_state_24 to R.drawable.ic_px_shuffle_off_24,
     )
 
 /** Asked before the theme exists, so it reads the setting itself. */

@@ -27,6 +27,12 @@ interface FS {
     suspend fun explore(files: Channel<File>): Deferred<Result<Unit>>
 
     fun track(): Flow<FSUpdate>
+
+    /**
+     * A cheap summary of what [explore] would find. Two equal ones mean nothing changed in between.
+     * Null if it can't be told.
+     */
+    suspend fun fingerprint(): String? = null
 }
 
 sealed interface FSEntry {
@@ -52,7 +58,11 @@ data class File(
 ) : FSEntry
 
 sealed interface FSUpdate {
+    /** The folder's own provider said something changed, so it's worth a look right away. */
     data class LocationChanged(val location: Location.Opened?) : FSUpdate
+
+    /** The audio MediaStore knows about changed, check its fingerprint before doing anything. */
+    data object MediaChanged : FSUpdate
 }
 
 interface AddedMs {

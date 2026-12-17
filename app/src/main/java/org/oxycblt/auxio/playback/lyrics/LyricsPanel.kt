@@ -44,6 +44,8 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlin.math.abs
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverView
+import org.oxycblt.auxio.playback.gesture.SwipeDirection
+import org.oxycblt.auxio.playback.ui.SwipeTouchListener
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
 import org.oxycblt.auxio.ui.acrylic.PlayerBackdrop
@@ -70,6 +72,8 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     val lyricsView = LyricsView(context, onSeek)
     var onClose: () -> Unit = {}
     var onPlayPause: () -> Unit = {}
+    /** Swiped the strip to the next song (true) or the previous one. */
+    var onSwipe: (next: Boolean) -> Unit = {}
     /** 0 = hidden, 1 = fully open. Fires on every change, drags and animations included. */
     var onProgress: (Float) -> Unit = {}
     /** Fires when the panel settles on being open or closed. */
@@ -115,6 +119,7 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
     private var __dragging = false
     private var __fromList = false
     private var __seeking = false
+    private var __enterFrom = 0f
     private var __palette: AcrylicPalette? = null
 
     /** Matches the panel to the player in the acrylic theme. */
@@ -213,6 +218,8 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
             setRomanized(next)
         }
         findViewById<View>(R.id.lyrics_strip).setOnClickListener { onClose() }
+        findViewById<View>(R.id.lyrics_strip)
+            .setOnTouchListener(SwipeTouchListener(context, false, stripSwipe()))
         playPause.setOnClickListener { onPlayPause() }
         if (context.isRetro) pixelKeys()
         // Swallow taps so nothing leaks to the player underneath
@@ -269,7 +276,82 @@ class LyricsPanel(context: Context, private val onSeek: (Long) -> Unit) : FrameL
         title.text = name
         info.text = artist
         progressBar.max = (song.durationMs / 100).toInt()
+        // Came from a swipe, slide the new song in from the opposite side
+        if (__enterFrom == 0f) return
+        val from: Float = __enterFrom * width * 0.5f
+        __enterFrom = 0f
+        for (view in swipedViews()) {
+            view.animate().cancel()
+            view.translationX = from
+            view.alpha = 0f
+            view.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        }
     }
+
+    private fun swipedViews(): List<View> = listOf(cover, title, info)
+
+    // Same as the mini player, only left/right, drags up and down stay with the panel
+    private fun stripSwipe() =
+        object : SwipeTouchListener.Handler {
+            override val claimsDownDrag: Boolean = false
+
+            override fun onStart(direction: SwipeDirection): Boolean =
+                direction == SwipeDirection.LEFT || direction == SwipeDirection.RIGHT
+
+            override fun onDrag(direction: SwipeDirection, dx: Float, dy: Float) {
+                val fade: Float = (abs(dx) / (width * 0.6f).coerceAtLeast(1f)).coerceAtMost(1f)
+                for (view in swipedViews()) {
+                    view.translationX = dx
+                    view.alpha = 1f - fade
+                }
+            }
+
+            override fun onEnd(
+                direction: SwipeDirection,
+                dx: Float,
+                dy: Float,
+                vx: Float,
+                vy: Float,
+                cancelled: Boolean,
+            ) {
+                val far: Boolean = abs(dx) > width * 0.3f
+                val fast: Boolean = abs(vx) > 900f
+                val turnedBack: Boolean = far && fast && (dx < 0) != (vx < 0)
+                if (cancelled || turnedBack || !(far || fast)) {
+                    for (view in swipedViews()) view
+                        .animate()
+                        .translationX(0f)
+                        .alpha(1f)
+                        .setDuration(180)
+                        .start()
+                    return
+                }
+                val goingLeft: Boolean = if (far) dx < 0 else vx < 0
+                val sign: Float = if (goingLeft) -1f else 1f
+                for (view in swipedViews()) view
+                    .animate()
+                    .translationX(sign * width * 0.5f)
+                    .alpha(0f)
+                    .setDuration(110)
+                    .start()
+                __enterFrom = -sign
+                // Nothing to land on (end of queue) would leave it faded out
+                postDelayed(
+                    {
+                        if (__enterFrom == 0f) return@postDelayed
+                        __enterFrom = 0f
+                        for (view in swipedViews()) view
+                            .animate()
+                            .translationX(0f)
+                            .alpha(1f)
+                            .setDuration(180)
+                            .start()
+                    },
+                    700,
+                )
+                onSwipe(goingLeft)
+            }
+        }
 
     /** The search on browser and manual search buttons, for when nothing was found. */
     fun showEmptyActions(show: Boolean) {

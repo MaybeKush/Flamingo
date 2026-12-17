@@ -29,11 +29,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.util.Event
 import org.oxycblt.auxio.util.MutableEvent
+import org.oxycblt.auxio.util.deleteSongFiles
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -42,6 +44,9 @@ import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.playlist.ExportConfig
 import org.oxycblt.musikr.playlist.ExternalPlaylistManager
 import timber.log.Timber as L
+
+// How long the library reloads stay unshown after a deletion (the files go, then media rows lag)
+private const val DELETE_QUIET_MS = 30 * 1000L
 
 /**
  * A [ViewModel] providing data specific to the music loading process.
@@ -52,7 +57,7 @@ import timber.log.Timber as L
 class MusicViewModel
 @Inject
 constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val listSettings: ListSettings,
     private val musicRepository: MusicRepository,
 ) : ViewModel(), MusicRepository.UpdateListener, MusicRepository.IndexingListener {
@@ -117,15 +122,47 @@ constructor(
         listSettings.pendingSongSort = null
     }
 
+    /** Shows the cached library right away, without waiting for the service. */
+    fun preload() {
+        viewModelScope.launch(Dispatchers.IO) { musicRepository.preload() }
+    }
+
     /** Requests that the music library should be re-loaded while leveraging the cache. */
     fun refresh() {
         L.d("Refreshing library")
+        musicRepository.endQuiet()
         musicRepository.requestIndex(true)
+    }
+
+    /**
+     * Drops [songs] from the library at once, deletes the files and reloads in the background.
+     * [onNeedsApproval] gets the songs the app can't delete itself (main thread), the system asks.
+     */
+    fun deleteSongs(songs: List<Song>, onNeedsApproval: (List<Song>) -> Unit) {
+        if (songs.isEmpty()) return
+        // The storage changes on its own are about to be noticed too, none of it should show
+        musicRepository.quietFor(DELETE_QUIET_MS)
+        viewModelScope.launch(Dispatchers.IO) {
+            musicRepository.removeSongs(songs)
+            val refused: List<Song> = context.deleteSongFiles(songs)
+            if (refused.isEmpty()) {
+                reloadQuietly()
+                return@launch
+            }
+            withContext(Dispatchers.Main) { onNeedsApproval(refused) }
+        }
+    }
+
+    /** Reloads to match the files, without showing progress. */
+    fun reloadQuietly() {
+        musicRepository.quietFor(DELETE_QUIET_MS)
+        musicRepository.requestIndex(true, quiet = true)
     }
 
     /** Requests that the music library be re-loaded without the cache. */
     fun rescan() {
         L.d("Rescanning library")
+        musicRepository.endQuiet()
         musicRepository.requestIndex(false)
     }
 

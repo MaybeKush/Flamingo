@@ -159,4 +159,7 @@ interface MutableLibrary : Library {
      * @return a new [MutableLibrary] with the edited playlist
      */
     suspend fun deletePlaylist(playlist: Playlist): MutableLibrary
+
+    /** A copy without [songs] (and what ends up empty). In-memory only, nothing is deleted. */
+    fun withoutSongs(songs: Collection<Song>): MutableLibrary
 }

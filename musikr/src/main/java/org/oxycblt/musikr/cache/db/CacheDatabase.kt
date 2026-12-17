@@ -32,11 +32,13 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import org.oxycblt.musikr.tag.Date
 import org.oxycblt.musikr.util.correctWhitespace
 import org.oxycblt.musikr.util.splitEscaped
 
-@Database(entities = [CachedFileData::class], version = 70, exportSchema = false)
+@Database(entities = [CachedFileData::class], version = 71, exportSchema = false)
 internal abstract class CacheDatabase : RoomDatabase() {
     abstract fun readDao(): CacheReadDao
 
@@ -49,8 +51,20 @@ internal abstract class CacheDatabase : RoomDatabase() {
                     CacheDatabase::class.java,
                     "music_cache.db",
                 )
+                .addMigrations(MIGRATION_70_71)
                 .fallbackToDestructiveMigration(true)
                 .build()
+
+        // Old rows get their location filled in again the next time the file is seen
+        private val MIGRATION_70_71 =
+            object : Migration(70, 71) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN pathVolume TEXT")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN pathComponents TEXT")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN fileSize INTEGER")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN fileMimeType TEXT")
+                }
+            }
     }
 }
 
@@ -111,6 +125,11 @@ internal data class CachedFileData(
     val replayGainTrackAdjustment: Float?,
     val replayGainAlbumAdjustment: Float?,
     val coverId: String?,
+    // Where the file was, so the library can be built from the cache alone. Null on old rows
+    val pathVolume: String?,
+    val pathComponents: String?,
+    val fileSize: Long?,
+    val fileMimeType: String?,
 ) {
     object Converters {
         @TypeConverter

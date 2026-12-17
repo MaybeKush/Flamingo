@@ -31,6 +31,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.KeyShading
+import org.oxycblt.auxio.ui.retro.accentColor
 import org.oxycblt.auxio.ui.retro.addCutRect
 import org.oxycblt.auxio.util.getAttrColorCompat
 
@@ -64,9 +65,9 @@ class QueueOverlay(
     private val outerPath = Path()
     private val innerPath = Path()
     private val outline: Int = context.getColor(R.color.retro_outline)
-    private val pink: Int = context.getColor(R.color.retro_pink)
-    private val pinkLight: Int = context.getColor(R.color.retro_pink_light)
-    private val pinkDark: Int = context.getColor(R.color.retro_pink_dark)
+    private val pink: Int = context.accentColor
+    private val pinkLight: Int = context.getAttrColorCompat(R.attr.flamingoAccentLight).defaultColor
+    private val pinkDark: Int = context.getAttrColorCompat(R.attr.flamingoAccentDark).defaultColor
     private var selection: List<Int> = listOf()
     private var size = 0
     private var gap = -1

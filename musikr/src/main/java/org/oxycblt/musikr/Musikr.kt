@@ -22,11 +22,15 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import org.oxycblt.musikr.covers.Cover
+import org.oxycblt.musikr.covers.CoverResult
 import org.oxycblt.musikr.pipeline.EvaluateStep
 import org.oxycblt.musikr.pipeline.ExploreStep
 import org.oxycblt.musikr.pipeline.Explored
 import org.oxycblt.musikr.pipeline.ExtractStep
 import org.oxycblt.musikr.pipeline.Extracted
+import org.oxycblt.musikr.pipeline.RawPlaylist
+import org.oxycblt.musikr.pipeline.RawSong
 import org.oxycblt.musikr.util.merge
 import org.oxycblt.musikr.util.tryAsyncWith
 
@@ -52,6 +56,9 @@ interface Musikr {
      * @return A handle to the newly created library alongside further cleanup.
      */
     suspend fun run(onProgress: suspend (IndexingProgress) -> Unit = {}): LibraryResult
+
+    /** The last load as a library, from the cache alone. Quick, can hold gone files. */
+    suspend fun cached(): MutableLibrary?
 
     companion object {
         /**
@@ -112,6 +119,34 @@ private class MusikrImpl(
     private val extractStep: ExtractStep,
     private val evaluateStep: EvaluateStep,
 ) : Musikr {
+    override suspend fun cached(): MutableLibrary? {
+        val files = config.storage.cache.readAll()
+        if (files.isEmpty()) return null
+        val extracted = Channel<Extracted>(Channel.UNLIMITED)
+        // Songs of an album share a cover
+        val covers = HashMap<String, Cover?>()
+        for (cachedFile in files) {
+            val audio = cachedFile.audio ?: continue
+            val cover: Cover? =
+                audio.coverId?.let { id ->
+                    covers.getOrPut(id) {
+                        when (val result = config.storage.covers.obtain(id)) {
+                            is CoverResult.Hit -> result.cover
+                            else -> null
+                        }
+                    }
+                }
+            extracted.send(
+                RawSong(cachedFile.file, audio.properties, audio.tags, cover, cachedFile.addedMs),
+            )
+        }
+        for (playlist in config.storage.storedPlaylists.read()) extracted.send(
+            RawPlaylist(playlist),
+        )
+        extracted.close()
+        return evaluateStep.evaluate(extracted)
+    }
+
     override suspend fun run(onProgress: suspend (IndexingProgress) -> Unit) = coroutineScope {
         onProgress(IndexingProgress.Songs(0, 0))
         var explored = 0

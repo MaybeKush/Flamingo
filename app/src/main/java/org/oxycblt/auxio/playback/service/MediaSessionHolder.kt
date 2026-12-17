@@ -378,7 +378,7 @@ private constructor(
             PlaybackStateCompat.CustomAction.Builder(
                     PlaybackActions.ACTION_INC_REPEAT_MODE,
                     context.getString(R.string.desc_change_repeat),
-                    playbackManager.repeatMode.icon,
+                    playbackManager.repeatMode.notificationIcon,
                 )
                 .build()
         state.addCustomAction(repeatAction)
@@ -531,7 +531,11 @@ private class PlaybackNotification(
         context: Context,
         repeatMode: RepeatMode,
     ): NotificationCompat.Action {
-        return buildAction(context, PlaybackActions.ACTION_INC_REPEAT_MODE, repeatMode.icon)
+        return buildAction(
+            context,
+            PlaybackActions.ACTION_INC_REPEAT_MODE,
+            repeatMode.notificationIcon,
+        )
     }
 
     private fun buildShuffleAction(
@@ -569,3 +573,7 @@ private class PlaybackNotification(
         private val EMPTY_BITMAP: Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
     }
 }
+
+// Greyed out when off, the system tints notification icons so only alpha survives
+private val RepeatMode.notificationIcon: Int
+    get() = if (this == RepeatMode.NONE) R.drawable.ic_repeat_off_notif_24 else icon

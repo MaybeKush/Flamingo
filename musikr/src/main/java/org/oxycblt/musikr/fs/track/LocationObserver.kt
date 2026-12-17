@@ -21,8 +21,10 @@ package org.oxycblt.musikr.fs.track
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore as AOSPMediaStore
 
 internal class LocationObserver(
     private val context: Context,
@@ -52,5 +54,23 @@ internal class LocationObserver(
 
     private companion object {
         const val REINDEX_DELAY_MS = 500L
+    }
+}
+
+/**
+ * Watches the audio MediaStore knows about. Any file that lands on the device shows up there within
+ * a second or so, however it got there, which the folder providers don't promise.
+ */
+internal fun observeAudio(context: Context, onUpdate: () -> Unit): List<LocationObserver> {
+    val uris = mutableListOf(AOSPMediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+    // Newer versions notify under the volume's own name instead of the generic one
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        uris.add(AOSPMediaStore.Audio.Media.getContentUri(AOSPMediaStore.VOLUME_EXTERNAL_PRIMARY))
+    return uris.mapNotNull {
+        try {
+            LocationObserver(context, it, onUpdate)
+        } catch (e: Exception) {
+            null
+        }
     }
 }

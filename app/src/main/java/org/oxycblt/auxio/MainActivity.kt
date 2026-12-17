@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        musicModel.preload()
         setupTheme()
         RetroSfx.setup(this)
         TouchFps.setup(this)

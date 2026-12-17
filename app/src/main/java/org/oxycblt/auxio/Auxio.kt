@@ -31,10 +31,13 @@ import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.list.sort.ShuffleSeed
 import org.oxycblt.auxio.migrate.DataFolder
+import org.oxycblt.auxio.music.MusicSettings
+import org.oxycblt.auxio.music.service.LibraryWatchJob
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.queue.QueueSlotsManager
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.CopyleftNoticeTree
+import org.oxycblt.auxio.util.ErrorLog
 import timber.log.Timber
 
 /**
@@ -50,6 +53,7 @@ class Auxio : Application() {
     @Inject lateinit var homeSettings: HomeSettings
     @Inject lateinit var queueSlots: QueueSlotsManager
     @Inject lateinit var dataFolder: DataFolder
+    @Inject lateinit var musicSettings: MusicSettings
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -58,6 +62,7 @@ class Auxio : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ErrorLog.attach(this)
         @Suppress("KotlinConstantConditions")
         if (
             BuildConfig.APPLICATION_ID != "org.oxycblt.auxio" &&
@@ -81,6 +86,10 @@ class Auxio : Application() {
         // Auxio instances.
         // TODO: Switch to static shortcuts
         // Binder call + icon load, keep it off the startup path
+        // The system forgets the watcher on reboot or force stop, a launch puts it back
+        thread(name = "library-watch") {
+            LibraryWatchJob.update(this, musicSettings.shouldBeObserving)
+        }
         thread(name = "shortcuts") {
             ShortcutManagerCompat.addDynamicShortcuts(
                 this,

@@ -41,6 +41,9 @@ interface Cache {
      * @return a [CacheResult] representing the result of the operation.
      */
     suspend fun read(file: File): CacheResult
+
+    /** Every entry that knows where its file was, no file system access. Can include gone files. */
+    suspend fun readAll(): List<CachedFile> = emptyList()
 }
 
 /**

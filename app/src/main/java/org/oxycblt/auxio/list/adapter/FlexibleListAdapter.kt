@@ -100,6 +100,22 @@ abstract class FlexibleListAdapter<T, VH : RecyclerView.ViewHolder>(
     fun getItem(at: Int) = differ.currentList[at]
 
     /**
+     * Takes the rows [matches] picks out of the list right away, before the data behind the list
+     * has caught up. The real update that follows finds nothing left to change.
+     */
+    fun removeNow(matches: (Any?) -> Boolean) {
+        val old: List<T> = differ.currentList
+        val at: Int = old.indexOfFirst { matches(it) }
+        if (at < 0) return
+        val kept: List<T> = old.filterNot { matches(it) }
+        val removed: Int = old.size - kept.size
+        // One row slides out, several are just diffed away
+        val instructions: UpdateInstructions =
+            if (removed == 1) UpdateInstructions.Remove(at, 1) else UpdateInstructions.Diff
+        update(kept, instructions)
+    }
+
+    /**
      * Update the adapter with new data.
      *
      * @param newList The new list of data to update with.

@@ -125,6 +125,7 @@ enum class LayoutArea(
         listOf(
             Choice("sort", R.string.lbl_sort),
             Choice("filter", R.string.lbl_filter_songs),
+            Choice("reload", R.string.lbl_reload_music),
             Choice("settings", R.string.set_root_title, locked = true),
             Choice("about", R.string.lbl_about),
         ),

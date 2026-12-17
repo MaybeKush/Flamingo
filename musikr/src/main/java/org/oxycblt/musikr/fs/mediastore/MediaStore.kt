@@ -30,6 +30,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.fs.AddedMs
 import org.oxycblt.musikr.fs.FS
 import org.oxycblt.musikr.fs.FSUpdate
@@ -39,7 +40,7 @@ import org.oxycblt.musikr.fs.path.MediaStorePathInterpreter
 import org.oxycblt.musikr.fs.path.VolumeManager
 import org.oxycblt.musikr.fs.saf.contentResolverSafe
 import org.oxycblt.musikr.fs.saf.useQuery
-import org.oxycblt.musikr.fs.track.LocationObserver
+import org.oxycblt.musikr.fs.track.observeAudio
 import org.oxycblt.musikr.util.tryAsyncWith
 
 /**
@@ -140,12 +141,21 @@ private constructor(
     }
 
     override fun track(): Flow<FSUpdate> = callbackFlow {
-        val observer =
-            LocationObserver(context, AOSPMediaStore.Audio.Media.EXTERNAL_CONTENT_URI) {
-                trySend(FSUpdate.LocationChanged(null))
-            }
-        awaitClose { observer.release() }
+        val observers = observeAudio(context) { trySend(FSUpdate.MediaChanged) }
+        awaitClose { observers.forEach { it.release() } }
     }
+
+    override suspend fun fingerprint(): String? =
+        withContext(Dispatchers.IO) {
+            val paths = query.filtered.map { it.path }
+            AudioFingerprint.read(
+                context,
+                pathInterpreterFactory,
+                include = paths.takeIf { query.mode == FilterMode.INCLUDE && it.isNotEmpty() },
+                exclude = if (query.mode == FilterMode.EXCLUDE) paths else listOf(),
+                excludeNonMusic = query.excludeNonMusic,
+            )
+        }
 
     data class Query(
         val mode: FilterMode,

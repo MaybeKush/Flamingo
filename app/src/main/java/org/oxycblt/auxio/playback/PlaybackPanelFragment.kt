@@ -431,7 +431,10 @@ class PlaybackPanelFragment :
         binding.playbackSkipPrev.setOnClickListener { playbackModel.prev() }
         binding.playbackPlayPause.setOnClickListener { playbackModel.togglePlaying() }
         binding.playbackSkipNext.setOnClickListener { playbackModel.next() }
-        binding.playbackShuffle.setOnClickListener { playbackModel.toggleShuffled() }
+        // Reordering the queue blocks the thread, let the button draw its new state first
+        binding.playbackShuffle.setOnClickListener {
+            it.postDelayed({ playbackModel.toggleShuffled() }, 40)
+        }
         binding.playbackSeekBack.setOnClickListener { playbackModel.stepBackwards() }
         binding.playbackSeekForward.setOnClickListener { playbackModel.stepForward() }
         binding.playbackMore.setOnClickListener {
@@ -800,6 +803,7 @@ class PlaybackPanelFragment :
             if (panel.isSearching) panel.endSearch() else toggleLyrics(false)
         }
         panel.onPlayPause = { playbackModel.togglePlaying() }
+        panel.onSwipe = { next -> if (next) playbackModel.next() else playbackModel.prev() }
         panel.onProgress = {
             playbackModel.lyricsProgress = it
             applyBottomPad(it)

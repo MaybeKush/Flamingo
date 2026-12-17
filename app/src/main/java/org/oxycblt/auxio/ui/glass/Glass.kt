@@ -77,7 +77,11 @@ private const val RADIUS = 5
 object GlassWall {
     private val panes: MutableSet<Drawable> =
         Collections.newSetFromMap(WeakHashMap<Drawable, Boolean>())
-    private val plain: Bitmap by lazy { plainWall() }
+    private var __plainAccent: Int = 0xFFFC1B63.toInt()
+    private var __plain: Bitmap? = null
+    private val plain: Bitmap
+        get() = __plain ?: plainWall(__plainAccent).also { __plain = it }
+
     private var __art: Bitmap? = null
     private var __animator: ValueAnimator? = null
 
@@ -89,6 +93,14 @@ object GlassWall {
 
     var progress = 1f
         private set
+
+    /** What shows with nothing playing follows the accent. */
+    fun useAccent(accent: Int) {
+        if (accent == __plainAccent) return
+        __plainAccent = accent
+        __plain = null
+        if (__art == null) redraw()
+    }
 
     fun watch(pane: Drawable) {
         panes.add(pane)
@@ -126,11 +138,16 @@ object GlassWall {
     }
 
     // For when nothing with a cover is playing
-    private fun plainWall(): Bitmap {
+    private fun plainWall(accent: Int): Bitmap {
         val bitmap: Bitmap = createBitmap(SIZE, SIZE)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFF251330.toInt())
-        canvas.drawBlob(SIZE * 0.15f, SIZE * 0.1f, SIZE * 0.75f, 0xFFD62A6E.toInt())
+        canvas.drawBlob(
+            SIZE * 0.15f,
+            SIZE * 0.1f,
+            SIZE * 0.75f,
+            ColorUtils.blendARGB(accent, Color.BLACK, 0.1f),
+        )
         canvas.drawBlob(SIZE * 0.95f, SIZE * 0.45f, SIZE * 0.65f, 0xFF6C38C4.toInt())
         canvas.drawBlob(SIZE * 0.2f, SIZE * 0.95f, SIZE * 0.7f, 0xFF30509E.toInt())
         return bitmap

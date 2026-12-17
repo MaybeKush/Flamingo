@@ -20,6 +20,7 @@ package org.oxycblt.musikr.cache.db
 
 import android.content.Context
 import android.net.Uri
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.oxycblt.musikr.cache.Audio
@@ -27,7 +28,12 @@ import org.oxycblt.musikr.cache.Cache
 import org.oxycblt.musikr.cache.CacheResult
 import org.oxycblt.musikr.cache.CachedFile
 import org.oxycblt.musikr.cache.MutableCache
+import org.oxycblt.musikr.fs.AddedMs
+import org.oxycblt.musikr.fs.Components
 import org.oxycblt.musikr.fs.File
+import org.oxycblt.musikr.fs.Path
+import org.oxycblt.musikr.fs.Volume
+import org.oxycblt.musikr.fs.path.VolumeManager
 import org.oxycblt.musikr.metadata.Properties
 import org.oxycblt.musikr.tag.parse.ParsedTags
 
@@ -36,59 +42,116 @@ import org.oxycblt.musikr.tag.parse.ParsedTags
  *
  * Create an instance with [from].
  */
-class DBCache private constructor(private val readDao: CacheReadDao) : Cache {
-    private var mapping: Map<Uri, CachedFileData>? = null
+class DBCache
+private constructor(private val context: Context?, private val readDao: CacheReadDao) : Cache {
+    @Volatile private var mapping: Map<Uri, CachedFileData>? = null
     private val mappingLock = Mutex()
 
-    override suspend fun read(file: File): CacheResult {
-        val currentMapping = mappingLock.withLock {
-            mapping ?: readDao.selectAllSongs().associateBy { it.uri }.also { mapping = it }
+    private suspend fun currentMapping(): Map<Uri, CachedFileData> = mappingLock.withLock {
+        mapping ?: readDao.selectAllSongs().associateBy { it.uri }.also { mapping = it }
+    }
+
+    /** Next read goes to the database again, call it after writing. */
+    internal fun invalidate() {
+        mapping = null
+    }
+
+    /** Whether the row for this file is missing where the file was, see [readAll]. */
+    internal suspend fun lacksLocation(file: File): Boolean =
+        currentMapping()[file.uri]?.pathComponents == null
+
+    override suspend fun readAll(): List<CachedFile> {
+        val volumeManager: VolumeManager = VolumeManager.from(context ?: return emptyList())
+        val volumes: List<Volume> = volumeManager.getVolumes()
+        val internal: Volume.Internal = volumeManager.getInternalVolume()
+        return currentMapping().values.mapNotNull { row ->
+            val volume: Volume =
+                decodeVolume(row.pathVolume, internal, volumes) ?: return@mapNotNull null
+            val components: String = row.pathComponents ?: return@mapNotNull null
+            val addedMs: Long = row.addedMs
+            val file =
+                File(
+                    uri = row.uri,
+                    path = Path(volume, Components.parseUnix(components)),
+                    addedMs =
+                        object : AddedMs {
+                            override suspend fun resolve() = addedMs
+                        },
+                    modifiedMs = row.modifiedMs,
+                    mimeType = row.fileMimeType ?: row.mimeType ?: return@mapNotNull null,
+                    size = row.fileSize ?: return@mapNotNull null,
+                    parent = null,
+                )
+            row.toCachedFile(file)
         }
-        val dbSong = currentMapping[file.uri] ?: return CacheResult.Miss(file)
+    }
+
+    override suspend fun read(file: File): CacheResult {
+        val dbSong = currentMapping()[file.uri] ?: return CacheResult.Miss(file)
         if (dbSong.modifiedMs != file.modifiedMs) {
             return CacheResult.Stale(file, dbSong.addedMs)
         }
-        val song =
-            CachedFile(
-                file,
-                dbSong.mimeType?.let {
-                    Audio(
-                        Properties(
-                            dbSong.mimeType,
-                            dbSong.durationMs!!,
-                            dbSong.bitrateKbps!!,
-                            dbSong.sampleRateHz!!,
-                        ),
-                        ParsedTags(
-                            musicBrainzId = dbSong.musicBrainzId,
-                            name = dbSong.name,
-                            sortName = dbSong.sortName,
-                            durationMs = dbSong.durationMs,
-                            track = dbSong.track,
-                            disc = dbSong.disc,
-                            subtitle = dbSong.subtitle,
-                            date = dbSong.date,
-                            albumMusicBrainzId = dbSong.albumMusicBrainzId,
-                            albumName = dbSong.albumName,
-                            albumSortName = dbSong.albumSortName,
-                            releaseTypes = dbSong.releaseTypes!!,
-                            artistMusicBrainzIds = dbSong.artistMusicBrainzIds!!,
-                            artistNames = dbSong.artistNames!!,
-                            artistSortNames = dbSong.artistSortNames!!,
-                            albumArtistMusicBrainzIds = dbSong.albumArtistMusicBrainzIds!!,
-                            albumArtistNames = dbSong.albumArtistNames!!,
-                            albumArtistSortNames = dbSong.albumArtistSortNames!!,
-                            genreNames = dbSong.genreNames!!,
-                            replayGainTrackAdjustment = dbSong.replayGainTrackAdjustment,
-                            replayGainAlbumAdjustment = dbSong.replayGainAlbumAdjustment,
-                        ),
-                        coverId = dbSong.coverId,
-                    )
-                },
-                addedMs = dbSong.addedMs,
-            )
-        return CacheResult.Hit(song)
+        return CacheResult.Hit(dbSong.toCachedFile(file))
     }
+
+    private fun CachedFileData.toCachedFile(file: File): CachedFile {
+        val dbSong = this
+        return CachedFile(
+            file,
+            dbSong.mimeType?.let {
+                Audio(
+                    Properties(
+                        dbSong.mimeType,
+                        dbSong.durationMs!!,
+                        dbSong.bitrateKbps!!,
+                        dbSong.sampleRateHz!!,
+                    ),
+                    ParsedTags(
+                        musicBrainzId = dbSong.musicBrainzId,
+                        name = dbSong.name,
+                        sortName = dbSong.sortName,
+                        durationMs = dbSong.durationMs,
+                        track = dbSong.track,
+                        disc = dbSong.disc,
+                        subtitle = dbSong.subtitle,
+                        date = dbSong.date,
+                        albumMusicBrainzId = dbSong.albumMusicBrainzId,
+                        albumName = dbSong.albumName,
+                        albumSortName = dbSong.albumSortName,
+                        releaseTypes = dbSong.releaseTypes!!,
+                        artistMusicBrainzIds = dbSong.artistMusicBrainzIds!!,
+                        artistNames = dbSong.artistNames!!,
+                        artistSortNames = dbSong.artistSortNames!!,
+                        albumArtistMusicBrainzIds = dbSong.albumArtistMusicBrainzIds!!,
+                        albumArtistNames = dbSong.albumArtistNames!!,
+                        albumArtistSortNames = dbSong.albumArtistSortNames!!,
+                        genreNames = dbSong.genreNames!!,
+                        replayGainTrackAdjustment = dbSong.replayGainTrackAdjustment,
+                        replayGainAlbumAdjustment = dbSong.replayGainAlbumAdjustment,
+                    ),
+                    coverId = dbSong.coverId,
+                )
+            },
+            addedMs = dbSong.addedMs,
+        )
+    }
+
+    private fun decodeVolume(
+        encoded: String?,
+        internal: Volume.Internal,
+        volumes: List<Volume>,
+    ): Volume? =
+        when {
+            encoded == null -> null
+            encoded == VOLUME_INTERNAL -> internal
+            encoded.startsWith(VOLUME_EXTERNAL) ->
+                volumes.firstOrNull {
+                    it is Volume.External && it.id == encoded.removePrefix(VOLUME_EXTERNAL)
+                }
+            encoded.startsWith(VOLUME_THIRD_PARTY) ->
+                Volume.ThirdParty(Uri.parse(encoded.removePrefix(VOLUME_THIRD_PARTY)))
+            else -> null
+        }
 
     companion object {
         /**
@@ -100,11 +163,12 @@ class DBCache private constructor(private val readDao: CacheReadDao) : Cache {
          * @param context The context to use to create the Room database.
          * @return A new instance of [DBCache].
          */
-        fun from(context: Context) = from(CacheDatabase.from(context))
+        fun from(context: Context) = from(context, CacheDatabase.from(context))
 
-        internal fun from(db: CacheDatabase) = DBCache(db.readDao())
+        internal fun from(context: Context, db: CacheDatabase) =
+            DBCache(context.applicationContext, db.readDao())
 
-        internal fun from(readDao: CacheReadDao) = DBCache(readDao)
+        internal fun from(readDao: CacheReadDao) = DBCache(null, readDao)
     }
 }
 
@@ -116,7 +180,16 @@ class DBCache private constructor(private val readDao: CacheReadDao) : Cache {
 class MutableDBCache
 private constructor(private val inner: DBCache, private val writeDao: CacheWriteDao) :
     MutableCache {
-    override suspend fun read(file: File) = inner.read(file)
+    // Files that hit but whose row doesn't know where the file is, written back at cleanup
+    private val backfill = ConcurrentLinkedQueue<CachedFile>()
+
+    override suspend fun read(file: File): CacheResult {
+        val result: CacheResult = inner.read(file)
+        if (result is CacheResult.Hit && inner.lacksLocation(file)) backfill.add(result.file)
+        return result
+    }
+
+    override suspend fun readAll(): List<CachedFile> = inner.readAll()
 
     override suspend fun write(cachedFile: CachedFile) {
         writeDao.updateSong(cachedFile.toDbData())
@@ -129,7 +202,11 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
     }
 
     override suspend fun cleanup(excluding: List<CachedFile>) {
+        val pending: List<CachedFile> = generateSequence { backfill.poll() }.toList()
+        if (pending.isNotEmpty()) writeAll(pending)
         writeDao.deleteExcludingUris(excluding.mapTo(mutableSetOf()) { it.file.uri.toString() })
+        // What was just written has to be seen by the next index
+        inner.invalidate()
     }
 
     companion object {
@@ -144,7 +221,7 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
          */
         fun from(context: Context): MutableDBCache {
             val db = CacheDatabase.from(context)
-            return MutableDBCache(DBCache.from(db), db.writeDao())
+            return MutableDBCache(DBCache.from(context, db), db.writeDao())
         }
 
         internal fun from(inner: DBCache, writeDao: CacheWriteDao) = MutableDBCache(inner, writeDao)
@@ -152,6 +229,17 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
         private const val BATCH_SIZE = 500
     }
 }
+
+private const val VOLUME_INTERNAL = "i"
+private const val VOLUME_EXTERNAL = "e:"
+private const val VOLUME_THIRD_PARTY = "t:"
+
+private fun Volume.encode(): String? =
+    when (this) {
+        is Volume.Internal -> VOLUME_INTERNAL
+        is Volume.External -> id?.let { VOLUME_EXTERNAL + it }
+        is Volume.ThirdParty -> VOLUME_THIRD_PARTY + uri
+    }
 
 private fun CachedFile.toDbData() =
     CachedFileData(
@@ -183,4 +271,8 @@ private fun CachedFile.toDbData() =
         replayGainTrackAdjustment = audio?.tags?.replayGainTrackAdjustment,
         replayGainAlbumAdjustment = audio?.tags?.replayGainAlbumAdjustment,
         coverId = audio?.coverId,
+        pathVolume = file.path.volume.encode(),
+        pathComponents = file.path.components.unixString,
+        fileSize = file.size,
+        fileMimeType = file.mimeType,
     )

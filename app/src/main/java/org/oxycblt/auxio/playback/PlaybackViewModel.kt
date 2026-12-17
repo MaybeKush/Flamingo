@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.list.adapter.then
@@ -255,7 +256,15 @@ constructor(
     /** Shuffle all songs in the music library. */
     fun shuffleAll() {
         L.d("Shuffling all songs")
-        playFromAllImpl(null, ShuffleMode.ON)
+        // Sorting a big library is slow, keep it off the main thread
+        viewModelScope.launch(Dispatchers.Default) {
+            val command: PlaybackCommand? = commandFactory.all(ShuffleMode.ON)
+            withContext(Dispatchers.Main) {
+                // Library isn't loaded yet, do it once it is
+                if (command == null) playDeferred(DeferredPlayback.ShuffleAll)
+                else playImpl(command)
+            }
+        }
     }
 
     /**
@@ -451,7 +460,7 @@ constructor(
     }
 
     private fun playImpl(command: PlaybackCommand?) {
-        val checked: PlaybackCommand = requireNotNull(command) { "Invalid playback parameters" }
+        val checked: PlaybackCommand = command ?: return L.w("Invalid playback parameters")
         val ask: Boolean = playbackSettings.queuedAction == QueuedAction.ASK
         if (ask && playbackManager.queuedSongs.isNotEmpty()) queuedPrompt.put(checked)
         else playbackManager.play(checked)
