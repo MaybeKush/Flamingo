@@ -56,7 +56,6 @@
     <string name="set_key_fade_skip" translatable="false">flamingo_fade_skip</string>
     <string name="set_key_speed" translatable="false">flamingo_speed</string>
     <string name="set_key_queue_end" translatable="false">flamingo_queue_end</string>
-    <string name="set_key_speed_button" translatable="false">flamingo_speed_button</string>
     <string name="set_key_scrobble_lastfm" translatable="false">flamingo_scrobble_lastfm</string>
     <string name="set_key_scrobble_librefm" translatable="false">flamingo_scrobble_librefm</string>
     <string name="set_key_scrobble_listenbrainz" translatable="false">flamingo_scrobble_listenbrainz</string>

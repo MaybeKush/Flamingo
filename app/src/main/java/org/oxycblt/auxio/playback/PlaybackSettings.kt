@@ -27,6 +27,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.replaygain.ReplayGainMode
 import org.oxycblt.auxio.playback.replaygain.ReplayGainPreAmp
 import org.oxycblt.auxio.settings.Settings
+import org.oxycblt.auxio.ui.LayoutArea
 import timber.log.Timber as L
 
 // Order matches values_queued_action
@@ -90,8 +91,6 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val speed: Float
         get() = speedTicks / SPEED_TICKS_NORMAL.toFloat()
 
-    /** Which player button the speed button replaces, 0 for none. */
-    val speedSlot: Int
     val fadePlay: Boolean
     val fadePause: Boolean
     val fadeSeek: Boolean
@@ -113,7 +112,7 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     }
 }
 
-class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Context) :
+class PlaybackSettingsImpl @Inject constructor(@ApplicationContext private val context: Context) :
     Settings.Impl<PlaybackSettings.Listener>(context), PlaybackSettings {
     override val playInListWith: PlaySong
         get() =
@@ -188,7 +187,7 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_repeat_pause), false)
 
     override val rememberPause: Boolean
-        get() = sharedPreferences.getBoolean(getString(R.string.set_key_remember_pause), false)
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_remember_pause), true)
 
     override val exitOnTaskRemoval: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_task_exit), false)
@@ -235,9 +234,6 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             sharedPreferences.edit { putInt(getString(R.string.set_key_speed), value) }
         }
 
-    override val speedSlot: Int
-        get() = sharedPreferences.getInt(getString(R.string.set_key_speed_button), 0)
-
     override val fadePlay: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_play), true)
 
@@ -251,6 +247,15 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_fade_skip), true)
 
     override fun migrate() {
+        // The speed button used to replace another one, now it's its own button in the layout
+        if (sharedPreferences.contains(OLD_KEY_SPEED_BUTTON)) {
+            val slot: Int = sharedPreferences.getInt(OLD_KEY_SPEED_BUTTON, 0)
+            OLD_SPEED_SLOTS.getOrNull(slot - 1)?.let {
+                LayoutArea.PLAYER.swap(context, it, "speed")
+            }
+            sharedPreferences.edit { remove(OLD_KEY_SPEED_BUTTON) }
+        }
+
         // MusicMode was converted to PlaySong in 3.2.0
         fun Int.migrateMusicMode() =
             when (this) {
@@ -323,5 +328,9 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
     private companion object {
         const val OLD_KEY_LIB_MUSIC_PLAYBACK_MODE = "auxio_library_playback_mode"
         const val OLD_KEY_DETAIL_MUSIC_PLAYBACK_MODE = "auxio_detail_playback_mode"
+        const val OLD_KEY_SPEED_BUTTON = "flamingo_speed_button"
+        // In the order of the old setting's entries
+        val OLD_SPEED_SLOTS =
+            listOf("eq", "sleep", "repeat", "shuffle", "edit", "playlist", "lyrics", "queue")
     }
 }

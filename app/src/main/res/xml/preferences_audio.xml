@@ -22,7 +22,7 @@
             app:title="@string/set_repeat_pause" />
 
         <SwitchPreferenceCompat
-            app:defaultValue="false"
+            app:defaultValue="true"
             app:key="@string/set_key_remember_pause"
             app:summary="@string/set_remember_pause_desc"
             app:title="@string/set_remember_pause" />
@@ -51,13 +51,6 @@
             app:entryValues="@array/values_seek_step"
             app:key="@string/set_key_seek_step"
             app:title="@string/set_seek_step" />
-
-        <org.oxycblt.auxio.settings.ui.IntListPreference
-            app:defaultValue="0"
-            app:entries="@array/entries_speed_button"
-            app:entryValues="@array/values_speed_button"
-            app:key="@string/set_key_speed_button"
-            app:title="@string/set_speed_button" />
 
     </PreferenceCategory>
 

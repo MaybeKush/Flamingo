@@ -77,6 +77,8 @@ enum class LayoutArea(
             Choice("playlist", R.string.lbl_playlist_add, 4),
             Choice("lyrics", R.string.lbl_lyrics, 5),
             Choice("queue", R.string.lbl_queue, 5),
+            // Past the last section, so it starts out hidden
+            Choice("speed", R.string.lbl_speed, 6),
         ),
     ),
     SELECTION(
@@ -305,6 +307,21 @@ enum class LayoutArea(
         val value: String = layout.joinToString("|") { it.joinToString(",") }
         prefs(context).edit().putString(name, value).apply()
     }
+
+    /** [first] and [second] trade places, hidden or not. */
+    fun swap(context: Context, first: String, second: String) =
+        save(
+            context,
+            load(context).map { keys ->
+                keys.map {
+                    when (it) {
+                        first -> second
+                        second -> first
+                        else -> it
+                    }
+                }
+            },
+        )
 
     fun reset(context: Context) = prefs(context).edit().remove(name).apply()
 

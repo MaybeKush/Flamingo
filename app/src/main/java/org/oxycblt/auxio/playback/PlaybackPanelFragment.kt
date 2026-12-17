@@ -169,7 +169,6 @@ class PlaybackPanelFragment :
     private var __queuePad = 0
     private var __fullCover = false
     @Inject lateinit var loudnessRepository: LoudnessRepository
-    private var __speedSlot = 0
     private var __rating = 0
     private var __rateWidth = 0
     private val listModel: ListViewModel by activityViewModels()
@@ -840,8 +839,8 @@ class PlaybackPanelFragment :
     // Hold the star, drag right for more stars, the rating is whatever you let go on
     @SuppressLint("ClickableViewAccessibility")
     private fun arrangeButtons(binding: FragmentPlaybackPanelBinding) {
-        val views: MutableMap<String, View> =
-            mutableMapOf(
+        val views: Map<String, View> =
+            mapOf(
                 "rate" to binding.playbackRate,
                 "more" to binding.playbackMore,
                 "eq" to binding.playbackSlotEq,
@@ -852,14 +851,8 @@ class PlaybackPanelFragment :
                 "playlist" to binding.playbackSlotPlaylist,
                 "queue" to binding.playbackSlotQueue,
                 "lyrics" to binding.playbackLyrics,
+                "speed" to binding.playbackSpeed,
             )
-        // The speed button takes over another one's spot
-        (binding.playbackSpeed.parent as? ViewGroup)?.removeView(binding.playbackSpeed)
-        __speedSlot = playbackSettings.speedSlot
-        SPEED_SLOTS.getOrNull(__speedSlot - 1)?.let { key ->
-            views[key]?.let { (it.parent as? ViewGroup)?.removeView(it) }
-            views[key] = binding.playbackSpeed
-        }
         LayoutArea.PLAYER.arrange(
             requireContext(),
             views,
@@ -1040,7 +1033,6 @@ class PlaybackPanelFragment :
     override fun onResume() {
         super.onResume()
         updateSeekButtons(requireBinding())
-        if (__speedSlot != playbackSettings.speedSlot) arrangeButtons(requireBinding())
         updateSpeed(requireBinding())
     }
 
@@ -1383,9 +1375,6 @@ class PlaybackPanelFragment :
     }
 
     private companion object {
-        // Same order as the speed button setting
-        val SPEED_SLOTS =
-            listOf("eq", "sleep", "repeat", "shuffle", "edit", "playlist", "lyrics", "queue")
         val FADE_STOPS = floatArrayOf(0f, 1f / 3f, 2f / 3f, 1f)
     }
 }

@@ -178,29 +178,6 @@
     <string name="lbl_speed">Playback speed</string>
     <string name="lbl_speed_reset">Reset to 1×</string>
     <string name="fmt_speed">%.2f×</string>
-    <string name="set_speed_button">Speed button replaces</string>
-    <string-array name="entries_speed_button">
-        <item>Nothing, no speed button</item>
-        <item>Equalizer</item>
-        <item>Sleep timer</item>
-        <item>Repeat</item>
-        <item>Shuffle</item>
-        <item>Edit tags</item>
-        <item>Add to playlist</item>
-        <item>Lyrics</item>
-        <item>Queue</item>
-    </string-array>
-    <integer-array name="values_speed_button">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-        <item>8</item>
-    </integer-array>
     <string name="fmt_eq_output">Playing through: %s</string>
     <string name="lbl_eq_separate">Separate settings for this output</string>
     <string name="lbl_eq_speaker">Phone speaker</string>
