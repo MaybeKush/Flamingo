@@ -37,8 +37,6 @@ import com.google.android.material.bottomsheet.BackportBottomSheetDialogFragment
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.shape.MaterialShapeDrawable
 import javax.inject.Inject
-import org.oxycblt.auxio.ui.retro.isRetro
-import org.oxycblt.auxio.ui.retro.pixelDress
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.unlikelyToBeNull
 import timber.log.Timber as L
@@ -178,7 +176,7 @@ abstract class ViewBindingBottomSheetDialogFragment<VB : ViewBinding> :
             // One swipe down closes it, no stopping at the half way state
             behavior.skipCollapsed = true
             behavior.setHideFriction(HIDE_FRICTION)
-            if (context.isRetro) pixelDress(sheet = true)
+            skinDress(sheet = true)
         }
 
         override fun onStart() {

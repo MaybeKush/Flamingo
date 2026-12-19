@@ -21,9 +21,13 @@ package org.oxycblt.auxio.playback.queue
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.doOnLayout
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
@@ -50,10 +54,19 @@ import org.oxycblt.auxio.playback.QueueEnd
 import org.oxycblt.auxio.playback.showQueueEnds
 import org.oxycblt.auxio.ui.LayoutArea
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.ui.acrylic.AcrylicViewModel
+import org.oxycblt.auxio.ui.acrylic.PaletteAnimator
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.isLiveGlass
+import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.orShuffled
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelKey
 import org.oxycblt.auxio.ui.setShuffleListener
+import org.oxycblt.auxio.ui.tintKeys
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getAttrColorCompat
@@ -80,9 +93,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     private var __group: QueueGroupDrag? = null
     private var touchHelper: ItemTouchHelper? = null
     private var overlay: QueueOverlay? = null
+    private var __paletteAnimator: PaletteAnimator? = null
     private val __hideUndo = Runnable { binding?.queueUndoBar?.isVisible = false }
     private val __refresh = Runnable { if (binding != null) updateQueue() }
     private val homeModel: HomeViewModel by activityViewModels()
+    private val acrylicModel: AcrylicViewModel by activityViewModels()
     private val queueZoom by lazy {
         ZoomController(
             requireContext(),
@@ -157,6 +172,13 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
             binding.queueEndButton.pixelKey()
             binding.queueOpenQueues.pixelKey()
         }
+        skinSelectionBar(binding)
+        glassTopRow(binding)
+        // Acrylic's button row sits on the same dark as the songs, no lighter band above them
+        if (requireContext().isAcrylic)
+            (binding.queueStopToggle.parent as View).setBackgroundColor(
+                requireContext().queueRowColor,
+            )
         binding.queueOpenQueues.setOnClickListener {
             QueuesDialog().show(childFragmentManager, "queues")
         }
@@ -253,11 +275,47 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
     }
 
+    // Selection bar and its keys match the queue sheet they sit on
+    private fun skinSelectionBar(binding: FragmentQueueBinding) {
+        val bar: View = binding.queueSelectionBar
+        // Live glass shows the sheet's slab through it instead
+        if (requireContext().isGlass)
+            bar.background =
+                if (requireContext().isLiveGlass) null
+                else GlassDrawable(GlassTint.PANE, rim = true)
+        if (!requireContext().isAcrylic) return
+        val animator =
+            PaletteAnimator({ bar.isShown }) {
+                bar.setBackgroundColor(it.floor)
+                bar.tintKeys(it.primary)
+            }
+        __paletteAnimator = animator
+        collectImmediately(acrylicModel.palette, animator::show)
+    }
+
+    // The list scrolls up under the buttons, they sit on a piece of the same glass as the sheet
+    private fun glassTopRow(binding: FragmentQueueBinding) {
+        if (!requireContext().isLiveGlass) return
+        val row = binding.queueStopToggle.parent as View
+        val frame = binding.queueRecycler.parent as View
+        // Drawn over the list, no shadow
+        row.translationZ = 1f
+        row.outlineProvider = null
+        row.doOnLayout {
+            frame.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = -row.height }
+            binding.queueRecycler.updatePadding(top = row.height)
+        }
+        val player: View? = parentFragment?.view?.findViewById(R.id.playback_panel_fragment)
+        row.liveGlass(player, binding.queueRecycler, tint = GlassTint.BAR, header = true)
+    }
+
     override fun onDestroyBinding(binding: FragmentQueueBinding) {
         __placed = false
         __group?.cancel()
         __group = null
         binding.queueUndoBar.removeCallbacks(__hideUndo)
+        __paletteAnimator?.cancel()
+        __paletteAnimator = null
         binding.queueRecycler.removeCallbacks(__refresh)
         super.onDestroyBinding(binding)
         touchHelper = null
@@ -438,9 +496,11 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
 
     private fun updateDivider() {
         val binding = requireBinding()
+        // Live glass is one slab top to bottom, a line would cut it
         binding.queueDivider.isInvisible =
-            (binding.queueRecycler.layoutManager as LinearLayoutManager)
-                .findFirstCompletelyVisibleItemPosition() < 1
+            binding.context.isLiveGlass ||
+                (binding.queueRecycler.layoutManager as LinearLayoutManager)
+                    .findFirstCompletelyVisibleItemPosition() < 1
     }
 
     // Row positions are off until a waiting edit is shown

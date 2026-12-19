@@ -539,6 +539,12 @@ constructor(
         playbackManager.prev()
     }
 
+    // Swipes already showed the previous song, so never rewind the current one instead
+    fun prevSong() {
+        val index: Int = pagerQueue.value.index
+        if (index > 0) playbackManager.goto(index - 1) else prev()
+    }
+
     /**
      * Add a [Song] to the top of the queue.
      *

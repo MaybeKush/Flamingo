@@ -60,6 +60,7 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.FeatherButton
+import org.oxycblt.auxio.ui.skinDress
 
 // Order matters, when several land together only the lowest one in this list is heard.
 // Buttons are counted apart, so what a button does can't drown it out
@@ -441,6 +442,6 @@ class SfxDialogBuilder(context: Context, theme: Int = 0) :
     override fun create(): AlertDialog =
         super.create().also {
             RetroSfx.watch(it)
-            if (context.isRetro) it.pixelDress()
+            it.skinDress()
         }
 }

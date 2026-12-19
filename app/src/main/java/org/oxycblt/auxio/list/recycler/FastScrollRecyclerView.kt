@@ -297,6 +297,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         __deadSpace = (rootView.getTag(R.id.tag_edge_dead_space) as? EdgeDeadSpace)?.widthPx() ?: 0
         thumbPadding.left = __deadSpace
         thumbPadding.right = __deadSpace
+        // Lists that start below glass bars keep the thumb out from under them
+        thumbPadding.top = paddingTop
         if (!showingThumb) {
             thumbView.translationX = hiddenThumbOffset()
         }

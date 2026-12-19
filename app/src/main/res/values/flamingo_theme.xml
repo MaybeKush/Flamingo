@@ -55,6 +55,22 @@
         <item name="flamingoAcrylic">true</item>
         <item name="flamingoRowBackground">@android:color/transparent</item>
         <item name="colorOnSurfaceVariant">#DEDEDE</item>
+        <item name="flamingoSelectionBg">@drawable/acrylic_selection_bg</item>
+        <item name="flamingoHeaderBackground">@drawable/acrylic_header_bg</item>
+        <!-- Menus and drop downs glow with the accent -->
+        <item name="popupMenuBackground">@drawable/acrylic_popup_bg</item>
+        <item name="popupMenuStyle">@style/Widget.Flamingo.Acrylic.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/Widget.Flamingo.Acrylic.PopupMenu</item>
+        <item name="listPopupWindowStyle">@style/Widget.Flamingo.Acrylic.ListPopup</item>
+        <item name="android:listPopupWindowStyle">@style/Widget.Flamingo.Acrylic.ListPopup</item>
+    </style>
+
+    <style name="Widget.Flamingo.Acrylic.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/acrylic_popup_bg</item>
+    </style>
+
+    <style name="Widget.Flamingo.Acrylic.ListPopup" parent="Widget.Material3.PopupMenu.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/acrylic_popup_bg</item>
     </style>
 
     <!-- On top of the accent while a song with a bright cover plays -->

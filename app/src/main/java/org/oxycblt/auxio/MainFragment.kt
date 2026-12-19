@@ -26,10 +26,12 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -145,6 +147,7 @@ import org.oxycblt.auxio.ui.glass.GlassWall
 import org.oxycblt.auxio.ui.glass.allButtons
 import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
+import org.oxycblt.auxio.ui.glass.isLiveGlass
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.glass.popIn
 import org.oxycblt.auxio.ui.orShuffled
@@ -162,6 +165,7 @@ import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.ui.retro.pixelStrip
 import org.oxycblt.auxio.ui.retro.syncPixelStrip
 import org.oxycblt.auxio.ui.setShuffleListener
+import org.oxycblt.auxio.ui.tintKeys
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.confirmDelete
@@ -225,7 +229,6 @@ class MainFragment :
     private var __popAnim: ValueAnimator? = null
     private var __selectPopAnim: ValueAnimator? = null
     // A swipe between tabs brings the buttons in already shown
-    private var __swipedAt = 0L
     // How far scrolling down has pushed the nav bar and player off screen, in px
     private var __hideOffset = 0f
     private var __hideDistance = 0f
@@ -563,6 +566,7 @@ class MainFragment :
         __retro = context.isRetro
         if (__retro) setupRetro(binding)
         if (context.isGlass) setupGlass(binding)
+        if (!__retro) highlightTabs(binding)
 
         // --- VIEWMODEL SETUP ---
         // This has to be done here instead of the playback panel to make sure that it's prioritized
@@ -738,9 +742,13 @@ class MainFragment :
             itemIconTintList = ColorStateList.valueOf(Color.WHITE)
         }
         binding.mainSheetScrim.background = GlassDrawable(GlassTint.PAGE)
-        binding.queueFragment.background = GlassDrawable(GlassTint.PLAYER)
         binding.queuePill?.background = null
-        binding.queueHandleWrapper?.let { handle -> darkenQueueHandle(binding, handle) }
+        if (binding.queueHandleWrapper != null && requireContext().isLiveGlass) {
+            glassQueueSlab(binding)
+        } else {
+            binding.queueFragment.background = GlassDrawable(GlassTint.PLAYER)
+            binding.queueHandleWrapper?.let { handle -> darkenQueueHandle(binding, handle) }
+        }
         GlassWall.useAccent(
             requireContext()
                 .getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
@@ -779,6 +787,27 @@ class MainFragment :
             targets = binding.mainActionRow.children.toList(),
         )
         binding.mainSelectScroller.liveGlass(list, peek, tint = GlassTint.BAR, bar = true)
+    }
+
+    // Handle, pill and list are one slab of glass over the player, the top edge bends over the pill
+    private fun glassQueueSlab(binding: FragmentMainBinding) {
+        val sheet: View = binding.queueSheet
+        binding.queueFragment.background = null
+        // The sheet behavior puts its own background on at the first layout, this goes after it
+        sheet.doOnPreDraw {
+            val size = RectF(0f, 0f, sheet.width.toFloat(), sheet.height.toFloat())
+            val corner: Float =
+                (sheet.background as? MaterialShapeDrawable)
+                    ?.shapeAppearanceModel
+                    ?.topLeftCornerSize
+                    ?.getCornerSize(size) ?: 0f
+            sheet.liveGlass(
+                binding.playbackPanelFragment,
+                tint = GlassTint.BAR,
+                corner = { corner },
+                bar = true,
+            )
+        }
     }
 
     // The player's dark glass stops where the handle starts, so the handle gets the same piece of
@@ -836,6 +865,7 @@ class MainFragment :
             button.setTextColor(swatch.content)
         }
         binding.mainSelectScroller.setBackgroundColor(palette.floor)
+        binding.mainSelectScroller.tintKeys(palette.primary)
         val fab: Swatch = binding.homeShuffleFab.swatchOver(root, palette, blobs::colorAt)
         binding.homeShuffleFab.backgroundTintList = fab.fillList
         binding.homeShuffleFab.imageTintList = ColorStateList.valueOf(fab.content)
@@ -868,6 +898,19 @@ class MainFragment :
             )
         binding.mainNavBar.itemActiveIndicatorColor =
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 0x33))
+        highlightTabs(binding)
+    }
+
+    // The open tab's whole quarter of the bar lights up instead of Material's pill, in its color
+    private fun highlightTabs(binding: FragmentMainBinding) {
+        val nav = binding.mainNavBar
+        val color: Int = nav.itemActiveIndicatorColor?.defaultColor ?: Color.TRANSPARENT
+        nav.isItemActiveIndicatorEnabled = false
+        val cell = StateListDrawable()
+        cell.addState(intArrayOf(android.R.attr.state_checked), ColorDrawable(color))
+        val ripple: ColorStateList =
+            nav.itemRippleColor ?: ColorStateList.valueOf(Color.TRANSPARENT)
+        nav.itemBackground = RippleDrawable(ripple, cell, ColorDrawable(Color.WHITE))
     }
 
     // The full player is opaque and sits under the mini player, gone by 40% of a pull down
@@ -1299,7 +1342,6 @@ class MainFragment :
 
     // The swipe already was the animation, a page transition on top of it flashes black
     private fun swipeTo(page: Int) {
-        __swipedAt = SystemClock.uptimeMillis()
         val binding = requireBinding()
         val host: FragmentManager =
             binding.exploreNavHost.getFragment<NavHostFragment>().childFragmentManager
@@ -1412,8 +1454,6 @@ class MainFragment :
         updateFabVisibility(binding, songs, isFastScrolling, homeModel.currentTabType.value)
     }
 
-    private fun swipedLately(): Boolean = SystemClock.uptimeMillis() - __swipedAt < SWIPE_QUIET_MS
-
     // No point in any of these buttons with an empty library
     private fun updateActionRow() {
         val binding = binding ?: return
@@ -1428,7 +1468,7 @@ class MainFragment :
         val target: Float = if (selecting) 1f else 0f
         // Cross-fades already ease in, only a row that just shows up gets the pop
         if (target == __selectFadeTarget && !rowWasShown && binding.mainActionRow.isVisible)
-            if (requireContext().isGlass && !swipedLately()) {
+            if (requireContext().isGlass) {
                 __popAnim?.cancel()
                 __popAnim = popIn(binding.mainActionRow.children.toList())
             }
@@ -2097,7 +2137,6 @@ class MainFragment :
         val PAGE_IDS: Set<Int> = PAGES.values.toSet()
         const val ACTION_ROW_GAP = 8
         const val RESTORE_GIVE_UP_MS = 15000L
-        const val SWIPE_QUIET_MS = 800L
         const val MAX_SCROLL_STEP = 150
 
         val FAB_HIDE_FROM_USER_FIELD: Method by

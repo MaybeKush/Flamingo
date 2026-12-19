@@ -131,7 +131,7 @@ class AuxioService :
         val mediaNotification = playbackFragment.notification
         if (mediaNotification != null) {
             if (change == ForegroundListener.Change.MEDIA_SESSION) {
-                startForeground(mediaNotification.code, mediaNotification.build())
+                tryStartForeground(mediaNotification)
             }
             // Nothing changed, but don't show anything music related since we can always
             // index during playback.
@@ -139,7 +139,7 @@ class AuxioService :
         } else {
             musicFragment.createNotification {
                 if (it != null) {
-                    startForeground(it.code, it.build())
+                    tryStartForeground(it)
                     isForeground = true
                 } else {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -147,6 +147,15 @@ class AuxioService :
                     playbackFragment.handleForegroundLeft()
                 }
             }
+        }
+    }
+
+    // Indexing can kick in from the background where foreground starts are not allowed
+    private fun tryStartForeground(notification: ForegroundServiceNotification) {
+        try {
+            startForeground(notification.code, notification.build())
+        } catch (e: IllegalStateException) {
+            Timber.w("Foreground start not allowed, continuing in background")
         }
     }
 

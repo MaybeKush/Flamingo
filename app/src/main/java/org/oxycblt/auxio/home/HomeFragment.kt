@@ -38,6 +38,7 @@ import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
@@ -73,10 +74,15 @@ import org.oxycblt.auxio.ui.acrylic.applyAcrylicPage
 import org.oxycblt.auxio.ui.acrylic.isAcrylic
 import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
 import org.oxycblt.auxio.ui.acrylic.swatchOver
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isLiveGlass
+import org.oxycblt.auxio.ui.glass.isSeeThrough
+import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.getAttrResourceId
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
@@ -107,6 +113,7 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var __pageTabs: List<MusicType>? = null
     private var __folderList = false
     private var __spin: ObjectAnimator? = null
+    private var __topBars = 0
 
     /** Whether this page only shows playlists instead of the Home categories. */
     protected open val playlistsOnly: Boolean = false
@@ -134,8 +141,10 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         binding.root.applyAcrylicPage()
         binding.homeAppbar.applyAcrylic()
         // Category heading sits above the list like the other headers
-        if (requireContext().isRetro)
-            binding.homeHeading.setBackgroundResource(R.drawable.px_header_bg)
+        if (requireContext().isRetro || requireContext().isSeeThrough)
+            binding.homeHeading.setBackgroundResource(
+                requireContext().getAttrResourceId(R.attr.flamingoHeaderBackground),
+            )
         if (requireContext().isAcrylic) {
             binding.root.onPlacesChanged({ listOf(binding.homeHeading) }) {
                 tintHeading(binding, acrylicModel.palette.value)
@@ -180,6 +189,18 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         binding.homeContent.setOnApplyWindowInsetsListener { view, insets ->
             view.updatePadding(top = insets.systemBarInsetsCompat.top)
             insets
+        }
+        // Live glass bars bend the list, so it scrolls under them instead of stopping below them
+        if (requireContext().isLiveGlass) {
+            binding.homePager.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                padPage(binding)
+            }
+            binding.homeHeading.liveGlass(binding.homePager, tint = GlassTint.BAR, header = true)
+            binding.homeSearch.root.liveGlass(
+                binding.homePager,
+                tint = GlassTint.BAR,
+                header = true,
+            )
         }
         binding.homeAppbar.addOnOffsetChangedListener(
             FadingToolbarOffsetListener(binding.homeToolbar, binding.homeContent),
@@ -322,10 +343,28 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             if (binding.homeHeading.isVisible) binding.homeHeading.layoutParams.height else 0
         val search: Int = if (bar.isVisible) bar.layoutParams.height else 0
         bar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = heading }
+        __topBars = heading + search
+        val under: Boolean = requireContext().isLiveGlass
         binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = heading + search
+            topMargin = if (under) 0 else heading + search
         }
+        if (under) padPage(binding)
         placeIndexer()
+    }
+
+    // The page's list starts below the bars and scrolls up under them
+    private fun padPage(binding: FragmentHomeBinding) {
+        val list: RecyclerView = firstList(binding.homePager) ?: return
+        if (list.paddingTop != __topBars) list.updatePadding(top = __topBars)
+    }
+
+    private fun firstList(view: View): RecyclerView? {
+        if (view is RecyclerView) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) firstList(view.getChildAt(i))?.let {
+            return it
+        }
+        return null
     }
 
     // Right side of the title bar, or the top right when there is no title bar

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark frosted glass over the blurred cover. Surfaces stay solid for dialogs and menus -->
+    <!-- Dark frosted glass over the blurred cover. Surfaces stay solid, dialogs and sheets get the frosted pane from code -->
     <style name="Theme.Flamingo.Glass">
         <item name="android:colorBackground">#17121F</item>
         <item name="colorSurface">#17121F</item>
@@ -20,6 +20,8 @@
         <item name="flamingoGlass">true</item>
         <item name="flamingoRowBackground">@android:color/transparent</item>
         <item name="flamingoRowRadius">18dp</item>
+        <item name="flamingoSelectionBg">@drawable/glass_selection_bg</item>
+        <item name="flamingoHeaderBackground">@drawable/glass_header_bg</item>
         <item name="flamingoCornerSize">18dp</item>
         <item name="flamingoSheetCornerSize">28dp</item>
         <item name="flamingoOutline">#38FFFFFF</item>
@@ -40,5 +42,19 @@
         <item name="flamingoPlayingText">#FFFFFF</item>
         <item name="flamingoPlayingRow">#4DFC1B63</item>
         <item name="flamingoPlayingSubText">#FFE3ED</item>
+        <!-- Menus and drop downs on a frosted pane with the rim -->
+        <item name="popupMenuBackground">@drawable/glass_popup_bg</item>
+        <item name="popupMenuStyle">@style/Widget.Flamingo.Glass.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/Widget.Flamingo.Glass.PopupMenu</item>
+        <item name="listPopupWindowStyle">@style/Widget.Flamingo.Glass.ListPopup</item>
+        <item name="android:listPopupWindowStyle">@style/Widget.Flamingo.Glass.ListPopup</item>
+    </style>
+
+    <style name="Widget.Flamingo.Glass.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/glass_popup_bg</item>
+    </style>
+
+    <style name="Widget.Flamingo.Glass.ListPopup" parent="Widget.Material3.PopupMenu.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/glass_popup_bg</item>
     </style>
 </resources>

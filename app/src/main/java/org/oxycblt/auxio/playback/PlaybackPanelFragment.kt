@@ -30,12 +30,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +83,7 @@ import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.ui.RATING_PAD_DP
 import org.oxycblt.auxio.playback.ui.RATING_SLOT_DP
 import org.oxycblt.auxio.playback.ui.RATING_STAR_DP
+import org.oxycblt.auxio.playback.ui.RATING_THICK_DP
 import org.oxycblt.auxio.playback.ui.RatingSliderView
 import org.oxycblt.auxio.playback.ui.StyledSeekBar
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
@@ -898,13 +901,14 @@ class PlaybackPanelFragment :
             stripParams,
         )
         binding.playbackContent.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            fitRatingSlider(binding, slider)
             placeRatingStrip(binding, slider, strip)
         }
         var moved = false
         var dragging = false
         var downX = 0f
-        // The rate button can be anywhere, so the touch gets mapped into the slider
-        var offset = 0f
+        // The rate button can be anywhere and scaled, so touches go by screen x
+        var origin = 0f
         val slop: Int = ViewConfiguration.get(requireContext()).scaledTouchSlop
         // The next song can start while the finger is still down
         var rated: Song? = null
@@ -915,15 +919,23 @@ class PlaybackPanelFragment :
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     moved = false
                     dragging = false
-                    downX = event.x
-                    slider.x = sliderLeft(binding, slider, rateArea(binding))
-                    slider.y = (rateArea(binding).bottom - slider.height).toFloat()
-                    val touched = Rect(0, 0, view.width, view.height)
-                    binding.playbackContent.offsetDescendantRectToMyCoords(view, touched)
-                    offset = touched.left - slider.x
+                    downX = event.rawX
+                    val area: Rect = rateArea(binding)
+                    slider.x = sliderLeft(binding, slider, area)
+                    slider.y = (area.bottom - slider.height).toFloat()
+                    val at = IntArray(2)
+                    binding.playbackContent.getLocationOnScreen(at)
+                    origin = at[0] + slider.x
+                    // Acrylic keys take their colors from what's behind them, so does the bar
+                    if (requireContext().isAcrylic) {
+                        val key = binding.playbackRate
+                        val fill: Int? = key.backgroundTintList?.defaultColor
+                        val content: Int? = key.iconTint?.defaultColor
+                        if (fill != null && content != null) slider.tint(fill, content)
+                    }
                     slider.show()
                     // Straight onto the star under the finger
-                    slider.setRating(slider.ratingAt(event.x + offset).coerceAtLeast(1))
+                    slider.setRating(slider.ratingAt(event.rawX - origin).coerceAtLeast(1))
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     // The strip is only stars, not a key
                     if (view === binding.playbackRate) RetroSfx.tapped(view)
@@ -931,10 +943,10 @@ class PlaybackPanelFragment :
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && abs(event.x - downX) < slop) return@OnTouchListener true
+                    if (!dragging && abs(event.rawX - downX) < slop) return@OnTouchListener true
                     dragging = true
                     val before: Int = slider.rating
-                    slider.setRating(slider.ratingAt(event.x + offset))
+                    slider.setRating(slider.ratingAt(event.rawX - origin))
                     if (slider.rating != before) {
                         moved = true
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -992,10 +1004,18 @@ class PlaybackPanelFragment :
         val scale: Float = area.width().toFloat() / button.width.coerceAtLeast(1)
         val iconWidth: Float = (button.icon?.intrinsicWidth ?: 0) * scale
         val firstStar: Float =
-            area.left + (area.width() - iconWidth) / 2f + RATING_STAR_DP * density / 2
-        val left: Float = firstStar - (RATING_PAD_DP + RATING_SLOT_DP / 2) * density
+            area.left + (area.width() - iconWidth) / 2f + RATING_STAR_DP * density * scale / 2
+        val left: Float = firstStar - (RATING_PAD_DP + RATING_SLOT_DP / 2) * density * scale
         val room: Int = maxOf(0, binding.playbackContent.width - slider.measuredWidth)
         return left.coerceIn(0f, room.toFloat())
+    }
+
+    // Slider as thick and as scaled as the rate button is drawn
+    private fun fitRatingSlider(binding: FragmentPlaybackPanelBinding, slider: RatingSliderView) {
+        val button = binding.playbackRate
+        if (!button.isVisible || button.height <= 0) return
+        val area: Rect = rateArea(binding)
+        slider.fit(area.height(), area.height().toFloat() / button.height)
     }
 
     // Only on the cover rows, in the other rows it would catch taps between buttons
@@ -1210,6 +1230,9 @@ class PlaybackPanelFragment :
         button.icon = icon
         button.updateLayoutParams<ViewGroup.LayoutParams> {
             width = maxOf(__rateWidth, icon.intrinsicWidth + (18 * density).toInt())
+            // Pixel art's row scale already makes it this thin
+            if (!requireContext().isRetro) height = (RATING_THICK_DP * density).toInt()
+            (this as? LinearLayout.LayoutParams)?.gravity = Gravity.CENTER_VERTICAL
         }
     }
 

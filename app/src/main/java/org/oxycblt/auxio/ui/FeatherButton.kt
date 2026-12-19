@@ -21,7 +21,9 @@ package org.oxycblt.auxio.ui
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
@@ -44,12 +46,20 @@ import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.acrylic.tintPill
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.retro.PixelKey
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.isRetro
@@ -87,11 +97,25 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
     private var __alpha = 0f
     private var __anim: ValueAnimator? = null
     private val __pixel: Boolean = context.isRetro
+    // Skins that draw a key, side by side they need a gap
+    private val __keyed: Boolean = __pixel || context.isGlass || context.isAcrylic
 
     init {
         // Pixel art gets a physical key instead of the blob and feathers
         if (__pixel) background = PixelKey(context)
+        // Glass and Acrylic get a squircle key, the blob still shows on it
+        if (context.isGlass) background = squircleKey(GlassTint.MILK, GlassTint.RIM)
+        if (context.isAcrylic) {
+            background = squircleKey(Color.WHITE, ACRYLIC_EDGE)
+            tintPill((AcrylicTheme.palette ?: AcrylicPalette.DEFAULT).primary)
+        }
     }
+
+    private fun squircleKey(fill: Int, edge: Int): Drawable =
+        MaterialShapeDrawable(SQUIRCLE).apply {
+            fillColor = ColorStateList.valueOf(fill)
+            setStroke(resources.displayMetrics.density, edge)
+        }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (isEnabled && !__pixel) {
@@ -139,7 +163,7 @@ class FeatherButton @JvmOverloads constructor(context: Context, attrs: Attribute
         // Keys side by side need a gap
         val params: ViewGroup.MarginLayoutParams =
             layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        if (!__pixel || params.marginStart != 0) return
+        if (!__keyed || params.marginStart != 0) return
         val gap: Int = (3 * resources.displayMetrics.density).toInt()
         params.marginStart = gap
         params.marginEnd = gap
@@ -430,3 +454,9 @@ private fun openBubble(anchor: View, accent: Int): TextView {
 }
 
 private const val BUBBLE_COLOR = 0xF2101012.toInt()
+
+/** Acrylic keys inside this view take [swatch]. */
+fun View.tintKeys(swatch: Swatch) {
+    if (this is FeatherButton) tintPill(swatch)
+    if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).tintKeys(swatch)
+}

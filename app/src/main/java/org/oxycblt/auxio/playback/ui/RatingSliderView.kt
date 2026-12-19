@@ -23,6 +23,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -36,12 +37,20 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.FeatherButton
+import org.oxycblt.auxio.ui.acrylic.AcrylicPalette
+import org.oxycblt.auxio.ui.acrylic.AcrylicTheme
+import org.oxycblt.auxio.ui.acrylic.Swatch
+import org.oxycblt.auxio.ui.acrylic.isAcrylic
+import org.oxycblt.auxio.ui.addSquircle
+import org.oxycblt.auxio.ui.glass.GlassDrawable
+import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.retro.PixelPanel
 import org.oxycblt.auxio.ui.retro.RetroSfx
 import org.oxycblt.auxio.ui.retro.Sfx
@@ -56,17 +65,29 @@ import org.oxycblt.auxio.ui.retro.pixelSteps
 const val RATING_SLOT_DP = 29.6f
 const val RATING_PAD_DP = 6f
 const val RATING_STAR_DP = 24f
+// How thick the rating bar is, the pixel art player's rate key as drawn (36dp row at 0.8)
+const val RATING_THICK_DP = 28.8f
 
 class RatingSliderView(context: Context, private val vertical: Boolean = false) : View(context) {
     var rating = 0
         private set
 
     private val density: Float = resources.displayMetrics.density
-    private val slot: Float = RATING_SLOT_DP * density
-    private val pad: Float = RATING_PAD_DP * density
-    private val starSize: Float = RATING_STAR_DP * density
+    private var __thickness: Int = (RATING_THICK_DP * density).toInt()
+    // Whole thing drawn smaller to sit over a rate key that's scaled down
+    private var __scale = 1f
+    private val slot: Float
+        get() = RATING_SLOT_DP * density * __scale
+
+    private val pad: Float
+        get() = RATING_PAD_DP * density * __scale
+
+    private val starSize: Float
+        get() = RATING_STAR_DP * density * __scale
+
     private val scales = FloatArray(STARS) { 1f }
     private val bounds = RectF()
+    private val outline = Path()
     private val retro: Boolean = context.isRetro
     private val filled =
         ContextCompat.getDrawable(
@@ -92,9 +113,32 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
             strokeWidth = 1.5f * density
             color = accent
         }
+    // Acrylic swaps these for the key's colors
+    private var __on: Int = accent
+    private var __off: Int = dim
+    // Frosted pane under the stars in Glass
+    private val glass: GlassDrawable? =
+        if (context.isGlass) GlassDrawable(GlassTint.PLAYER) else null
 
     init {
         elevation = if (retro) 0f else 8 * density
+        if (glass != null) {
+            strokePaint.color = GlassTint.RIM
+            strokePaint.strokeWidth = density
+        }
+        if (context.isAcrylic) {
+            val swatch: Swatch = (AcrylicTheme.palette ?: AcrylicPalette.DEFAULT).primary
+            tint(swatch.fill, swatch.content)
+        }
+    }
+
+    /** Acrylic colors, [fill] behind the stars and [content] for the lit ones and the edge. */
+    fun tint(fill: Int, content: Int) {
+        backgroundPaint.color = fill
+        strokePaint.color = content
+        __on = content
+        __off = ColorUtils.setAlphaComponent(content, 0x80)
+        invalidate()
     }
 
     /**
@@ -104,6 +148,15 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
     fun ratingAt(position: Float): Int {
         val along: Float = if (vertical) measuredHeight - position else position
         return ceil((along - pad) / slot).toInt().coerceIn(0, STARS)
+    }
+
+    /** Matches a rate key [thickness] px thick, drawn at [scale] of its size. */
+    fun fit(thickness: Int, scale: Float) {
+        if (thickness <= 0 || (thickness == __thickness && scale == __scale)) return
+        __thickness = thickness
+        __scale = scale
+        // Can't ask for a new layout in the middle of one
+        post { requestLayout() }
     }
 
     fun setRating(value: Int) {
@@ -167,24 +220,34 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val long: Int = (pad * 2 + slot * STARS).toInt()
-        val short: Int = (36 * density).toInt()
-        if (vertical) setMeasuredDimension(short, long) else setMeasuredDimension(long, short)
+        if (vertical) setMeasuredDimension(__thickness, long)
+        else setMeasuredDimension(long, __thickness)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val radius: Float = min(width, height) / 2f
         bounds.set(0f, 0f, width.toFloat(), height.toFloat())
         if (panel != null) {
             panel.setBounds(0, 0, width, height)
             panel.draw(canvas)
         } else {
-            canvas.drawRoundRect(bounds, radius, radius, backgroundPaint)
+            // Same squircle as the rate key under it
+            outline.rewind()
+            outline.addSquircle(bounds)
+            if (glass != null) {
+                canvas.save()
+                canvas.clipPath(outline)
+                glass.setBounds(0, 0, width, height)
+                glass.draw(canvas)
+                canvas.restore()
+            } else canvas.drawPath(outline, backgroundPaint)
             bounds.inset(strokePaint.strokeWidth / 2, strokePaint.strokeWidth / 2)
-            canvas.drawRoundRect(bounds, radius, radius, strokePaint)
+            outline.rewind()
+            outline.addSquircle(bounds)
+            canvas.drawPath(outline, strokePaint)
         }
         for (i in 0 until STARS) {
             val star = if (i < rating) filled else empty
-            star.setTint(if (i < rating) accent else dim)
+            star.setTint(if (i < rating) __on else __off)
             val along: Float = pad + slot * (i + 0.5f)
             val half: Float = starSize / 2 * scales[i]
             val cx: Float = if (vertical) width / 2f else along

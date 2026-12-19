@@ -68,6 +68,7 @@ private const val BEND_DP = 26f
  * @param tint Laid over the glass
  * @param corner Radius for lenses that aren't buttons
  * @param bar For bars at the bottom of the screen, only their top edge curves
+ * @param header For bars a list scrolls under from below, only their bottom edge curves
  * @param shown How much of the [sources] is left in the glass, 0 to 1
  * @param melt How far the glass has faded out, 0 to 1. The bottom edge goes first
  */
@@ -79,6 +80,7 @@ private class LiveGlass(
     private val tint: Int,
     private val corner: () -> Float,
     private val bar: Boolean,
+    private val header: Boolean,
     private val shown: () -> Float,
     private val melt: () -> Float,
 ) : Drawable(), ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
@@ -111,7 +113,7 @@ private class LiveGlass(
 
     init {
         GlassWall.watch(this)
-        val blur: Float = (if (bar) BAR_BLUR_DP else LENS_BLUR_DP) * density * SHRINK
+        val blur: Float = (if (bar || header) BAR_BLUR_DP else LENS_BLUR_DP) * density * SHRINK
         content.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
         host.addOnAttachStateChangeListener(this)
         if (host.isAttachedToWindow) onViewAttachedToWindow(host)
@@ -282,7 +284,7 @@ private class LiveGlass(
             path.rewind()
             path.addLens(lenses[i], radius)
             canvas.drawPath(path, tintPaint)
-            if (!bar) canvas.drawPath(path, rimPaint)
+            if (!bar && !header) canvas.drawPath(path, rimPaint)
         }
     }
 
@@ -342,7 +344,8 @@ private class LiveGlass(
         box.offset(-left.toFloat(), -top.toFloat())
         // Edges pushed outside the clip don't curve
         if (bar) box.bottom += pad * 2
-        if (bar && radius == 0f) box.inset(-pad * 2, 0f)
+        if (header) box.top -= pad * 2
+        if ((bar || header) && radius == 0f) box.inset(-pad * 2, 0f)
         val reachX: Float = if (lens.squircle) squircleReach(box.width(), box.height()) else 0f
         val reachY: Float = if (lens.squircle) squircleReach(box.height(), box.width()) else 0f
         val shape = listOf(box.left, box.top, box.right, box.bottom, radius, reachX)
@@ -424,6 +427,7 @@ fun View.liveGlass(
     tint: Int = GlassTint.LENS,
     corner: () -> Float = { 0f },
     bar: Boolean = false,
+    header: Boolean = false,
     shown: () -> Float = { 1f },
     melt: () -> Float = { 0f },
 ) {
@@ -432,5 +436,5 @@ fun View.liveGlass(
     val parents: List<ViewParent> = generateSequence<ViewParent>(parent) { it.parent }.toList()
     val behind: List<View> =
         sources.filterNotNull().filterNot { source -> parents.any { it === source } }
-    background = LiveGlass(this, behind, targets, tint, corner, bar, shown, melt)
+    background = LiveGlass(this, behind, targets, tint, corner, bar, header, shown, melt)
 }

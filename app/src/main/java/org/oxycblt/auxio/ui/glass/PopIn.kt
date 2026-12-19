@@ -27,13 +27,15 @@ import androidx.core.view.children
 import com.google.android.material.button.MaterialButton
 import kotlin.random.Random
 
-private const val MIN_LIFETIME_MS = 200L
+private const val MIN_LIFETIME_MS = 250L
+private const val MAX_TILT = 55f
 
 // Glass buttons that would just appear grow from nothing instead, each one crooked by its own
 // angle and taking its own time. The lenses follow the scale and rotation
 fun popIn(buttons: List<View>, delay: Long = 0): ValueAnimator {
-    val tilts = FloatArray(buttons.size) { Random.nextFloat() * 90f - 45f }
-    val lifetimes = LongArray(buttons.size) { 200L + Random.nextLong(151L) }
+    val tilts = FloatArray(buttons.size) { (Random.nextFloat() * 2f - 1f) * MAX_TILT }
+    // 0.5s give or take 0.25s
+    val lifetimes = LongArray(buttons.size) { MIN_LIFETIME_MS + Random.nextLong(501L) }
     val total: Long = lifetimes.maxOrNull() ?: MIN_LIFETIME_MS
     val apply = { elapsedMs: Float ->
         buttons.forEachIndexed { i, button ->

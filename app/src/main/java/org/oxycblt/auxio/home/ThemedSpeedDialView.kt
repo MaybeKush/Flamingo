@@ -54,6 +54,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.retro.FrameGate
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelFab
+import org.oxycblt.auxio.ui.skinPanel
 import org.oxycblt.auxio.ui.squircle
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getAttrResourceId
@@ -294,11 +295,12 @@ class ThemedSpeedDialView : SpeedDialView {
                 useCompatPadding = false
                 setContentPadding(spacingSmall, spacingSmall, spacingSmall, spacingSmall)
                 background =
-                    MaterialShapeDrawable.createWithElevationOverlay(context).apply {
-                        fillColor = labelBackgroundColor
-                        elevation = labelElevation
-                        setCornerSize(cornerRadius.toFloat())
-                    }
+                    context.skinPanel(cornerRadius.toFloat())
+                        ?: MaterialShapeDrawable.createWithElevationOverlay(context).apply {
+                            fillColor = labelBackgroundColor
+                            elevation = labelElevation
+                            setCornerSize(cornerRadius.toFloat())
+                        }
                 foreground = null
                 (getChildAt(0) as TextView).apply {
                     TextViewCompat.setTextAppearance(

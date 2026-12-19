@@ -26,6 +26,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.util.TypedValue
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
@@ -47,6 +48,10 @@ val Context.isGlass: Boolean
 /** Themes where the page shows through rows and bars. */
 val Context.isSeeThrough: Boolean
     get() = isAcrylic || isGlass
+
+// Glass that bends what's behind it, older phones only get the static blur
+val Context.isLiveGlass: Boolean
+    get() = isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 // Laid over the blur. Panes are lighter than the page, so they read as raised
 object GlassTint {

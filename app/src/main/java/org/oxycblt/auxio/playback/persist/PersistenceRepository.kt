@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.playback.persist
 
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.musikr.MusicParent
@@ -83,7 +85,11 @@ constructor(
         )
     }
 
-    override suspend fun saveState(state: PlaybackStateManager.SavedState?): Boolean {
+    // Not cancellable, a cancel between the clear and the write would wipe the saved state
+    override suspend fun saveState(state: PlaybackStateManager.SavedState?): Boolean =
+        withContext(NonCancellable) { writeState(state) }
+
+    private suspend fun writeState(state: PlaybackStateManager.SavedState?): Boolean {
         try {
             playbackStateDao.nukeState()
             queueDao.nukeHeap()

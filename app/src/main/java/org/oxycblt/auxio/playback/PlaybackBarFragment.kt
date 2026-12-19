@@ -170,7 +170,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                     .start()
                 __enterFrom = -sign
                 root.postDelayed({ if (__enterFrom != 0f) resetSwiped() }, 700)
-                if (goingLeft) playbackModel.next() else playbackModel.prev()
+                if (goingLeft) playbackModel.next() else playbackModel.prevSong()
             }
         }
     private var __enterFrom = 0f

@@ -266,11 +266,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startPlayback() {
-        startService(
-            Intent(this, AuxioService::class.java)
-                .setAction(AuxioService.ACTION_START)
-                .putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_ACTIVITY),
-        )
+        try {
+            startService(
+                Intent(this, AuxioService::class.java)
+                    .setAction(AuxioService.ACTION_START)
+                    .putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_ACTIVITY),
+            )
+        } catch (e: IllegalStateException) {
+            // Resumed while the system still counts us as background, next resume retries
+            L.w("Service start not allowed yet")
+        }
 
         if (!startIntentAction(intent)) {
             // No intent action to do, just restore the previously saved state.

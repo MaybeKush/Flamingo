@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Acrylic menus: near black with an accent glow from the top corner, soft edge -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#F20C0B0F" />
+            <corners android:radius="?attr/flamingoCornerSize" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.15"
+                android:centerY="0"
+                android:endColor="#00000000"
+                android:gradientRadius="180dp"
+                android:startColor="@color/acrylic_popup_glow"
+                android:type="radial" />
+            <corners android:radius="?attr/flamingoCornerSize" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <stroke
+                android:width="1dp"
+                android:color="#24FFFFFF" />
+            <corners android:radius="?attr/flamingoCornerSize" />
+            <padding
+                android:bottom="6dp"
+                android:top="6dp" />
+        </shape>
+    </item>
+</layer-list>

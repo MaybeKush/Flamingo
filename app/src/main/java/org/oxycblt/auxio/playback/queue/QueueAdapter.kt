@@ -180,7 +180,7 @@ class QueueAdapter(
 }
 
 // See-through in acrylic and glass, so the song's colors show behind the list
-private val Context.queueRowColor: Int
+val Context.queueRowColor: Int
     get() =
         when {
             isAcrylic -> 0x66000000
