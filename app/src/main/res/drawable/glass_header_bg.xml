@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Headers sit on a lighter frosted pane with the rim, inset so it reads as a raised strip -->
+<!-- Library title on older phones, a lighter frosted pane with the rim, inset so it reads as a raised strip -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetBottom="2dp"
     android:insetLeft="8dp"

@@ -56,7 +56,6 @@
         <item name="flamingoRowBackground">@android:color/transparent</item>
         <item name="colorOnSurfaceVariant">#DEDEDE</item>
         <item name="flamingoSelectionBg">@drawable/acrylic_selection_bg</item>
-        <item name="flamingoHeaderBackground">@drawable/acrylic_header_bg</item>
         <!-- Menus and drop downs glow with the accent -->
         <item name="popupMenuBackground">@drawable/acrylic_popup_bg</item>
         <item name="popupMenuStyle">@style/Widget.Flamingo.Acrylic.PopupMenu</item>

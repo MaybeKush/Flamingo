@@ -27,6 +27,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -148,6 +149,7 @@ import org.oxycblt.auxio.ui.glass.allButtons
 import org.oxycblt.auxio.ui.glass.glassAccent
 import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.isLiveGlass
+import org.oxycblt.auxio.ui.glass.isSeeThrough
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.glass.popIn
 import org.oxycblt.auxio.ui.orShuffled
@@ -257,6 +259,7 @@ class MainFragment :
             }
         }
     private var __destId = R.id.home_fragment
+    private var __navReach = 0
     private var __page = R.id.home_fragment
     private val __navSfx = NavSfx()
     private val navDestinationListener =
@@ -567,6 +570,7 @@ class MainFragment :
         if (__retro) setupRetro(binding)
         if (context.isGlass) setupGlass(binding)
         if (!__retro) highlightTabs(binding)
+        if (context.isSeeThrough) reachTabsDown(binding)
 
         // --- VIEWMODEL SETUP ---
         // This has to be done here instead of the playback panel to make sure that it's prioritized
@@ -901,6 +905,16 @@ class MainFragment :
         highlightTabs(binding)
     }
 
+    // Tab highlights draw down into the bar's gesture padding, redone when that changes
+    private fun reachTabsDown(binding: FragmentMainBinding) {
+        binding.mainNavBar.clipChildren = false
+        binding.mainNavBar.clipToPadding = false
+        (binding.mainNavBar.getChildAt(0) as? ViewGroup)?.clipChildren = false
+        binding.mainNavBar.addOnLayoutChangeListener { nav, _, _, _, _, _, _, _, _ ->
+            if (nav.paddingBottom != __navReach) highlightTabs(binding)
+        }
+    }
+
     // The open tab's whole quarter of the bar lights up instead of Material's pill, in its color
     private fun highlightTabs(binding: FragmentMainBinding) {
         val nav = binding.mainNavBar
@@ -910,7 +924,11 @@ class MainFragment :
         cell.addState(intArrayOf(android.R.attr.state_checked), ColorDrawable(color))
         val ripple: ColorStateList =
             nav.itemRippleColor ?: ColorStateList.valueOf(Color.TRANSPARENT)
-        nav.itemBackground = RippleDrawable(ripple, cell, ColorDrawable(Color.WHITE))
+        // Glass and Acrylic light the tab all the way down, through the gesture bar under it
+        val reach: Int = if (requireContext().isSeeThrough) nav.paddingBottom else 0
+        __navReach = reach
+        val lit = InsetDrawable(cell, 0, 0, 0, -reach)
+        nav.itemBackground = RippleDrawable(ripple, lit, ColorDrawable(Color.WHITE))
     }
 
     // The full player is opaque and sits under the mini player, gone by 40% of a pull down

@@ -75,14 +75,13 @@ import org.oxycblt.auxio.ui.acrylic.isAcrylic
 import org.oxycblt.auxio.ui.acrylic.onPlacesChanged
 import org.oxycblt.auxio.ui.acrylic.swatchOver
 import org.oxycblt.auxio.ui.glass.GlassTint
+import org.oxycblt.auxio.ui.glass.isGlass
 import org.oxycblt.auxio.ui.glass.isLiveGlass
-import org.oxycblt.auxio.ui.glass.isSeeThrough
 import org.oxycblt.auxio.ui.glass.liveGlass
 import org.oxycblt.auxio.ui.retro.isRetro
 import org.oxycblt.auxio.ui.retro.pixelSteps
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.getAttrResourceId
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.safeLaunch
@@ -114,6 +113,8 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var __folderList = false
     private var __spin: ObjectAnimator? = null
     private var __topBars = 0
+    private var __headingHeight = 0
+    private var __statusTop = 0
 
     /** Whether this page only shows playlists instead of the Home categories. */
     protected open val playlistsOnly: Boolean = false
@@ -138,13 +139,15 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onBindingCreated(binding: FragmentHomeBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+        __headingHeight = binding.homeHeading.layoutParams.height
         binding.root.applyAcrylicPage()
         binding.homeAppbar.applyAcrylic()
         // Category heading sits above the list like the other headers
-        if (requireContext().isRetro || requireContext().isSeeThrough)
-            binding.homeHeading.setBackgroundResource(
-                requireContext().getAttrResourceId(R.attr.flamingoHeaderBackground),
-            )
+        if (requireContext().isRetro)
+            binding.homeHeading.setBackgroundResource(R.drawable.px_header_bg)
+        // Glass only raises the library title, not the headers in lists
+        if (requireContext().isGlass)
+            binding.homeHeading.setBackgroundResource(R.drawable.glass_header_bg)
         if (requireContext().isAcrylic) {
             binding.root.onPlacesChanged({ listOf(binding.homeHeading) }) {
                 tintHeading(binding, acrylicModel.palette.value)
@@ -186,8 +189,15 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         }
 
         // No top bar anymore, so the pages have to clear the status bar themselves
+        // Live glass takes the heading up under the status bar instead, the list scrolls there too
         binding.homeContent.setOnApplyWindowInsetsListener { view, insets ->
-            view.updatePadding(top = insets.systemBarInsetsCompat.top)
+            val top: Int = insets.systemBarInsetsCompat.top
+            if (requireContext().isLiveGlass) {
+                __statusTop = top
+                updateTopBars()
+            } else {
+                view.updatePadding(top = top)
+            }
             insets
         }
         // Live glass bars bend the list, so it scrolls under them instead of stopping below them
@@ -339,14 +349,23 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private fun updateTopBars() {
         val binding = requireBinding()
         val bar: View = binding.homeSearch.root
-        val heading: Int =
-            if (binding.homeHeading.isVisible) binding.homeHeading.layoutParams.height else 0
+        val under: Boolean = requireContext().isLiveGlass
+        val status: Int = if (under) __statusTop else 0
+        val shown: Boolean = binding.homeHeading.isVisible
+        binding.homeHeading.updateLayoutParams { height = __headingHeight + status }
+        binding.homeHeading.updatePadding(top = status)
+        val heading: Int = if (shown) __headingHeight + status else status
         val search: Int = if (bar.isVisible) bar.layoutParams.height else 0
         bar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = heading }
-        __topBars = heading + search
-        val under: Boolean = requireContext().isLiveGlass
+        // With no heading over it the list still stops below the status bar
+        __topBars = (if (shown) heading else 0) + search
         binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = if (under) 0 else heading + search
+            topMargin =
+                when {
+                    !under -> heading + search
+                    shown -> 0
+                    else -> status
+                }
         }
         if (under) padPage(binding)
         placeIndexer()
@@ -373,9 +392,10 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         val inHeading: Boolean = binding.homeHeading.isVisible
         val size: Int = requireContext().getDimenPixels(R.dimen.size_touchable_small)
         val medium: Int = requireContext().getDimenPixels(R.dimen.spacing_medium)
-        val heading: Int = binding.homeHeading.layoutParams.height
+        val heading: Int = __headingHeight
+        val status: Int = if (requireContext().isLiveGlass) __statusTop else 0
         binding.homeIndexingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = if (inHeading) (heading - size) / 2 else medium
+            topMargin = status + if (inHeading) (heading - size) / 2 else medium
             marginEnd = medium
         }
         // The title stops before it instead of going under it

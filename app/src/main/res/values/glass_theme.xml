@@ -21,7 +21,6 @@
         <item name="flamingoRowBackground">@android:color/transparent</item>
         <item name="flamingoRowRadius">18dp</item>
         <item name="flamingoSelectionBg">@drawable/glass_selection_bg</item>
-        <item name="flamingoHeaderBackground">@drawable/glass_header_bg</item>
         <item name="flamingoCornerSize">18dp</item>
         <item name="flamingoSheetCornerSize">28dp</item>
         <item name="flamingoOutline">#38FFFFFF</item>
