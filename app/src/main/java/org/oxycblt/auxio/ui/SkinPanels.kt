@@ -31,6 +31,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.view.Window
@@ -46,12 +47,16 @@ import org.oxycblt.auxio.ui.retro.pixelDress
 // Soft line so an acrylic panel doesn't melt into the blobs behind the dim
 const val ACRYLIC_EDGE: Int = 0x24FFFFFF
 
-/** [inner] cut to a rounded box, only the top corners with [topOnly], plus a thin [edge] line. */
+/**
+ * [inner] cut to a rounded box, only the top corners with [topOnly], or the button squircle with
+ * [squircle], plus a thin [edge] line.
+ */
 class CutDrawable(
     private val inner: Drawable,
     private val radius: Float,
     private val topOnly: Boolean = false,
     edge: Int = 0,
+    private val squircle: Boolean = false,
 ) : Drawable(), Drawable.Callback {
     private val shape = Path()
     private val edgePaint =
@@ -67,8 +72,9 @@ class CutDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         inner.bounds = bounds
-        val bottom: Float = if (topOnly) 0f else radius
         shape.rewind()
+        if (squircle) return shape.addSquircle(RectF(bounds))
+        val bottom: Float = if (topOnly) 0f else radius
         shape.addRoundRect(
             RectF(bounds),
             floatArrayOf(radius, radius, radius, radius, bottom, bottom, bottom, bottom),
@@ -84,7 +90,13 @@ class CutDrawable(
         if (edgePaint.color != 0) canvas.drawPath(shape, edgePaint)
     }
 
+    @Suppress("DEPRECATION")
     override fun getOutline(outline: Outline) {
+        if (squircle) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) outline.setPath(shape)
+            else outline.setConvexPath(shape)
+            return
+        }
         val bounds: Rect = bounds
         // Pushed past the bottom so only the top corners round
         val extra: Int = if (topOnly) radius.toInt() else 0
@@ -110,10 +122,15 @@ class CutDrawable(
 }
 
 /** The skin's own panel for things that pop up, null in skins that keep Material's. */
-fun Context.skinPanel(radius: Float, topOnly: Boolean = false): Drawable? =
+fun Context.skinPanel(
+    radius: Float,
+    topOnly: Boolean = false,
+    squircle: Boolean = false,
+): Drawable? =
     when {
-        isGlass -> CutDrawable(GlassDrawable(GlassTint.PLAYER), radius, topOnly, GlassTint.RIM)
-        isAcrylic -> CutDrawable(AcrylicDrawable(), radius, topOnly, ACRYLIC_EDGE)
+        isGlass ->
+            CutDrawable(GlassDrawable(GlassTint.PLAYER), radius, topOnly, GlassTint.RIM, squircle)
+        isAcrylic -> CutDrawable(AcrylicDrawable(), radius, topOnly, ACRYLIC_EDGE, squircle)
         else -> null
     }
 

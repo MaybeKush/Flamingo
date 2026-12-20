@@ -22,6 +22,7 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -42,6 +43,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
+import kotlin.math.min
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentHomeBinding
 import org.oxycblt.auxio.detail.DetailViewModel
@@ -54,6 +56,7 @@ import org.oxycblt.auxio.home.list.SongListFragment
 import org.oxycblt.auxio.list.ListViewModel
 import org.oxycblt.auxio.list.SelectionFragment
 import org.oxycblt.auxio.list.menu.Menu
+import org.oxycblt.auxio.list.recycler.ScrollHook
 import org.oxycblt.auxio.music.IndexingState
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
@@ -115,6 +118,15 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var __topBars = 0
     private var __headingHeight = 0
     private var __statusTop = 0
+    // How far scrolling down has pushed the title and search bar up, in px
+    private var __barsHide = 0f
+    private val barsScrollHook = ScrollHook { dy, upRoom, onScreen ->
+        if (!onScreen) return@ScrollHook
+        __barsHide = (__barsHide + dy).coerceIn(0f, __topBars.toFloat())
+        // Top of the list always shows them
+        __barsHide = min(__barsHide, upRoom.toFloat())
+        placeBars()
+    }
 
     /** Whether this page only shows playlists instead of the Home categories. */
     protected open val playlistsOnly: Boolean = false
@@ -200,11 +212,13 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             }
             insets
         }
-        // Live glass bars bend the list, so it scrolls under them instead of stopping below them
+        // The list scrolls under the bars so they can slide away, live glass also bends it
+        binding.homePager.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            padPage(binding)
+            placeBars()
+        }
+        binding.homeContent.setTag(R.id.tag_scroll_hook, barsScrollHook)
         if (requireContext().isLiveGlass) {
-            binding.homePager.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                padPage(binding)
-            }
             binding.homeHeading.liveGlass(binding.homePager, tint = GlassTint.BAR, header = true)
             binding.homeSearch.root.liveGlass(
                 binding.homePager,
@@ -360,15 +374,35 @@ open class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         // With no heading over it the list still stops below the status bar
         __topBars = (if (shown) heading else 0) + search
         binding.homePager.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin =
-                when {
-                    !under -> heading + search
-                    shown -> 0
-                    else -> status
-                }
+            topMargin = if (under && !shown) status else 0
         }
-        if (under) padPage(binding)
+        padPage(binding)
         placeIndexer()
+        __barsHide = 0f
+        placeBars()
+    }
+
+    // Outside live glass the list is cut off under the bars, rows would show through them
+    private fun placeBars() {
+        val binding = binding ?: return
+        val shift: Float = -__barsHide
+        binding.homeHeading.translationY = shift
+        binding.homeSearch.root.translationY = shift
+        binding.homeIndexingContainer.translationY =
+            if (binding.homeHeading.isVisible) shift else 0f
+        if (requireContext().isLiveGlass) return
+        val line: Int = binding.homeContent.paddingTop
+        binding.homeHeading.clipAbove(line)
+        binding.homeSearch.root.clipAbove(line)
+        binding.homeIndexingContainer.clipAbove(line)
+        val pager: View = binding.homePager
+        pager.clipBounds = Rect(0, (__topBars - __barsHide).toInt(), pager.width, pager.height)
+    }
+
+    // Cuts off whatever slid up past line, the status bar
+    private fun View.clipAbove(line: Int) {
+        val cut: Int = (line - top - translationY).toInt()
+        clipBounds = if (cut <= 0) null else Rect(0, cut, width, height)
     }
 
     // The page's list starts below the bars and scrolls up under them

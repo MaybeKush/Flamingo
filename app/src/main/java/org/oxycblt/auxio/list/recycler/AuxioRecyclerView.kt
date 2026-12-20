@@ -23,6 +23,7 @@ import android.graphics.Rect
 import android.os.Parcelable
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.View
 import android.view.WindowInsets
 import android.view.animation.AnimationUtils
 import androidx.annotation.AttrRes
@@ -99,11 +100,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         // Only the finger brings them back, not the app moving a list itself, but that still
         // tells how much scroll is left upward
         val byApp: Boolean = dy < 0 && scrollState == SCROLL_STATE_IDLE
-        (rootView.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(
-            if (byApp) 0 else dy,
-            computeVerticalScrollOffset(),
-            onScreen(),
-        )
+        val moved: Int = if (byApp) 0 else dy
+        val upRoom: Int = computeVerticalScrollOffset()
+        val shown: Boolean = onScreen()
+        // Any view up the tree can listen, MainFragment on the root, Home for its title bars
+        var listener: View? = this
+        while (listener != null) {
+            (listener.getTag(R.id.tag_scroll_hook) as? ScrollHook)?.onScroll(moved, upRoom, shown)
+            listener = listener.parent as? View
+        }
     }
 
     // Pages waiting beside the shown one scroll too when the room around the lists changes

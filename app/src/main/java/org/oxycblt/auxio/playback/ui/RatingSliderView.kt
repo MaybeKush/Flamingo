@@ -67,6 +67,11 @@ const val RATING_PAD_DP = 6f
 const val RATING_STAR_DP = 24f
 // How thick the rating bar is, the pixel art player's rate key as drawn (36dp row at 0.8)
 const val RATING_THICK_DP = 28.8f
+// Every skin but pixel art packs them tighter, the visible gap between stars is 0.6x
+const val RATING_SLOT_TIGHT_DP = 25.8f
+
+val Context.ratingSlotDp: Float
+    get() = if (isRetro) RATING_SLOT_DP else RATING_SLOT_TIGHT_DP
 
 class RatingSliderView(context: Context, private val vertical: Boolean = false) : View(context) {
     var rating = 0
@@ -76,11 +81,18 @@ class RatingSliderView(context: Context, private val vertical: Boolean = false) 
     private var __thickness: Int = (RATING_THICK_DP * density).toInt()
     // Whole thing drawn smaller to sit over a rate key that's scaled down
     private var __scale = 1f
-    private val slot: Float
-        get() = RATING_SLOT_DP * density * __scale
+    private val slot: Float = context.ratingSlotDp * density
+        get() = field * __scale
 
+    // Outside pixel art the end stars sit as far from the edge as from the sides, like the key
     private val pad: Float
-        get() = RATING_PAD_DP * density * __scale
+        get() =
+            if (retro) RATING_PAD_DP * density * __scale
+            else ((__thickness - slot) / 2).coerceAtLeast(0f)
+
+    /** How far the first star's middle is from the start. */
+    val firstStarCenter: Float
+        get() = pad + slot / 2
 
     private val starSize: Float
         get() = RATING_STAR_DP * density * __scale

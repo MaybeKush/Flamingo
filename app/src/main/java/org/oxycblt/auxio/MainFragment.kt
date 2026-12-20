@@ -910,9 +910,17 @@ class MainFragment :
         binding.mainNavBar.clipChildren = false
         binding.mainNavBar.clipToPadding = false
         (binding.mainNavBar.getChildAt(0) as? ViewGroup)?.clipChildren = false
-        binding.mainNavBar.addOnLayoutChangeListener { nav, _, _, _, _, _, _, _, _ ->
-            if (nav.paddingBottom != __navReach) highlightTabs(binding)
+        binding.mainNavBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (tabReach(binding) != __navReach) highlightTabs(binding)
         }
+    }
+
+    // Tabs sit centered in the taller bar, so reach the strip under them plus the gesture padding
+    private fun tabReach(binding: FragmentMainBinding): Int {
+        val nav = binding.mainNavBar
+        val menu: View = nav.getChildAt(0) ?: return nav.paddingBottom
+        if (menu.height == 0) return nav.paddingBottom
+        return nav.height - menu.bottom
     }
 
     // The open tab's whole quarter of the bar lights up instead of Material's pill, in its color
@@ -925,7 +933,7 @@ class MainFragment :
         val ripple: ColorStateList =
             nav.itemRippleColor ?: ColorStateList.valueOf(Color.TRANSPARENT)
         // Glass and Acrylic light the tab all the way down, through the gesture bar under it
-        val reach: Int = if (requireContext().isSeeThrough) nav.paddingBottom else 0
+        val reach: Int = if (requireContext().isSeeThrough) tabReach(binding) else 0
         __navReach = reach
         val lit = InsetDrawable(cell, 0, 0, 0, -reach)
         nav.itemBackground = RippleDrawable(ripple, lit, ColorDrawable(Color.WHITE))
@@ -997,14 +1005,19 @@ class MainFragment :
         __hideDistance = hideDistance
         __hideOffset = __hideOffset.coerceIn(0f, hideDistance)
         val hideRatio: Float = __hideOffset / hideDistance
-        binding.playbackSheet.translationY = playbackSheetBehavior.peekHeight * hideRatio
+        // Selecting pushes the nav bar away until it ends, what sat on it drops into its place
+        val navDrop: Float = navContentHeight * __selectFade
+        binding.playbackSheet.translationY =
+            max(playbackSheetBehavior.peekHeight * hideRatio, navDrop * (1f - playbackRatio))
 
         binding.mainActionRow.alpha = playbackOutRatio * (1f - __selectFade)
         binding.mainActionRow.translationY =
-            actionRowShift(binding, binding.mainActionRow) - locateLift + hideDistance * hideRatio
+            actionRowShift(binding, binding.mainActionRow) - locateLift +
+                max(hideDistance * hideRatio, navDrop)
         binding.mainSelectScroller.alpha = playbackOutRatio * __selectFade
         binding.mainSelectScroller.translationY =
-            actionRowShift(binding, binding.mainSelectScroller, 0) + hideDistance * hideRatio
+            actionRowShift(binding, binding.mainSelectScroller, 0) +
+                max(hideDistance * hideRatio, navDrop)
         // Lists get more scroll room so the last songs come out from under the selection panel
         val covered: Int =
             if (!listModel.isSelecting) 0
@@ -1015,7 +1028,7 @@ class MainFragment :
             binding.mainExploreContainer.updatePadding(bottom = covered)
         }
         // Same nav bar stays put over the player, it only hides on scroll
-        binding.mainNavBar.translationY = binding.mainNavBar.height * hideRatio
+        binding.mainNavBar.translationY = binding.mainNavBar.height * max(hideRatio, __selectFade)
         val playbackInRatio = min(playbackRatio * 3f, 1f)
 
         val playbackMaxXScaleDelta = maxScaleXDistance / binding.playbackSheet.width

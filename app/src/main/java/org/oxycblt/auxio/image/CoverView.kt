@@ -30,6 +30,7 @@ import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.util.Size
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.AttrRes
@@ -260,11 +261,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             // configure child views to share the same exact background in all cases
             child.apply {
                 clipToOutline = this != image
-                background =
-                    MaterialShapeDrawable().apply {
-                        fillColor = context.getColorCompat(R.color.sel_cover_bg)
-                        shapeAppearanceModel = squareishShapeAppearance
-                    }
+                background = coverBackground(this, squareishShapeAppearance)
             }
         }
 
@@ -391,15 +388,14 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     private fun invalidatePlaybackIndicatorAlpha(playbackIndicator: PlaybackIndicator) {
-        // Occasionally content can bleed through the rounded corners and result in a seam
-        // on the playing indicator, prevent that from occurring by disabling the visibility of
-        // all views below the playback indicator.
+        // The cover stays visible under the indicator, anything else in its place gets hidden
         for (child in children) {
             child.alpha =
                 when (child) {
                     // Selection badge is above the playback indicator, do nothing
                     selectionBadge -> child.alpha
                     playbackIndicator.view -> if (isSelected) 1f else 0f
+                    image -> 1f
                     else -> if (isSelected) 0f else 1f
                 }
         }
@@ -711,14 +707,18 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             if (child == selectionBadge) {
                 continue
             }
-            child.background =
-                MaterialShapeDrawable().apply {
-                    fillColor = context.getColorCompat(R.color.sel_cover_bg)
-                    shapeAppearanceModel = to
-                }
+            child.background = coverBackground(child, to)
         }
         currentShapeAppearance = to
     }
+
+    private fun coverBackground(child: View, shape: ShapeAppearanceModel) =
+        MaterialShapeDrawable().apply {
+            fillColor = context.getColorCompat(R.color.sel_cover_bg)
+            shapeAppearanceModel = shape
+            // Only dims the cover behind the playing bars
+            if (child == playbackIndicator?.view) alpha = SCRIM_ALPHA
+        }
 
     /**
      * Since the error drawable must also share a view with an image, any kind of transform or tint
@@ -757,3 +757,5 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 }
+
+private const val SCRIM_ALPHA = 0x99

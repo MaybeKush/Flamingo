@@ -29,7 +29,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -386,9 +386,7 @@ fun FeatherButton.shuffleOnSwipeUp(onShuffled: () -> Unit) {
                 if (up != armed) {
                     armed = up
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    (bubble?.background as? GradientDrawable)?.setColor(
-                        if (up) accent else BUBBLE_COLOR,
-                    )
+                    bubble?.armBubble(up, view, accent)
                     val size: Float = if (up) 1.15f else 1f
                     bubble
                         ?.animate()
@@ -424,12 +422,18 @@ private fun openBubble(anchor: View, accent: Int): TextView {
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 12f
             setPadding((14 * dp).toInt(), (9 * dp).toInt(), (14 * dp).toInt(), (9 * dp).toInt())
-            background =
-                GradientDrawable().apply {
-                    cornerRadius = 100 * dp
-                    setColor(BUBBLE_COLOR)
-                    setStroke((1.5f * dp).toInt(), accent)
+            // Squircle like the keys, the skin's panel under it, the armed color over it
+            val base: Drawable =
+                context.skinPanel(0f, squircle = true)
+                    ?: MaterialShapeDrawable(SQUIRCLE).apply {
+                        fillColor = ColorStateList.valueOf(BUBBLE_COLOR)
+                        setStroke(1.5f * dp, accent)
+                    }
+            val wash: MaterialShapeDrawable =
+                MaterialShapeDrawable(SQUIRCLE).apply {
+                    fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
                 }
+            background = LayerDrawable(arrayOf(base, wash))
             elevation = 8 * dp
         }
     bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
@@ -451,6 +455,21 @@ private fun openBubble(anchor: View, accent: Int): TextView {
     bubble.translationY = 10 * dp
     bubble.animate().alpha(1f).translationY(0f).setDuration(140).pixelSteps(bubble.context)
     return bubble
+}
+
+private fun TextView.armBubble(up: Boolean, anchor: View, accent: Int) {
+    val wash: MaterialShapeDrawable =
+        (background as LayerDrawable).getDrawable(1) as MaterialShapeDrawable
+    // Same colors the key itself has in acrylic, the selected rows' accent wash in glass
+    val fill: Int =
+        when {
+            context.isAcrylic -> anchor.backgroundTintList?.defaultColor ?: accent
+            context.isGlass -> ColorUtils.setAlphaComponent(accent, GlassTint.ACCENT_ALPHA)
+            else -> accent
+        }
+    val text: Int = if (context.isAcrylic) (anchor as TextView).currentTextColor else Color.WHITE
+    wash.fillColor = ColorStateList.valueOf(if (up) fill else Color.TRANSPARENT)
+    setTextColor(if (up) text else Color.WHITE)
 }
 
 private const val BUBBLE_COLOR = 0xF2101012.toInt()

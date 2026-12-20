@@ -80,13 +80,12 @@ import org.oxycblt.auxio.playback.lyrics.LyricsRepository
 import org.oxycblt.auxio.playback.normalize.LoudnessRepository
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
-import org.oxycblt.auxio.playback.ui.RATING_PAD_DP
-import org.oxycblt.auxio.playback.ui.RATING_SLOT_DP
 import org.oxycblt.auxio.playback.ui.RATING_STAR_DP
 import org.oxycblt.auxio.playback.ui.RATING_THICK_DP
 import org.oxycblt.auxio.playback.ui.RatingSliderView
 import org.oxycblt.auxio.playback.ui.StyledSeekBar
 import org.oxycblt.auxio.playback.ui.SwipeTouchListener
+import org.oxycblt.auxio.playback.ui.ratingSlotDp
 import org.oxycblt.auxio.playback.ui.stepper.Direction
 import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
 import org.oxycblt.auxio.playback.ui.swiper.CarouselTransformer
@@ -866,9 +865,10 @@ class PlaybackPanelFragment :
             binding.playbackLowerStart,
             binding.playbackLowerEnd,
         )
-        fitButtons(42, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
-        fitButtons(68, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
-        fitButtons(68, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
+        // Square keys, as wide as the rows are tall
+        fitButtons(36, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
+        fitButtons(36, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
+        fitButtons(36, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
         // That just reset the width, the stars may need more
         __rateWidth = binding.playbackRate.layoutParams.width
         applyRating(binding)
@@ -1005,7 +1005,7 @@ class PlaybackPanelFragment :
         val iconWidth: Float = (button.icon?.intrinsicWidth ?: 0) * scale
         val firstStar: Float =
             area.left + (area.width() - iconWidth) / 2f + RATING_STAR_DP * density * scale / 2
-        val left: Float = firstStar - (RATING_PAD_DP + RATING_SLOT_DP / 2) * density * scale
+        val left: Float = firstStar - slider.firstStarCenter
         val room: Int = maxOf(0, binding.playbackContent.width - slider.measuredWidth)
         return left.coerceIn(0f, room.toFloat())
     }
@@ -1221,17 +1221,22 @@ class PlaybackPanelFragment :
                     ContextCompat.getDrawable(requireContext(), res)!!.mutate()
                 },
             )
-        val step: Int = (RATING_SLOT_DP * density).toInt()
+        val step: Int = (requireContext().ratingSlotDp * density).toInt()
         for (i in 0 until icon.numberOfLayers) {
             icon.setLayerInset(i, i * step, 0, (icon.numberOfLayers - 1 - i) * step, 0)
         }
         // 0 keeps the icon's own width instead of squashing it into a square
         button.iconSize = 0
         button.icon = icon
+        val retro: Boolean = requireContext().isRetro
+        val thick: Int = (RATING_THICK_DP * density).toInt()
         button.updateLayoutParams<ViewGroup.LayoutParams> {
-            width = maxOf(__rateWidth, icon.intrinsicWidth + (18 * density).toInt())
+            // Square with one star outside pixel art, the same edge around each star
+            width =
+                if (retro) maxOf(__rateWidth, icon.intrinsicWidth + (18 * density).toInt())
+                else icon.intrinsicWidth + thick - (RATING_STAR_DP * density).toInt()
             // Pixel art's row scale already makes it this thin
-            if (!requireContext().isRetro) height = (RATING_THICK_DP * density).toInt()
+            if (!retro) height = thick
             (this as? LinearLayout.LayoutParams)?.gravity = Gravity.CENTER_VERTICAL
         }
     }

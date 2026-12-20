@@ -22,6 +22,7 @@ import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -110,8 +111,16 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         object : SwipeTouchListener.Handler {
             override val claimsDownDrag: Boolean = false
 
-            override fun onStart(direction: SwipeDirection): Boolean =
-                direction == SwipeDirection.LEFT || direction == SwipeDirection.RIGHT
+            override fun onStart(direction: SwipeDirection): Boolean {
+                if (direction != SwipeDirection.LEFT && direction != SwipeDirection.RIGHT)
+                    return false
+                // New swipe before the last one settled, finish it now
+                if (__swapPending) {
+                    binding?.root?.removeCallbacks(__swapPeek)
+                    __swapPeek.run()
+                }
+                return true
+            }
 
             override fun onDrag(direction: SwipeDirection, dx: Float, dy: Float) {
                 val content: View = binding?.root ?: return
@@ -154,8 +163,9 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
                         .animate()
                         .translationX(0f)
                         .alpha(1f)
-                        .setDuration(110)
+                        .setDuration(PEEK_SETTLE_MS)
                         .start()
+                __peekSettlesAt = SystemClock.uptimeMillis() + PEEK_SETTLE_MS
                 // Slide out the way it was going, the new song slides in from the other side
                 // The side it ended on decides, the one it started toward can differ after a wobble
                 val goingLeft: Boolean = if (far) dx < 0 else vx < 0
@@ -175,6 +185,17 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         }
     private var __enterFrom = 0f
     private var __peekStep = 0
+    private var __peekSettlesAt = 0L
+    private var __swapPending = false
+    private val __swapPeek = Runnable {
+        __swapPending = false
+        for (view in swipedViews()) {
+            view.animate().cancel()
+            view.translationX = 0f
+            view.alpha = 1f
+        }
+        hidePeek()
+    }
     private val swipeListener: SwipeTouchListener by lazy {
         SwipeTouchListener(requireContext(), false, swipeHandler)
     }
@@ -332,6 +353,8 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         __paletteAnimator?.cancel()
         __paletteAnimator = null
         binding.root.removeCallbacks(__holdLonger)
+        binding.root.removeCallbacks(__swapPeek)
+        __swapPending = false
         __prefs?.unregisterOnSharedPreferenceChangeListener(prefListener)
         __prefs = null
         binding.playbackSecondaryAction.clearPendingIcon()
@@ -353,14 +376,17 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
         binding.playbackInfo.text = song.artists.resolveNames(context)
         binding.playbackProgressBar.max = song.durationMs.msToDs().toInt()
         if (__enterFrom != 0f && __peekStep != 0) {
-            // The peek already showed this song, swap it for the real views without a blink
+            // The peek already showed this song, swap it for the real views once it slid into place
+            // Real views hold the new song now, so hide them till then
             __enterFrom = 0f
             for (view in swipedViews()) {
                 view.animate().cancel()
-                view.translationX = 0f
-                view.alpha = 1f
+                view.alpha = 0f
             }
-            hidePeek()
+            val wait: Long = (__peekSettlesAt - SystemClock.uptimeMillis()).coerceAtLeast(0L)
+            __swapPending = true
+            binding.root.removeCallbacks(__swapPeek)
+            binding.root.postDelayed(__swapPeek, wait)
         } else if (__enterFrom != 0f) {
             // Came from a swipe, slide the new song in from the opposite side
             val from: Float = __enterFrom * binding.root.width * 0.5f
@@ -493,6 +519,7 @@ class PlaybackBarFragment : ViewBindingFragment<FragmentPlaybackBarBinding>() {
 
     private companion object {
         const val HOLD_LONGER_MS = 1050L
+        const val PEEK_SETTLE_MS = 110L
         // The page and its list need a moment to open
         const val LOCATE_CHECK_MS = 600L
     }

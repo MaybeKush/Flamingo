@@ -302,19 +302,24 @@
                     android:layout_gravity="bottom|center_horizontal"
                     android:layout_marginHorizontal="@dimen/spacing_large"
                     android:background="@drawable/bg_pill"
+                    android:clipToPadding="false"
                     android:gravity="center_horizontal"
                     android:orientation="vertical"
                     android:paddingHorizontal="14dp"
                     android:paddingVertical="4dp">
 
+                    <!-- Negative margins hang the icon in the pill's padding, only the title takes room -->
                     <TextView
                         android:id="@+id/queue_title"
                         style="@style/Widget.Flamingo.Pill"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="-12dp"
+                        android:layout_marginEnd="-12dp"
                         android:background="@null"
-                        android:drawablePadding="6dp"
-                        android:drawableStart="@drawable/ic_next_marker_16"
+                        android:drawableEnd="@drawable/ic_next_marker_spacer_10"
+                        android:drawablePadding="2dp"
+                        android:drawableStart="@drawable/ic_next_marker_10"
                         android:includeFontPadding="false"
                         android:text="@string/lbl_queue"
                         android:textAllCaps="true"

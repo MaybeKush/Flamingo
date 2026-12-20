@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -174,11 +176,13 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         }
         skinSelectionBar(binding)
         glassTopRow(binding)
-        // Acrylic's button row sits on the same dark as the songs, no lighter band above them
+        // Acrylic's button row fades from the floor under the next song pill into the songs' dark
         if (requireContext().isAcrylic)
-            (binding.queueStopToggle.parent as View).setBackgroundColor(
-                requireContext().queueRowColor,
-            )
+            (binding.queueStopToggle.parent as View).background =
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.TRANSPARENT, requireContext().queueRowColor),
+                )
         binding.queueOpenQueues.setOnClickListener {
             QueuesDialog().show(childFragmentManager, "queues")
         }
