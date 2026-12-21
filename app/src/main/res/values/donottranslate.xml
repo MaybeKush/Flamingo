@@ -2,7 +2,7 @@
 <resources>
     <!-- Info namespace | App labels -->
     <string name="info_app_name" translatable="false">Flamingo</string>
-    <string name="info_app_desc" translatable="false">A fast, local music player for Android. Black, hot pink and white.</string>
+    <string name="info_app_desc" translatable="false">A fast, local music player for Android.</string>
     <string name="lbl_author_name" translatable="false">MaybeKush</string>
     <string name="lbl_based_on" translatable="false">Based on Auxio by Alexander Capehart</string>
 

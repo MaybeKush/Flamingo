@@ -34,6 +34,7 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.AttributeSet
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.button.MaterialButton
@@ -44,6 +45,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.util.getAttrColorCompat
+import org.xmlpull.v1.XmlPullParser
 
 private const val LIGHT = 0x66FFFFFF
 private const val LIGHT_SIDE = 0x33FFFFFF
@@ -526,16 +528,36 @@ class StripKey(context: Context) : Drawable() {
 /**
  * Raised panel behind dialogs and sheets: dark outline, lit top and left, shaded bottom and right.
  */
-class PixelPanel(context: Context) : Drawable() {
-    private val __unit: Float =
-        (context.resources.displayMetrics.density * 2f).roundToInt().toFloat()
+class PixelPanel() : Drawable() {
+    private var __unit = 0f
     private val __paint = Paint()
-    private val __outline: Int = context.getColor(R.color.retro_outline)
-    private val __fill: Int = context.getColor(R.color.retro_panel)
+    private var __outline = 0
+    private var __fill = 0
     private val __outer = Path()
     private val __inner = Path()
     private val __light = Path()
     private val __shade = Path()
+
+    constructor(context: Context) : this() {
+        setUp(context.resources, context.theme)
+    }
+
+    // Popup menus inflate it from px_popup_bg
+    override fun inflate(
+        r: Resources,
+        parser: XmlPullParser,
+        attrs: AttributeSet,
+        theme: Resources.Theme?,
+    ) {
+        super.inflate(r, parser, attrs, theme)
+        setUp(r, theme)
+    }
+
+    private fun setUp(r: Resources, theme: Resources.Theme?) {
+        __unit = (r.displayMetrics.density * 2f).roundToInt().toFloat()
+        __outline = r.getColor(R.color.retro_outline, theme)
+        __fill = r.getColor(R.color.retro_panel, theme)
+    }
 
     override fun onBoundsChange(bounds: Rect) {
         val u: Float = __unit

@@ -151,7 +151,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_slot_eq"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_equalizer"
@@ -160,7 +160,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_slot_sleep"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_sleep_timer"
@@ -172,7 +172,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_speed"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_speed"
@@ -193,7 +193,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_slot_edit"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_edit_tags"
@@ -202,7 +202,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_slot_playlist"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_playlist_add"
@@ -237,7 +237,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_repeat"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/desc_change_repeat"
@@ -247,7 +247,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_shuffle"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/desc_shuffle"
@@ -268,7 +268,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_slot_queue"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:contentDescription="@string/lbl_queue"
@@ -277,7 +277,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/playback_lyrics"
                 style="@style/Widget.Flamingo.PlayerButton"
-                android:layout_width="36dp"
+                android:layout_width="68dp"
                 android:layout_height="36dp"
                 android:layout_marginHorizontal="2dp"
                 android:checkable="true"

@@ -50,3 +50,5 @@
 -keep class org.oxycblt.auxio.ui.SquircleViewInflater { <init>(); }
 
 -keep class org.oxycblt.auxio.ui.SquircleDrawable { <init>(); }
+
+-keep class org.oxycblt.auxio.ui.retro.PixelPanel { <init>(); }

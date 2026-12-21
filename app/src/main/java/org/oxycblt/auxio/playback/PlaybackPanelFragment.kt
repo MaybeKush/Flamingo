@@ -865,10 +865,14 @@ class PlaybackPanelFragment :
             binding.playbackLowerStart,
             binding.playbackLowerEnd,
         )
-        // Square keys, as wide as the rows are tall
-        fitButtons(36, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
-        fitButtons(36, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
-        fitButtons(36, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
+        fitButtons(42, 40, binding.playbackCoverStart, binding.playbackCoverEnd)
+        fitButtons(68, 104, binding.playbackUpperStart, binding.playbackUpperEnd)
+        fitButtons(68, 28, binding.playbackLowerStart, binding.playbackLowerEnd)
+        // More and rate stay square
+        val square: Int = (36 * resources.displayMetrics.density).toInt()
+        for (key in listOf(binding.playbackMore, binding.playbackRate)) {
+            key.updateLayoutParams<ViewGroup.LayoutParams> { width = minOf(width, square) }
+        }
         // That just reset the width, the stars may need more
         __rateWidth = binding.playbackRate.layoutParams.width
         applyRating(binding)
