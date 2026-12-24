@@ -34,6 +34,7 @@ import androidx.core.graphics.scale
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.min
+import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.ui.acrylic.drawBlob
 import org.oxycblt.auxio.ui.acrylic.isAcrylic
@@ -77,6 +78,10 @@ fun Context.glassAccent(alpha: Int): Int =
 
 private const val SIZE = 48
 private const val RADIUS = 5
+// White text has to survive white covers
+private const val BRIGHTEST = 0.45f
+// How much of the light and dark patches gets flattened out, 0 to 1
+private const val EVENNESS = 0.65f
 
 /** The blurred art behind everything. Shared, so every page and pane changes together. */
 object GlassWall {
@@ -165,15 +170,32 @@ fun frost(source: Bitmap): Bitmap {
     source.scale(SIZE, SIZE).getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
     repeat(3) { pixels = boxBlur(boxBlur(pixels, true), false) }
     val hsl = FloatArray(3)
+    val lights = FloatArray(pixels.size) { min(lightness(pixels[it]), BRIGHTEST) }
+    val middle: Float = lights.average().toFloat()
     for (i in pixels.indices) {
-        ColorUtils.colorToHSL(pixels[i], hsl)
+        val light: Float = lights[i] + (middle - lights[i]) * EVENNESS
+        // Shifted in RGB, off white counts as fully saturated in HSL and turns yellow when darkened
+        val shift: Int = ((light - lightness(pixels[i])) * 255f).roundToInt()
+        ColorUtils.colorToHSL(shifted(pixels[i], shift), hsl)
         hsl[1] = min(hsl[1] * 1.35f, 1f)
-        // White text has to survive white covers
-        hsl[2] = min(hsl[2], 0.45f)
         pixels[i] = ColorUtils.HSLToColor(hsl)
     }
     return Bitmap.createBitmap(pixels, SIZE, SIZE, Bitmap.Config.ARGB_8888)
 }
+
+private fun lightness(color: Int): Float {
+    val red: Int = Color.red(color)
+    val green: Int = Color.green(color)
+    val blue: Int = Color.blue(color)
+    return (maxOf(red, green, blue) + minOf(red, green, blue)) / 510f
+}
+
+private fun shifted(color: Int, by: Int): Int =
+    Color.rgb(
+        (Color.red(color) + by).coerceIn(0, 255),
+        (Color.green(color) + by).coerceIn(0, 255),
+        (Color.blue(color) + by).coerceIn(0, 255),
+    )
 
 private fun boxBlur(pixels: IntArray, across: Boolean): IntArray =
     IntArray(pixels.size) { index ->

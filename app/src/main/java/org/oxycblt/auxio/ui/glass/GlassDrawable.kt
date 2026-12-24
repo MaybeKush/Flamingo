@@ -37,6 +37,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.Build
 import org.oxycblt.auxio.ui.acrylic.acrylicGrain
 
 /**
@@ -151,6 +152,9 @@ class GlassDrawable(
         val picture =
             BitmapShader(wall, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(matrix)
+                // The paint's filtering gets lost inside the fade's ComposeShader, leaving streaks
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    filterMode = BitmapShader.FILTER_MODE_LINEAR
             }
         paint.shader =
             if (!fade) picture
